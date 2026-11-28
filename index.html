@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v312, Nov 28';
+var BUILD='v313, Nov 28';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22151,6 +22151,58 @@ setInterval(function(){try{restGrade312()}catch(e){}},120000);
       return h.slice(0,i)+line+h.slice(i);
     }catch(x){return h}
   };
+})();
+
+/* v313 (user): "No game log loaded yet" on props. Player game logs (last 5, last 10, hit rates) were read from at most 30
+   finished games per pass across every sport, newest first, so the hundreds of daily college basketball games crowded out
+   the NBA; they were also kept in the small phone storage, which kept filling up and trimming them.
+   (1) Game logs now come from the same box scores the matchup model downloads for every team on the upcoming slate, so
+       every player in tonight's games gets his team's last 10 games (no extra downloads).
+   (2) Game logs move to the phone's large app database (up to 6,000 games instead of 1,800) and are never cleared to make
+       room. (3) The props screen refreshes as logs arrive. */
+(function(){
+  /* (2) storage */
+  if(IDB_OK311){
+    S.dlIdb=0;
+    try{localStorage.removeItem('hitboard.dlog.v1')}catch(e){}
+    idbGet311('dlog').then(function(o){
+      if(o&&typeof o==='object')Object.keys(o).forEach(function(k){if(!S.dlog[k])S.dlog[k]=o[k]});
+      S.dlIdb=1;S.dlV++;try{_dlE=null}catch(e){}try{_pxAt={}}catch(e){}dlSave();
+      try{if(!S.sheet)render()}catch(e){}
+    });
+    var tm=null;
+    dlSave=function(){
+      clearTimeout(tm);tm=setTimeout(function(){
+        try{var ks=Object.keys(S.dlog);if(ks.length>6000)ks.sort(function(a,b){return S.dlog[a].at-S.dlog[b].at}).slice(0,ks.length-6000).forEach(function(k){delete S.dlog[k]})}catch(e){}
+        if(S.dlIdb)idbSet311('dlog',S.dlog);
+      },2000);
+    };
+  }
+  /* (1) every box score the matchup loader reads also fills the player game logs */
+  var got=0,rt=null;
+  var mb=mxBox;
+  mxBox=function(lg,j,id){
+    try{
+      if(DL_LG[lg]&&j&&j.header&&j.header.id){
+        var k=lg+'|'+j.header.id;
+        if(!S.dlog[k]||!(S.dlog[k].s&&S.dlog[k].s[0]&&S.dlog[k].s[0].h!==undefined)){
+          var s=dlExtract(lg,j);
+          if(s){var c=((j.header.competitions||[])[0])||{},at=Date.parse(c.date||'')||Date.now();S.dlog[k]={lg:lg,at:at,s:s};got++;
+            clearTimeout(rt);rt=setTimeout(function(){if(!got)return;got=0;S.dlV++;try{_dlE=null}catch(e){}try{_pxAt={}}catch(e){}dlSave();
+              try{var ae=document.activeElement;if(!(ae&&ae.tagName==='INPUT')){if(S.sheet&&S.sheet.type==='fgame')renderSheet();else if(S.tab==='board'||S.tab==='props')render()}}catch(e){}},2500)}
+        }
+      }
+    }catch(e){}
+    return mb.apply(this,arguments);
+  };
+})();
+/* team profiles saved before this build are re-read once (for the sports with player game logs) so their box scores
+   fill the logs right away */
+(function(){
+  var f0=mxFresh;
+  mxFresh=function(k){if(!f0(k))return false;var p=MX.p[k];return !(DL_LG[p.lg]&&!p.dl)};
+  var L0=mxLoadTeam;
+  mxLoadTeam=function(lg,id){return L0.apply(this,arguments).then(function(P){try{if(P){P.dl=1;mxSave()}}catch(e){}return P})};
 })();
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
