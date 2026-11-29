@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v329, Nov 29';
+var BUILD='v330, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22423,6 +22423,43 @@ function bbCard328(it){
   var bt='';try{bt=it.btn()}catch(e){}
   return h+'</div>'+(bt?'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">'+bt+'</div>':'')+'</div>';
 }
+/* v330: Parlays inside Best bets. For each sport, three 3-leg parlays from three different games: the best
+   legs of any kind, game lines only (spread, winner, total) and props only. All sports adds one mixed parlay first. */
+function bbParl330(title,note,L,seen){
+  var used={},pl={},legs=[];
+  L.forEach(function(x){if(legs.length>=3||!x.leg||used[x.gid])return;if(x.pn&&pl[x.pn])return;used[x.gid]=1;if(x.pn)pl[x.pn]=1;legs.push(x)});
+  if(legs.length<2)return '';
+  var sk=legs.map(function(x){return x.leg.key}).sort().join('||');if(seen){if(seen[sk])return '';seen[sk]=1}
+  if(/^Any mix/.test(note||'')){if(legs.every(function(x){return x.type==='game'}))note='All game lines this time (spreads, winners and totals).';else if(legs.every(function(x){return x.type==='prop'}))note='All props this time.'}
+  var p=legs.reduce(function(a,x){return a*(x.p||0)},1),dec=legs.reduce(function(a,x){var o=x.pr!=null&&isFinite(x.pr)&&x.pr!==0?x.pr:-110;return a*(o<0?1+100/-o:1+o/100)},1);
+  var am=dec>=2?'+'+Math.round((dec-1)*100):String(Math.round(-100/(dec-1)));
+  var id='p'+Object.keys(RC293).length;RC293[id]=legs.map(function(x){return x.leg});
+  var allIn=legs.every(function(x){return inSlip(x.leg.key)});
+  return '<div class="card" style="padding:12px 14px;margin:0 0 12px"><div style="font-weight:700">'+esc(title)+'</div>'+(note?'<div class="src" style="margin-top:2px">'+esc(note)+'</div>':'')+
+    legs.map(function(x){return '<div data-act="fgame" data-id="'+esc(x.g.id)+'" role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line);margin-top:8px;cursor:pointer;display:flex;gap:10px;align-items:flex-start"><div style="flex:none;padding-top:2px">'+grPill(x.l)+'</div><div style="min-width:0"><b>'+esc(x.pick)+'</b><div class="src">'+esc(x.mk+' · '+lgName(x.g.lg)+' · '+nick282(x.g,'a')+' @ '+nick282(x.g,'h')+' · '+gTime(x.g))+(x.p!=null?' · Hitboard '+Math.round(x.p*100)+'%':'')+'</div>'+(x.why&&x.why[0]?'<div class="src" style="margin-top:2px">'+esc(x.why[0])+'</div>':'')+'</div></div>'}).join('')+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><span class="src">All '+legs.length+' hit: about '+Math.round(p*100)+'% · pays about '+am+'</span><button class="btn'+(allIn?'':' primary')+'" style="flex:none;padding:8px 12px" data-act="rc293add" data-k="'+id+'">'+(allIn?'In slip ✓':'+ Add all '+legs.length)+'</button></div></div>';
+}
+function bbParlays330(top){
+  var h='<p class="src" style="margin:4px 0 10px">Three bets graded B- or better from three different games, so one game going wrong only sinks one leg. Tap a leg for its game, or + Add all to send them to the slip.</p>',any=false;
+  var by={},seen={},body='',nl=0;top.forEach(function(x){(by[x.g.lg]=by[x.g.lg]||[]).push(x)});
+  LG.forEach(function(l){if(by[l[0]])nl++});
+  /* each sport's parlays come first in the check, so the same three legs never show twice */
+  var ord=[];LG.forEach(function(l){if(by[l[0]])ord.push(l[0])});
+  var secs={};ord.forEach(function(lg){var L=by[lg];secs[lg]=[bbParl330(lgName(lg)+': best 3','Any mix of game lines and props.',L,seen),
+    bbParl330(lgName(lg)+': game lines','Spreads, winners and totals only.',L.filter(function(x){return x.type==='game'}),seen),
+    bbParl330(lgName(lg)+': props','Player props only.',L.filter(function(x){return x.type==='prop'}),seen)]});
+  if(nl>1){var m=bbParl330('Best 3, any sport','The three strongest bets across every sport.',top,seen);if(m){h+=m;any=true}}
+  ord.forEach(function(lg){var t=secs[lg].join('');if(t){any=true;h+='<h3 style="margin:16px 0 8px">'+esc(lgName(lg))+'</h3>'+t}});
+  if(false)LG.forEach(function(l){
+    var lg=l[0],L=by[lg];if(!L||!L.length)return;
+    var a=bbParl330(lgName(lg)+': best 3','Any mix of game lines and props.',L),
+        g=bbParl330(lgName(lg)+': game lines','Spreads, winners and totals only.',L.filter(function(x){return x.type==='game'})),
+        pp=bbParl330(lgName(lg)+': props','Player props only.',L.filter(function(x){return x.type==='prop'}));
+    if(a||g||pp){any=true;h+='<h3 style="margin:16px 0 8px">'+esc(lgName(lg))+'</h3>'+a+(g!==a?g:'')+(pp!==a?pp:'')}
+  });
+  if(!any)h+='<div class="card empty">Not enough bets graded B- or better in different games for a parlay yet. Try This week or another sport.</div>';
+  return h;
+}
 function vBest328(){
   RC293={};_simWait293=false;
   var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},k0=dayKey(now),only=S.bbk||'all',B=gradeRank('B-'),C=gradeRank('C+');
@@ -22451,17 +22488,18 @@ function vBest328(){
   }
   var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||c.sum-a.sum||a.g.start-c.g.start};top.sort(by);close.sort(by);
   var chips=function(k,list,cur){return '<div class="chips" role="group">'+list.map(function(m){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'};
-  var h='<h2>Best bets</h2>'+gsChips()+chips('gd',[['today','Today'],['tomorrow','Tomorrow'],['week','This week']],sel)+chips('bbk',[['all','All bets'],['game','Game lines'],['prop','Props']],only)+
-    '<p class="src" style="margin:4px 0 10px">Hitboard’s strongest bets, best first, and why. Only B- or better is listed.</p>';
-  if(top.length){
+  var h='<h2>Best bets</h2>'+gsChips()+chips('gd',[['today','Today'],['tomorrow','Tomorrow'],['week','This week']],sel)+chips('bbk',[['all','All bets'],['game','Game lines'],['prop','Props'],['parl','Parlays']],only);
+  if(only==='parl')h+=bbParlays330(top);
+  else h+='<p class="src" style="margin:4px 0 10px">Hitboard’s strongest bets, best first, and why. Only B- or better is listed.</p>';
+  if(only==='parl'){}
+  else if(top.length){
     var n=S.bbAll?top.length:Math.min(top.length,_bb328.n);
     h+=top.slice(0,n).map(bbCard328).join('');
     if(top.length>_bb328.n)h+='<div style="margin:6px 0 12px"><button class="btn" data-act="set" data-k="bbAll" data-v="'+(S.bbAll?'':'1')+'">'+(S.bbAll?'Show the top '+_bb328.n:'Show all '+top.length)+'</button></div>';
   }else if(!budget.pend)h+='<div class="card empty">'+(up.length?'Nothing graded B- or better for this selection yet. Try This week, another sport, or tap Refresh on Games.':'No upcoming games for this selection. Try another day or sport.')+'</div>';
   if(budget.pend||_simWait293)h+='<p class="src" style="margin:4px 0 8px">Grading '+(budget.pend?budget.pend+' more game'+(budget.pend>1?'s':''):'more props')+'…</p>';
-  if(close.length)h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Close calls, graded C+ ('+close.length+')</summary><div style="margin-top:8px">'+close.slice(0,15).map(bbCard328).join('')+'</div></details>';
-  try{var p3=best3Html293();if(p3)h+=p3.replace('Best 3 from different games','Parlay idea: best 3 from different games')}catch(e){}
-  h+='<p class="src" style="margin:6px 0 0">To build your own parlay, tap + Add on any bets above; the slip sends them all to DraftKings at once.</p>';
+  if(close.length&&only!=='parl')h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Close calls, graded C+ ('+close.length+')</summary><div style="margin-top:8px">'+close.slice(0,15).map(bbCard328).join('')+'</div></details>';
+  h+='<p class="src" style="margin:10px 0 0">'+(only==='parl'?'To build your own, tap + Add on any bets in All bets':'For ready-made 3-leg parlays, tap Parlays above. To build your own, tap + Add on any bets')+'; the slip sends them all to DraftKings at once.</p>';
   h+='<details style="margin-top:14px"><summary class="src" style="cursor:pointer">How Hitboard picks these</summary><ul class="pts" style="margin:6px 0 0">'+
     '<li>Game lines: Hitboard predicts the score on its own (the matchup, who is playing, weather, what it has learned this season), never from the betting line. The grade is how far that score is from DraftKings’ line, adjusted for the price.</li>'+
     '<li>Props: each player is simulated 10,000 times against tonight’s defense and lineups. A prop is listed only when DraftKings has posted the line, with at most one per player and two per game.</li>'+
