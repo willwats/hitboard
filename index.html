@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v324, Nov 29';
+var BUILD='v325, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22896,6 +22896,72 @@ function dkCatOf324(lg,l){
       });
     }catch(x){}
     return h;
+  };
+})();
+
+/* v325 (user): a Best bets tab. Every upcoming game's top bet (winner, spread or total), across every sport, ranked by
+   Hitboard's grade. Only bets graded B- or better are listed as best bets; C+ bets sit underneath as close calls, and C or
+   lower never appear. Each card shows the grade, Hitboard's chance, the predicted score against the line, the main
+   reasons for and against, + Add (to the slip) and a DraftKings button. Tap a card for the full game. Same sport and day
+   choices as Games. The bottom bar is Games · Best bets · Props · Parlays · My bets. */
+var _bb325={t:null};
+function bbCard325(g,d,b){
+  var lg=g.lg,na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},l=ddLetter293(b);
+  var f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')},dec=lg==='nhl',fs=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var h='<div class="gc256" style="margin:0 0 10px"><div data-act="fgame" data-id="'+esc(g.id)+'" role="button" tabindex="0" style="cursor:pointer">'+
+    '<div class="gc-top"><span>'+esc(lgName(lg))+' · '+esc(gTime(g))+'</span><span class="gc-line">'+esc(MKN256[b.t]||'')+'</span></div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><div class="dd-pick" style="font-size:21px">'+esc(b.pick)+'</div>'+grPill(l)+'</div>'+
+    '<div class="src" style="margin-top:2px">'+esc(na+' @ '+nh)+(b.p!=null?' · Hitboard '+Math.round(b.p*100)+'% chance':'')+'</div>';
+  try{var wx=wxChip314(g);if(wx)h+='<div>'+wx+'</div>'}catch(e){}
+  if(d.pred){
+    var M=d.pred.h-d.pred.a,w=M>=0?'h':'a',ln=null;try{ln=lineFor(g)}catch(e){}
+    var Lm=ln&&ln.pts!=null?(ln.fav==='h'?ln.pts:-ln.pts):null;
+    var sc=nm(w)+' '+fs(w==='h'?d.pred.h:d.pred.a)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?d.pred.a:d.pred.h);
+    h+='<div class="src" style="margin-top:4px">Predicted: <b>'+esc(sc)+'</b>'+(Lm!=null?' · line: '+(Lm===0?'pick’em':esc(nm(Lm>0?'h':'a'))+' by '+f1(Math.abs(Lm))):'')+'</div>';
+  }
+  var pro=(b.plus||[]).slice(0,2),con=(b.minus||[]).slice(0,1);
+  if(pro.length)h+='<ul class="pts" style="margin:6px 0 0">'+pro.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
+  if(con.length)h+='<div class="src" style="margin-top:4px">Against: '+esc(con[0])+'</div>';
+  h+='</div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">';
+  try{if(b.x)h+=dkBtn319(g,b.x,'DraftKings')}catch(e){}
+  try{if(b.x){var leg=gameLeg(g,b.x);if(leg)h+=addBtn293({type:'game',g:g,d:d,b:b,x:b.x,l:l,leg:leg,p:b.p,pick:b.pick,mk:MKN256[b.t]||'',gid:g.id})}}catch(e){}
+  return h+'</div></div>';
+}
+function vBest325(){
+  RC293={};
+  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},k0=dayKey(now);
+  var lgs=LG.filter(function(l){return !S.gs||S.gs==='all'||S.gs===l[0]});
+  var up=[];lgs.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){if(kind(g)==='up')up.push(g)})});
+  up=up.filter(function(g){return sel==='today'?dayKey(g.start)===k0:sel==='tomorrow'?dayKey(g.start)===dayKey(now+864e5):g.start<now+7*864e5}).sort(function(a,b){return a.start-b.start});
+  var best=[],close=[],none=0;
+  up.forEach(function(g){
+    var d=ddCached(g);if(d===undefined&&budget.n>0){budget.n--;try{d=ddFor(g)}catch(e){d=null}}
+    if(d===undefined){budget.pend++;return}
+    var b=d&&d.best;if(!b||b.score==null){none++;return}
+    var s=b.score-50;if(s>=8)best.push({g:g,d:d,b:b});else if(s>=1)close.push({g:g,d:d,b:b});else none++;
+  });
+  var by=function(a,c){return c.b.score-a.b.score||a.g.start-c.g.start};best.sort(by);close.sort(by);
+  var h='<h2>Best bets</h2>'+gsChips()+'<div class="chips" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
+  h+='<p class="src" style="margin:4px 0 10px">Each game’s top bet, best grade first. Only bets graded B- or better are listed; C+ bets are under Close calls, and anything lower is left out. Grades start from Hitboard’s own prediction (built without the betting line), then move for the experts, line movement and the odds.</p>';
+  if(budget.pend)h+='<p class="src" style="margin:-4px 0 8px">Grading '+budget.pend+' more game'+(budget.pend>1?'s':'')+'…</p>';
+  var sec=function(t,n){return '<h3 style="margin:16px 0 8px">'+t+' <span class="src" style="font-weight:400">('+n+')</span></h3>'};
+  if(best.length){var show=S.bbAll?best:best.slice(0,25);h+=sec('Best bets',best.length)+show.map(function(o){return bbCard325(o.g,o.d,o.b)}).join('');
+    if(best.length>25)h+='<div style="margin:6px 0 12px"><button class="btn" data-act="set" data-k="bbAll" data-v="'+(S.bbAll?'':'1')+'">'+(S.bbAll?'Show first 25':'Show all '+best.length)+'</button></div>'}
+  else if(!budget.pend)h+='<div class="card empty">'+(up.length?'No bets graded B- or better for this selection. Try This week or another sport.':'No upcoming games for this selection. Try another day or sport.')+'</div>';
+  if(close.length)h+='<details style="margin-top:14px"'+(best.length?'':' open')+'><summary style="cursor:pointer;font-weight:700">Close calls, graded C+ ('+close.length+')</summary><div style="margin-top:8px">'+close.slice(0,25).map(function(o){return bbCard325(o.g,o.d,o.b)}).join('')+'</div></details>';
+  if(none&&!budget.pend)h+='<p class="src" style="margin-top:10px">'+none+' other game'+(none>1?'s have':' has')+' no bet graded C+ or better.</p>';
+  if(budget.pend){clearTimeout(_bb325.t);_bb325.t=setTimeout(function(){try{var ae=document.activeElement;if(S.tab==='best'&&!S.sheet&&!(ae&&ae.tagName==='INPUT')&&Date.now()-HB_LAST_TOUCH>1200)render();else if(S.tab==='best'&&!S.sheet){clearTimeout(_bb325.t);_bb325.t=setTimeout(function(){try{if(S.tab==='best'&&!S.sheet)render()}catch(e){}},1500)}}catch(e){}},350)}
+  return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
+}
+(function(){
+  var gi=-1;TABS.forEach(function(t,i){if(t[0]==='games')gi=i});
+  if(!TABS.some(function(t){return t[0]==='best'}))TABS.splice(gi>=0?gi+1:0,0,['best','Best bets','<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>']);
+  NAVG.best=['best'];
+  var r0=render;
+  render=function(){
+    if(S.tab!=='best')return r0.apply(this,arguments);
+    var sv=vToday;vToday=vBest325;S.tab='today';
+    try{return r0.apply(this,arguments)}finally{S.tab='best';vToday=sv;try{renderNav()}catch(e){}}
   };
 })();
 
