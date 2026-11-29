@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v321, Nov 29';
+var BUILD='v322, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22792,6 +22792,41 @@ function dkCombo321(urls){
         '<div class="src" style="margin-top:4px">'+(exact.length===n?'All '+n+' legs go onto your DraftKings betslip. Choose Parlay there, check the odds against Hitboard’s chance above, and place it.':exact.length+' of '+n+' legs go onto your DraftKings betslip. Add the rest there by hand: '+manual.map(esc).join(', ')+'.')+'</div></div>';
       var i=h.indexOf('</b>',s0)+4;
       return h.slice(0,i)+top+h.slice(i);
+    }catch(x){return h}
+  };
+})();
+
+/* v322 (user): DraftKings links easier to find. The "Place these on DraftKings" box (with "Send this parlay to DraftKings")
+   moves to the top of the betslip, right under the legs. Prop legs added from Parlays ("Grade A+" legs) are matched to their
+   DraftKings line properly. Every prop card shows a DraftKings button: the exact bet when DraftKings shares that link,
+   otherwise "Find on DraftKings", which opens the game. */
+(function(){
+  var sv=slipView;
+  slipView=function(pre){
+    var h=sv.apply(this,arguments);
+    try{
+      var mk='<div class="card" style="padding:10px 12px;margin:10px 0"><b>Place these on DraftKings</b>',s0=h.indexOf(mk);if(s0<0)return h;
+      var s1=h.indexOf('<div class="actions">',s0);if(s1<0)return h;
+      var box=h.slice(s0,s1),rest=h.slice(0,s0)+h.slice(s1);
+      var at=rest.indexOf('<div class="slip">');if(at<0)return h;
+      return rest.slice(0,at)+box+rest.slice(at);
+    }catch(e){return h}
+  };
+  /* prop legs from Parlays carry "Grade A+" as their market; read the stat from the leg's name instead */
+  var d0=dkCat186;
+  dkCat186=function(lg,s){return d0.call(this,lg,String(s||'').replace(/\bgrade\s+[a-f][+-]?/ig,'').trim())};
+  /* prop cards: always a DraftKings button */
+  var pc=pbCard;
+  pbCard=function(o){
+    var h=pc.apply(this,arguments);
+    try{
+      if(h.indexOf('on DraftKings ↗')>=0)return h;
+      var r=o.r;if(!r||!r.lg)return h;
+      var gid=null;try{gid=feedGidFor(r.lg,r.t)}catch(e){}
+      var g=gid?find(gid):null,L=g?dkLink319(g,null):{u:'https://sportsbook.draftkings.com/leagues/'+dkLg319(r.lg),exact:false};
+      if(!L||!dkLg319(r.lg))return h;
+      var b='<div style="margin-top:8px"><a class="btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none" href="'+esc(L.u)+'" target="_blank" rel="noopener" data-noopen="1">Find on DraftKings ↗</a></div>';
+      var z=h.lastIndexOf('</div>');return z<0?h:h.slice(0,z)+b+h.slice(z);
     }catch(x){return h}
   };
 })();
