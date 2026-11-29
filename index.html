@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v320, Nov 29';
+var BUILD='v321, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22760,6 +22760,38 @@ function dkPropLink320(lg,cat,name,side){
       }).join('');
       var box='<div class="card" style="padding:10px 12px;margin:10px 0"><b>Place these on DraftKings</b><p class="src" style="margin:4px 0 6px">Tap each pick to open it on DraftKings. Game bets and player props with a DraftKings link land on your betslip; the rest open the game, and you tap the bet there. Build the parlay on the DraftKings betslip.</p>'+rows+'</div>';
       return h.slice(0,s0)+box+h.slice(s1);
+    }catch(x){return h}
+  };
+})();
+
+/* v321 (user): send the whole slip to DraftKings in one tap. The slip's "Place these on DraftKings" box now opens with
+   a "Send this parlay to DraftKings" button that puts every leg DraftKings has a link for onto the DraftKings betslip at
+   once (DraftKings' links carry each bet's id, and one link can carry several). Legs without a DraftKings link are listed
+   underneath to add by hand, and each leg keeps its own Open button. */
+function dkOutcome321(u){
+  try{var m=/[?&]outcomes=([^&]+)/.exec(String(u||''));if(!m)return null;return decodeURIComponent(m[1].replace(/\+/g,' ')).split(/[ ,]+/).filter(Boolean)}catch(e){return null}
+}
+function dkCombo321(urls){
+  var ids=[],base=null;
+  urls.forEach(function(u){var o=dkOutcome321(u);if(!o)return;if(!base)base=String(u).split('?')[0];o.forEach(function(x){if(ids.indexOf(x)<0)ids.push(x)})});
+  if(!ids.length||!base)return null;
+  return base+'?outcomes='+ids.map(encodeURIComponent).join('+');
+}
+(function(){
+  var sv=slipView;
+  slipView=function(pre){
+    var h=sv.apply(this,arguments);
+    try{
+      var s0=h.indexOf('<div class="card" style="padding:10px 12px;margin:10px 0"><b>Place these on DraftKings</b>');if(s0<0||S.slip.length<1)return h;
+      var exact=[],manual=[];
+      var re=/<span>([^<]*)(?: <span class="src">[^<]*<\/span>)?( <span class="src">\(opens the game\)<\/span>)?<\/span><a class="btn"[^>]*href="([^"]+)"/g,m,box=h.slice(s0,h.indexOf('<div class="actions">',s0));
+      while((m=re.exec(box))){var u=m[3].replace(/&amp;/g,'&');if(!m[2]&&dkOutcome321(u))exact.push(u);else manual.push(m[1])}
+      var combo=exact.length?dkCombo321(exact):null;if(!combo)return h;
+      var n=S.slip.length;
+      var top='<div style="margin:6px 0 8px"><a class="btn primary" style="text-decoration:none;display:inline-block" href="'+esc(combo)+'" target="_blank" rel="noopener">Send '+(exact.length>1?'this '+exact.length+'-leg parlay':'this bet')+' to DraftKings ↗</a>'+
+        '<div class="src" style="margin-top:4px">'+(exact.length===n?'All '+n+' legs go onto your DraftKings betslip. Choose Parlay there, check the odds against Hitboard’s chance above, and place it.':exact.length+' of '+n+' legs go onto your DraftKings betslip. Add the rest there by hand: '+manual.map(esc).join(', ')+'.')+'</div></div>';
+      var i=h.indexOf('</b>',s0)+4;
+      return h.slice(0,i)+top+h.slice(i);
     }catch(x){return h}
   };
 })();
