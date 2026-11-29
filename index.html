@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v325, Nov 29';
+var BUILD='v326, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -16857,7 +16857,7 @@ function ddHtml(g){
   if(d.why.length)h+='<div class="dd-h">Why</div><ul class="pts" style="margin:4px 0 0">'+d.why.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
   if(d.risk.length)h+='<div class="dd-h">What could go wrong</div><ul class="pts" style="margin:4px 0 0">'+d.risk.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
   if(d.e)h+='<p class="src" style="margin:10px 0 0">Expert research entered '+esc(EXP_AT)+': '+esc(d.e.ln||'')+' · '+esc(d.e.ag||'')+'</p>';
-  h+='<p class="src" style="margin:8px 0 0">Grade A+ to F: Hitboard’s grade for that bet, raised or lowered for the experts, line movement and the other signals. B- and up is a bet worth considering. A guide, not a guarantee.</p>';
+  h+='<p class="src" style="margin:8px 0 0">Grade A+ to F: Hitboard’s own grade for that bet, from its predicted score against the line and the odds. The experts do not change it. B- and up is a bet worth considering. A guide, not a guarantee.</p>';
   if(b.x){var lg0=gameLeg(g,b.x),on=inSlip(lg0.key);h+='<div style="margin-top:10px"><button class="btn'+(on?'':' primary')+'" data-act="gsadd" data-id="'+esc(g.id)+'" data-pk="'+esc(b.x.pick)+'">'+(on?'In slip ✓':'+ Add best outcome to slip')+'</button></div>'}
   return h+'</div>';
 }
@@ -17221,7 +17221,7 @@ ddHtml=function(g){
   h+=blk('How the game could go',hw);
   if(d){h+=blk('Why',ul(d.why.map(esc)));h+=blk('What could go wrong',ul(d.risk.map(esc)))}
   if(e)h+='<p class="src" style="margin:10px 0 0">Experts (research entered '+esc(EXP_AT)+'): '+esc(e.ln||'')+' · '+esc(e.ag||'')+'</p>';
-  if(d&&d.best)h+='<p class="src" style="margin:6px 0 0">Grade A+ to F: Hitboard’s grade for the bet, raised or lowered for the experts, line movement and the odds. B- and up is a bet worth considering. A guide, not a guarantee.</p>';
+  if(d&&d.best)h+='<p class="src" style="margin:6px 0 0">Grade A+ to F: Hitboard’s own grade for the bet, from its predicted score against the line and the odds. The experts do not change it. B- and up is a bet worth considering. A guide, not a guarantee.</p>';
   return h;
 };
 
@@ -17400,7 +17400,7 @@ ddHtml=function(g){
   h+=blk('How they’re playing',fm);
   if(d){h+=blk('Why',ul(d.why.map(esc)));h+=blk('What could go wrong',ul(d.risk.filter(function(r){return !/ injuries: /.test(r)}).map(esc)))}
   if(e)h+='<p class="src" style="margin:10px 0 0">Experts (research entered '+esc(EXP_AT)+'): '+esc(e.ln||'')+' · '+esc(e.ag||'')+'</p>';
-  if(d&&d.best)h+='<p class="src" style="margin:6px 0 0">Hitboard pick is the app’s predicted score. Best bet grade A+ to F: Hitboard’s grade for the bet, raised or lowered for the experts, line movement and the odds. B- and up is a bet worth considering.</p>';
+  if(d&&d.best)h+='<p class="src" style="margin:6px 0 0">Hitboard pick is the app’s predicted score. Best bet grade A+ to F: Hitboard’s own grade for the bet, from its predicted score against the line and the odds; the experts do not change it. B- and up is a bet worth considering.</p>';
   return h;
 };
 
@@ -19690,7 +19690,7 @@ function pick284(g,d,X,e){
   var wx=wxLine282(g);if(wx&&/mph|rain|snow/i.test(wx)&&!/not windy/i.test(wx))fl.push('Weather: '+esc(wx));
   if(e&&e.ag)fl.push('Experts: '+esc(e.ag));
   if(fl.length)h+='<div class="src" style="margin-top:10px;line-height:1.5">'+fl.join('<br>')+'</div>';
-  if(d&&d.best)h+='<p class="src" style="margin:8px 0 0">The grade (A+ to F) is Hitboard’s grade for the bet after the experts, line movement and the odds; B- and up is a bet worth considering. The predicted score is the same number the picks use, and the simulation below plays it out 10,000 times.</p>';
+  if(d&&d.best)h+='<p class="src" style="margin:8px 0 0">The grade (A+ to F) is Hitboard’s own grade for the bet, from its predicted score against the line and the odds (the experts do not change it); B- and up is a bet worth considering. The predicted score is the same number the picks use, and the simulation below plays it out 10,000 times.</p>';
   return h+'</div>';
 }
 /* ---------- 2 · Why ---------- */
@@ -22942,7 +22942,7 @@ function vBest325(){
   });
   var by=function(a,c){return c.b.score-a.b.score||a.g.start-c.g.start};best.sort(by);close.sort(by);
   var h='<h2>Best bets</h2>'+gsChips()+'<div class="chips" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
-  h+='<p class="src" style="margin:4px 0 10px">Each game’s top bet, best grade first. Only bets graded B- or better are listed; C+ bets are under Close calls, and anything lower is left out. Grades start from Hitboard’s own prediction (built without the betting line), then move for the experts, line movement and the odds.</p>';
+  h+='<p class="src" style="margin:4px 0 10px">Each game’s top bet, best grade first. Only bets graded B- or better are listed; C+ bets are under Close calls, and anything lower is left out. Grades are Hitboard’s own: its predicted score (built without the betting line) against the line, and the odds. The experts are listed with each bet but do not change the grade.</p>';
   if(budget.pend)h+='<p class="src" style="margin:-4px 0 8px">Grading '+budget.pend+' more game'+(budget.pend>1?'s':'')+'…</p>';
   var sec=function(t,n){return '<h3 style="margin:16px 0 8px">'+t+' <span class="src" style="font-weight:400">('+n+')</span></h3>'};
   if(best.length){var show=S.bbAll?best:best.slice(0,25);h+=sec('Best bets',best.length)+show.map(function(o){return bbCard325(o.g,o.d,o.b)}).join('');
@@ -22962,6 +22962,87 @@ function vBest325(){
     if(S.tab!=='best')return r0.apply(this,arguments);
     var sv=vToday;vToday=vBest325;S.tab='today';
     try{return r0.apply(this,arguments)}finally{S.tab='best';vToday=sv;try{renderNav()}catch(e){}}
+  };
+})();
+
+/* v326 (user): grades are Hitboard's own. A game bet's grade (A+ to F) now comes only from Hitboard's prediction:
+   - Spread: how far Hitboard's predicted margin is from the line, measured against how much games of that sport swing
+     (5.5 points in the NFL is about a B; 9 points is about an A), then adjusted for the price (-110 is neutral).
+   - Total: the same with Hitboard's predicted total against the listed total (totals count a little less).
+   - Winner: Hitboard's win chance against the chance the moneyline price needs to break even.
+   The experts and line movement no longer move the grade, and the experts are no longer counted twice. They are still
+   listed: "experts agree / disagree" on each bet in the game window, and an Experts line on the Best bets cards. */
+function hbG326(i){
+  var g=i.g,x=i.x,C=null;try{C=feedCalc(g)}catch(e){}
+  if(!C||!C.T||x.t==='ml'&&x.p==null)return null;
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')};
+  var F=[],add=function(k,pts,txt){F.push({k:k,pts:Math.round(pts*10)/10,txt:txt})},curve=function(z){return 80*z/(1+.8*z)-4};
+  var pr=i.pr!=null&&isFinite(i.pr)?i.pr:-110,be=amBe(pr),be0=amBe(-110);
+  if(x.t==='sp'){
+    if(x.num==null||!x.side)return null;
+    var M=C.margin,gap=(x.side==='h'?M:-M)+(+x.num),z=Math.max(0,gap)/(C.T.sdM||13.5);
+    add('Hitboard edge',gap>0?curve(z):-10,'Hitboard has '+(M>=0?nm('h'):nm('a'))+' by '+f1(Math.abs(M))+'; '+x.pick+' gives a '+f1(Math.abs(gap))+'-point '+(gap>=0?'cushion':'shortfall')+' against that');
+    if(Math.abs(be-be0)>.004)add('Price',(be0-be)*200,'At '+(pr>0?'+':'')+pr+' this needs '+Math.round(be*100)+'% to break even');
+  }else if(x.t==='tot'){
+    if(x.num==null||x.over==null)return null;
+    var te=C.total-(+x.num),gp=x.over?te:-te,zt=Math.max(0,gp)/(C.T.sdT||13);
+    add('Hitboard edge',gp>0?curve(zt*.8):-10,'Hitboard’s total is '+C.total.toFixed(1)+', '+f1(Math.abs(te))+' '+(te>=0?'over':'under')+' the listed '+x.num);
+    if(Math.abs(be-be0)>.004)add('Price',(be0-be)*200,'At '+(pr>0?'+':'')+pr+' this needs '+Math.round(be*100)+'% to break even');
+  }else if(x.t==='ml'){
+    if(i.pr==null||!isFinite(i.pr))return null;
+    var v=x.p-be;
+    add('Hitboard edge',v*200-2,'Hitboard gives it '+Math.round(x.p*100)+'%; at '+(pr>0?'+':'')+pr+' it needs '+Math.round(be*100)+'% to break even');
+  }else return null;
+  var sum=0;F.forEach(function(q){sum+=q.pts});sum=Math.round(sum*10)/10;
+  return {sum:sum,letter:grLetter(sum),F:F,hb326:1};
+}
+(function(){
+  /* every game-bet grade in the app (cards, Best bets, parlays, the record) uses Hitboard's own grade */
+  var g0=gradeGame;
+  gradeGame=function(i){
+    try{if(i&&i.x&&(i.x.t==='sp'||i.x.t==='ml'||i.x.t==='tot')){var G=hbG326(i);if(G)return G}}catch(e){}
+    return g0.apply(this,arguments);
+  };
+  /* the grade is not moved by the experts or line movement (they stay listed with the bet) */
+  var b0=ddBuild;
+  ddBuild=function(g){
+    var out=b0.apply(this,arguments);
+    try{
+      if(!out||!out.mk||!out.mk.length)return out;
+      var old=out.best;
+      out.mk.forEach(function(o){
+        var it=o.x?gmItem(g,o.x):null,G=null;try{G=it?gradeGame(it):null}catch(e){}
+        o.score=G&&G.sum!=null?Math.max(1,Math.min(99,Math.round(50+G.sum))):Math.min(50,o.base==null?50:o.base);
+        o.adj=0;
+        if(o.t!=='ml')o.minus=o.minus.filter(function(s){return !/close to a coin flip/.test(s)});
+        o.ex326=null;[].concat(o.plus,o.minus).forEach(function(s){if(!o.ex326&&/^(The experts|Expert lean)/.test(s))o.ex326={txt:s,ok:o.plus.indexOf(s)>=0}});
+      });
+      var b=out.mk.slice().sort(function(a,c){return c.score-a.score})[0];
+      b.conf=b.score>=72?'Strong':b.score>=62?'Lean':'Small edge';
+      if(old&&b!==old){
+        var drop=function(list,rm){return list.filter(function(s){return rm.indexOf(s)<0})},seen={};
+        out.why=drop(out.why,old.plus).concat(b.plus).filter(function(s){s=String(s);if(!s||seen[s])return false;seen[s]=1;return true}).slice(0,7);
+        out.risk=drop(out.risk,old.minus).concat(b.minus).filter(function(s){s=String(s);if(!s||seen[s])return false;seen[s]=1;return true}).slice(0,6);
+      }
+      out.best=b;
+    }catch(e){}
+    return out;
+  };
+  /* picks saved on the phone under the old grades are rebuilt */
+  var s0=gSig319;gSig319=function(g){return s0(g)+'|g326'};
+  try{S.hbg={}}catch(e){}
+  /* Best bets cards: the experts on their own line */
+  var c0=bbCard325;
+  bbCard325=function(g,d,b){
+    var ex=b&&b.ex326,keep={plus:b.plus,minus:b.minus};
+    try{if(ex){b.plus=b.plus.filter(function(s){return s!==ex.txt});b.minus=b.minus.filter(function(s){return s!==ex.txt})}}catch(e){}
+    var h;try{h=c0.apply(this,arguments)}finally{b.plus=keep.plus;b.minus=keep.minus}
+    try{
+      if(!ex)return h;
+      var line='<div class="src" style="margin-top:4px">Experts: '+(ex.ok?'<span class="ok256">agree</span>':'<span class="no256">disagree</span>')+' · '+esc(ex.txt)+'</div>';
+      var i=h.indexOf('</div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">');
+      return i<0?h:h.slice(0,i)+line+h.slice(i);
+    }catch(x){return h}
   };
 })();
 
