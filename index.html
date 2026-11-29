@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v316, Nov 29';
+var BUILD='v317, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22358,6 +22358,124 @@ vGames=function(){
   if(budget.pend){clearTimeout(_g316.t);_g316.t=setTimeout(function(){try{var ae=document.activeElement;if(S.tab==='games'&&!S.sheet&&!(ae&&ae.tagName==='INPUT')&&Date.now()-HB_LAST_TOUCH>1200)render();else if(S.tab==='games'&&!S.sheet){clearTimeout(_g316.t);_g316.t=setTimeout(function(){try{if(S.tab==='games'&&!S.sheet)render()}catch(e){}},1500)}}catch(e){}},350)}
   return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
 };
+
+/* v317 (user): weather carries real weight in football. Before, only wind of 15+ mph moved the score (about 1 to 2
+   points) and rain and cold were ignored. Now the kickoff forecast (steady wind, gusts, rain or snow and how heavy, and
+   temperature) sets:
+   - the scoring cut in Hitboard's predicted total (up to about 16 points in a blizzard, more in college), used by the
+     picks and by the 10,000-game simulation;
+   - how passing, rushing, catching and kicking change, used by the simulation's player numbers and by every football prop:
+     projections move (passing and receiving down, rushing up, kickers down) and the prop grades lean the same way.
+   Domes, retractable roofs and covered stadiums are unaffected. */
+function wxCore317(w,lg){
+  if(!w||w==='load')return null;
+  var wind=w.wavg||0,gust=w.gust||0,t=w.t,sky=String(w.sky||''),pp=w.pp||0,pr=w.pr||0;
+  var snow=/snow/.test(sky)||(t!=null&&t<=33&&pp>=50&&pr>=.3),storm=/thunder/.test(sky);
+  var wet=!snow&&(/rain|showers|drizzle/.test(sky)||(pp>=50&&pr>=.3)||storm);
+  var heavy=storm||(snow?pr>=4:pr>=8);
+  var aW=wind>=25?9:wind>=20?6.5:wind>=15?4:wind>=10?1.5:0;if(gust>=35)aW+=1.5;
+  var aP=snow?(heavy?8:5):wet?(heavy?4.5:2.5):0;
+  var aC=t==null?0:t<=10?3.5:t<=20?2:0;
+  var adj=-(aW+aP+aC);if(lg==='ncaafb')adj*=1.15;adj=Math.max(-16,adj);
+  var passCut=Math.min(.35,aW*.03+(snow?(heavy?.2:.12):wet?(heavy?.13:.08):0)+(aC?.04:0));
+  var pass=1-passCut,rush=1+Math.min(.15,passCut*.4),rec=1-passCut*.6;
+  var fg=Math.max(.6,1-(wind>=15?.1:0)-(wind>=20?.12:0)-(snow?.1:wet?.05:0)-(aC?.04:0));
+  var c=[];
+  if(snow)c.push((heavy?'heavy ':'')+'snow');else if(storm)c.push('thunderstorms');else if(wet)c.push((heavy?'heavy ':'')+'rain ('+Math.round(pp)+'%)');
+  if(wind>=10)c.push('wind '+Math.round(wind)+' mph'+(gust>=wind+10?' (gusts '+Math.round(gust)+')':''));
+  if(aC)c.push(Math.round(t)+'°F');
+  return {adj:adj,pass:pass,rush:rush,rec:rec,fg:fg,td:Math.max(.6,1+adj/ (lg==='ncaafb'?56:44)),cond:c,sev:-adj,pu:adj<=-7?.6:adj<=-4?.56:adj<=-2?.53:0};
+}
+function wx317(g){
+  try{
+    if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb'))return null;
+    var i=wxInfo(g);if(!i)return null;
+    if(i.roof&&i.roof!=='open')return {roof:i.roof,adj:0,pass:1,rush:1,rec:1,fg:1,td:1,cond:[],sev:0,pu:0};
+    if(!i.key)return null;var w=wxFor(i.key,g.start);if(!w||w==='load')return null;
+    return wxCore317(w,g.lg);
+  }catch(e){return null}
+}
+/* NFL predicted total (Hitboard's score uses wxAdj) */
+wxAdj=function(k,start){
+  var st=STAD[k];if(!st||st[2]!=='open')return {adj:0,n:[],pu:0};
+  var w=wxFor(k,start);if(!w||w==='load')return {adj:0,n:[],pu:0};
+  var x=wxCore317(w,'nfl');if(!x||!x.adj)return {adj:0,n:[],pu:0};
+  return {adj:x.adj,n:[x.cond.join(', ')+' '+x.adj.toFixed(1)],pu:x.pu};
+};
+/* college football predicted total */
+(function(){
+  var fc=feedCalc;
+  feedCalc=function(g){
+    var C=fc.apply(this,arguments);
+    try{
+      if(!C||g.lg!=='ncaafb')return C;var x=wx317(g);if(!x||!x.adj)return C;
+      C.total+=x.adj;C.wx317=x;
+      C.bets.forEach(function(b){if(b.t!=='tot'||b.num==null)return;var te=C.total-b.num;b.over=te>=0;b.pick=(te>=0?'Over ':'Under ')+b.num;b.p=calibTotal(Phi(Math.abs(te)/C.T.sdT),te<0,{pu:x.pu});b.p0=b.p;b.why='Hitboard’s own total is '+C.total.toFixed(1)+' (weather '+x.adj.toFixed(1)+'); the listed total is '+b.num+'.'});
+    }catch(e){}
+    return C;
+  };
+})();
+/* the simulation: scoring cut plus passing, rushing and kicking changes */
+simWx276=function(g){
+  if(g.lg!=='nfl'&&g.lg!=='ncaafb')return null;
+  var i=null;try{i=wxInfo(g)}catch(e){}
+  if(!i)return null;
+  if(i.roof&&i.roof!=='open')return {adj:0,fg:1,pass:1,rush:1,txt:i.roof==='dome'?'Dome, so no weather effect.':i.roof==='retract'?'Retractable roof, usually closed.':'Covered stadium, so the field stays dry.',k:'roof'};
+  var x=wx317(g);
+  if(!x)return {adj:0,fg:1,pass:1,rush:1,txt:'Forecast not loaded yet, so no weather effect is applied.',k:'none'};
+  var pct=function(f){return Math.round(Math.abs(1-f)*100)};
+  var txt=x.cond.length?x.cond.join(', ').replace(/^./,function(c){return c.toUpperCase()})+'. ':'Good conditions. ';
+  txt+=x.adj?'Scoring about '+Math.abs(x.adj).toFixed(1)+' points lower, passing about '+pct(x.pass)+'% lower, rushing about '+pct(x.rush)+'% higher'+(x.fg<1?', field goals harder':'')+'.':'No weather effect.';
+  /* the predicted total already carries x.adj (Hitboard's score), so the simulation does not add it twice */
+  return {adj:0,fg:x.fg,pass:x.pass,rush:x.rush,txt:txt,k:'w'+Math.round(x.sev*10)+'|'+Math.round(x.pass*100)};
+};
+/* props: projections move with the weather, and the grades lean the same way */
+var WXP317={};
+function wxPropF317(lg,team,cat){
+  if(lg!=='nfl'&&lg!=='ncaafb')return null;
+  var g=null;try{g=wxGameFor(lg,team)}catch(e){}if(!g)return null;
+  var x=wx317(g);if(!x||x.roof||!x.sev)return null;
+  var c=String(cat||'').toLowerCase(),f=null,what='';
+  if(/recp|receptions|catches/.test(c)){f=x.rec;what='catches'}
+  else if(/pass/.test(c)){f=x.pass;what='passing yards'}
+  else if(/rec/.test(c)){f=(x.pass+x.rec)/2;what='receiving yards'}
+  else if(/rush/.test(c)){f=x.rush;what='rushing yards'}
+  else if(/kick/.test(c)){f=x.fg;what='kicking points'}
+  else if(/^td$|atd|touchdown/.test(c)){f=x.td;what='touchdown chances'}
+  if(f==null||Math.abs(f-1)<.015)return null;
+  return {f:f,x:x,what:what,txt:x.cond.join(', ')+': '+what+' about '+Math.round(Math.abs(1-f)*100)+'% '+(f<1?'lower':'higher')};
+}
+(function(){
+  var pr0=pbRows;
+  pbRows=function(lg,cat){
+    var R=pr0.apply(this,arguments);if((lg!=='nfl'&&lg!=='ncaafb')||!Array.isArray(R))return R;
+    try{
+      return R.map(function(o){
+        if(!o||!o.r||!(o.r.proj>0))return o;var W=wxPropF317(lg,o.r.t,cat);if(!W)return o;
+        var r2={};Object.keys(o.r).forEach(function(k){r2[k]=o.r[k]});
+        var p=o.r.proj*W.f;r2.proj=p;WXP317[lg+'|'+cat+'|'+normName(o.r.n)]={f:W.f,p:p};r2.projTxt=String(o.r.projTxt||'').replace(/^\s*[\d.]+/,p>=10?String(Math.round(p)):p.toFixed(1));r2.wx317=W.txt;
+        var o2={};Object.keys(o).forEach(function(k){o2[k]=o[k]});o2.r=r2;return o2;
+      });
+    }catch(e){return R}
+  };
+  var wf0=wxFx;
+  wxFx=function(lg,team,cat){
+    var W=wxPropF317(lg,team,cat);if(!W)return wf0.apply(this,arguments);
+    var over=Math.max(-14,Math.min(6,(W.f-1)*60));
+    var kind=/pass/.test(cat)?'passing':/rec/.test(cat)?'catching':/rush/.test(cat)?'running':'scoring';
+    return {over:over,txt:W.txt,cond:W.x.cond.join(' · '),eff:W.what+(W.f<1?' down':' up'),kind:kind};
+  };
+})();
+
+/* the prop simulation already applies the weather to passing and rushing, so a projection that was adjusted above is
+   handed to it unadjusted (the weather counts once) */
+(function(){
+  var sv=simVec276;
+  simVec276=function(g,X,side,cat,mu,name){
+    try{var w=WXP317[g.lg+'|'+cat+'|'+normName(name||'')];if(w&&w.f>0&&mu>0&&Math.abs(mu-w.p)<=Math.max(.05,w.p*.01))mu=mu/w.f}catch(e){}
+    return sv.call(this,g,X,side,cat,mu,name);
+  };
+})();
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 render();
