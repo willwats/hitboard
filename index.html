@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v313, Nov 28';
+var BUILD='v314, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22203,6 +22203,59 @@ setInterval(function(){try{restGrade312()}catch(e){}},120000);
   mxFresh=function(k){if(!f0(k))return false;var p=MX.p[k];return !(DL_LG[p.lg]&&!p.dl)};
   var L0=mxLoadTeam;
   mxLoadTeam=function(lg,id){return L0.apply(this,arguments).then(function(P){try{if(P){P.dl=1;mxSave()}}catch(e){}return P})};
+})();
+
+/* v314 (user): kickoff weather on NFL and college football cards (Picks list and the game window's pick card): an icon
+   and a few words for the forecast at kickoff (sunny or clear, cloudy, rain, snow, storms, fog, windy) with the temperature
+   and wind; "Dome", "Roof" or "Covered" for stadiums where the weather stays out. */
+function wxChip314(g){
+  if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb'))return '';
+  var i=null;try{i=wxInfo(g)}catch(e){}
+  if(!i)return '';
+  var pill=function(ic,t,cl){return '<span class="wx314'+(cl?' '+cl:'')+'"><span class="wx314i" aria-hidden="true">'+ic+'</span>'+esc(t)+'</span>'};
+  if(i.roof==='dome')return pill('🏟️','Dome');
+  if(i.roof==='retract')return pill('🏟️','Dome · retractable roof');
+  if(i.roof==='cover')return pill('⛱️','Covered stadium');
+  if(i.pending){try{wxLazy(g)}catch(e){}return pill('⏳','Forecast loading','dim')}
+  var w=null;try{w=wxFor(i.key,g.start)}catch(e){}
+  if(w==='load'||!w){
+    var c=S.wx&&S.wx[i.key];
+    if(!c){try{wxEnsure(g).then(function(){try{if(S.sheet&&S.sheet.type==='fgame')renderSheet();else render()}catch(x){}})}catch(e){}return pill('⏳','Forecast loading','dim')}
+    if(c.st==='load')return pill('⏳','Forecast loading','dim');
+    if(c.st==='na')return pill('🌤️','Forecast in the phone app','dim');
+    return g.start-Date.now()>15*864e5?pill('📅','Forecast closer to kickoff','dim'):'';
+  }
+  var sky=String(w.sky||''),night=new Date(g.start).getHours()>=17,wind=Math.round(w.wavg||w.wind||0),windy=wind>=15,ic,t;
+  if(/thunder/.test(sky)){ic='⛈️';t='Storms'}
+  else if(/snow/.test(sky)){ic='❄️';t='Snow'}
+  else if(/rain|showers|drizzle/.test(sky)||w.pp>=60){ic='🌧️';t=/drizzle/.test(sky)?'Drizzle':'Rain'+(w.pp?' ('+Math.round(w.pp)+'%)':'')}
+  else if(windy){ic='💨';t='Windy'}
+  else if(/fog/.test(sky)){ic='🌫️';t='Fog'}
+  else if(/partly/.test(sky)){ic=night?'☁️':'⛅';t='Partly cloudy'}
+  else if(/clear/.test(sky)){ic=night?'🌙':'☀️';t=night?'Clear':'Sunny'}
+  else{ic='☁️';t='Cloudy'}
+  var bits=[t];if(w.t!=null)bits.push(Math.round(w.t)+'°');bits.push((windy&&ic!=='💨'?'windy, ':'')+'wind '+wind+' mph'+(w.gust>=wind+10?' (gusts '+Math.round(w.gust)+')':''));
+  return pill(ic,bits.join(' · '),windy||/Rain|Snow|Storms/.test(t)?'warn':'');
+}
+(function(){
+  var st=document.createElement('style');
+  st.textContent='.wx314{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;padding:3px 10px 3px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--line);margin:6px 0 2px;line-height:1.3}.wx314.warn{border-color:var(--hit)}.wx314.dim{opacity:.75}.wx314i{font-size:16px}';
+  document.head.appendChild(st);
+  /* Picks list: under the team names */
+  var vp=vPicks2;
+  vPicks2=function(){
+    var h=vp.apply(this,arguments);
+    try{
+      h=h.replace(/(data-act="fgame" data-id="([^"]+)"[\s\S]*?<div class="src">[^<]*@[^<]*<\/div>)/g,function(m,all,id){var g=null;try{g=find(id)}catch(e){}var c=g?wxChip314(g):'';return c?all+'<div>'+c+'</div>':all});
+    }catch(e){}
+    return h;
+  };
+  /* game window: right under the predicted score */
+  var pk=pick284;
+  pick284=function(g,d,X,e){
+    var h=pk.apply(this,arguments);
+    try{var c=wxChip314(g);if(!c)return h;var i=h.indexOf('<div style="font-size:21px;font-weight:800">');if(i<0)return h;var j=h.indexOf('</div>',i)+6;return h.slice(0,j)+'<div>'+c+'</div>'+h.slice(j)}catch(x){return h}
+  };
 })();
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
