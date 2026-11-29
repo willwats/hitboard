@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v317, Nov 29';
+var BUILD='v318, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22474,6 +22474,66 @@ function wxPropF317(lg,team,cat){
   simVec276=function(g,X,side,cat,mu,name){
     try{var w=WXP317[g.lg+'|'+cat+'|'+normName(name||'')];if(w&&w.f>0&&mu>0&&Math.abs(mu-w.p)<=Math.max(.05,w.p*.01))mu=mu/w.f}catch(e){}
     return sv.call(this,g,X,side,cat,mu,name);
+  };
+})();
+
+/* v318 (user): a simpler simulation card, and the same weather in every prop.
+   (1) "Built in" line at the top of the simulation: the weather, players out, rest and goalies the 10,000 games use.
+   (2) The results: win, cover, total and each team's likely score range; a note on why Hitboard's chance for a spread or
+       total is smaller than the raw simulation; the margin chart. Scenarios, "What decides it" and lineups fold into
+       "More detail"; "Most likely final scores" (each under 1%) is gone.
+   (3) Each pick in The pick shows one number, Hitboard's chance.
+   (4) Receptions in bad weather drop by the catching factor (milder than passing yards), in the simulation and the props. */
+(function(){
+  var sw=simWx276;
+  simWx276=function(g){var o=sw.apply(this,arguments);try{if(o&&o.k!=='roof'&&o.k!=='none'){var x=wx317(g);if(x){o.rec=x.rec;o.k+='|r'+Math.round(x.rec*100)}}else if(o)o.rec=1}catch(e){}return o};
+  try{SIM_CAT276.recp.wx='rec'}catch(e){}
+})();
+function simBuilt318(g,X){
+  var L=[],na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh};
+  try{if((g.lg==='nfl'||g.lg==='ncaafb')&&X.I&&X.I.wx&&X.I.wx.txt)L.push('<b>Weather:</b> '+esc(X.I.wx.txt))}catch(e){}
+  try{var J=_sa295[g.id]&&_sa295[g.id].v;if(J&&J.notes){var o={a:[],h:[]},gk=null;J.notes.forEach(function(n){if(n.kind==='gk'){gk=n.who;return}if((n.kind==='out')&&n.s&&n.who)o[n.s]=o[n.s].concat(n.who)});
+    ['a','h'].forEach(function(s){if(o[s].length)L.push('<b>'+esc(nm(s))+' without:</b> '+esc(o[s].slice(0,4).join(', ')))});
+    if(gk&&gk.length)L.push('<b>Goalies:</b> '+esc(gk.join(' vs ')))}}catch(e){}
+  try{if(REST_BASE312[g.lg]){var R=rest312(g);if(R){var rs=[];if(R.wa.length)rs.push(esc(na)+': '+esc(R.wa.join(', ')));if(R.wh.length)rs.push(esc(nh)+': '+esc(R.wh.join(', ')));L.push('<b>Rest:</b> '+(rs.length?rs.join('; '):'no back-to-back'))}}}catch(e){}
+  if(!L.length)L.push('Team strength and home field only (no weather, injury or rest effects for this game).');
+  return '<div class="src" style="margin:6px 0 2px;line-height:1.5">Built in: '+L.join(' · ')+'</div>';
+}
+(function(){
+  var s0=story295;
+  story295=function(g,d,X){
+    var h=s0.apply(this,arguments);if(!h||!X||!X.O)return h;
+    try{
+      /* (1) built in */
+      var hd=h.indexOf(' games</div>');if(hd>=0){hd+=12;h=h.slice(0,hd)+simBuilt318(g,X)+h.slice(hd)}
+      /* (2) score ranges and the note on chances, after the total line */
+      var O=X.O,N=X.N,q=function(arr){var a=Array.prototype.slice.call(arr).sort(function(x,y){return x-y});return [a[Math.floor(N*.25)],a[Math.floor(N*.75)]]};
+      var ra=q(O.a),rh=q(O.h),na=nick282(g,'a'),nh=nick282(g,'h');
+      var extra='<div style="margin-top:6px">Likely scores (middle half of games): <b>'+esc(na)+' '+ra[0]+'–'+ra[1]+'</b> · <b>'+esc(nh)+' '+rh[0]+'–'+rh[1]+'</b></div>'+
+        '<div class="src" style="margin-top:4px">These are the raw results of the simulated games. Hitboard’s chance for a spread or total pick is smaller, because past results show edges against the line come out about half as big as they look.</div>';
+      var mc=h.indexOf('<div class="src" style="margin-top:4px">Most common result:');
+      if(mc>=0){var me=h.indexOf('</div>',mc)+6;h=h.slice(0,mc)+extra+h.slice(me)}
+      else{var hp=h.indexOf('<div class="dd-h" style="font-size:15px;margin-top:12px">How this game plays out</div>');if(hp>=0)h=h.slice(0,hp)+extra+h.slice(hp)}
+      /* fold the rest into More detail */
+      var a=h.indexOf('<div class="dd-h" style="font-size:15px;margin-top:12px">How this game plays out</div>'),z=h.lastIndexOf('</div>');
+      if(a>=0&&z>a)h=h.slice(0,a)+'<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">More detail</summary>'+h.slice(a,z)+'</details>'+h.slice(z);
+    }catch(e){}
+    return h;
+  };
+  /* (2) drop "Most likely final scores" wherever it appears */
+  var t0=tidy295;
+  tidy295=function(h,g){
+    var o=t0.apply(this,arguments);
+    try{o=o.replace(/<div class="dd-h"[^>]*>Most likely final scores<\/div><div class="dd-rows">(?:<div class="dd-row">[\s\S]*?<\/div>)*<\/div>/g,'')}catch(e){}
+    try{o=o.replace('(its numbers blended with the betting market)','(built from the matchup, without the betting line)').replace('adjusted for who is playing, blended with the betting line','adjusted for who is playing, weather, rest and matchups, without the betting line').replace(' and wind'+')',' and the weather'+')').replace(', then blends with the market.',', without the betting line.')}catch(e){}
+    return o;
+  };
+  /* (3) one number per pick */
+  var pk=pick284;
+  pick284=function(g,d,X,e){
+    var h=pk.apply(this,arguments);
+    try{h=h.replace(/Hitboard (\d+)% · simulation \d+(?:\.\d+)?%/g,'$1% chance').replace(/>Hitboard (\d+)%</g,'>$1% chance<')}catch(x){}
+    return h;
   };
 })();
 
