@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v323, Nov 29';
+var BUILD='v324, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22839,6 +22839,64 @@ function dkCombo321(urls){
   /* the app turns a finger-up inside any [data-act] card into a tap on the card; keep DraftKings links out of that */
   ['pointerdown','pointerup'].forEach(function(t){window.addEventListener(t,function(e){if(dk(e))e.stopImmediatePropagation()},true)});
   window.addEventListener('click',function(e){if(dk(e))e.stopImmediatePropagation()},true);
+})();
+
+/* v324 (user): when there is no link for the exact bet, a prop's DraftKings button opens that stat's section (rushing
+   yards, receiving yards, points, rebounds and so on), on the game's page when the feed has it, otherwise on the league's
+   page, instead of the league's front page. */
+var DK_SEC324={
+  pass:['passing-props','passing-yards'],cpass:['passing-props','passing-yards'],
+  rush:['rushing-props','rushing-yards'],crush:['rushing-props','rushing-yards'],
+  rec:['receiving-props','receiving-yards'],crec:['receiving-props','receiving-yards'],recp:['receiving-props','receptions'],
+  td:['td-scorers','td-scorer'],
+  npts:['player-points','points'],nreb:['player-rebounds','rebounds'],nast:['player-assists','assists'],ntpm:['player-threes','threes'],
+  hg:['goalscorer','goalscorer'],hs:['player-shots','shots-on-goal'],hp:['player-points','points'],ha:['player-assists','assists']
+};
+var DK_SECNM324={pass:'passing',cpass:'passing',rush:'rushing',crush:'rushing',rec:'receiving',crec:'receiving',recp:'receptions',td:'touchdown scorer',npts:'points',nreb:'rebounds',nast:'assists',ntpm:'threes',hg:'goals',hs:'shots',hp:'points',ha:'assists'};
+function dkSection324(lg,cat,g){
+  var s=DK_SEC324[cat];
+  var base=null;try{var lk=g&&g.dk&&g.dk.lk;if(lk&&lk.ev)base=String(lk.ev).split('?')[0]}catch(e){}
+  if(!base){var L=dkLg319(lg);if(!L)return null;base='https://sportsbook.draftkings.com/leagues/'+L}
+  return s?base+'?category='+s[0]+'&subcategory='+s[1]:base;
+}
+function dkCatOf324(lg,l){
+  if(l.pk&&DK_SEC324[l.pk])return l.pk;
+  var t=String((l.name||'')+' '+(l.mk||'')).replace(/\bgrade\s+[a-f][+-]?/ig,'');
+  try{var c=dkCat186(lg,t.replace(/\b(over|under)\b|[\d.]+/gi,'').trim());if(c)return c}catch(e){}
+  if(/touchdown|\btd\b/i.test(t))return 'td';if(/rebound/i.test(t))return 'nreb';if(/assist/i.test(t))return 'nast';if(/three/i.test(t))return 'ntpm';if(/point/i.test(t))return lg==='nhl'?'hp':'npts';
+  if(/rush/i.test(t))return lg==='ncaafb'?'crush':'rush';if(/recep|catch/i.test(t))return 'recp';if(/receiv/i.test(t))return lg==='ncaafb'?'crec':'rec';if(/pass/i.test(t))return lg==='ncaafb'?'cpass':'pass';
+  return null;
+}
+(function(){
+  /* prop cards */
+  var pc=pbCard;
+  pbCard=function(o){
+    var h=pc.apply(this,arguments);
+    try{
+      var r=o.r;if(!r||!r.lg||h.indexOf('Find on DraftKings ↗')<0)return h;
+      var gid=null;try{gid=feedGidFor(r.lg,r.t)}catch(e){}var g=gid?find(gid):null;
+      var u=dkSection324(r.lg,o.cat,g);if(!u)return h;
+      var nm=DK_SECNM324[o.cat];
+      return h.replace(/href="[^"]*"([^>]*data-noopen="1"[^>]*>)Find on DraftKings ↗/,'href="'+esc(u)+'"$1'+(nm?'Find '+esc(nm)+' on DraftKings ↗':'Find on DraftKings ↗'));
+    }catch(x){return h}
+  };
+  /* slip: prop legs without an exact link open that stat's section */
+  var sv=slipView;
+  slipView=function(pre){
+    var h=sv.apply(this,arguments);
+    try{
+      S.slip.forEach(function(l){
+        if(l.kind==='game')return;
+        var lab=esc(l.name||l.pick||''),i=h.indexOf('<span>'+lab);if(i<0)return;
+        var e=h.indexOf('</div>',i);var seg=h.slice(i,e);if(seg.indexOf('(opens the game)')<0)return;
+        var g=l.gid?find(l.gid):null,cat=dkCatOf324(l.lg,l),u=cat?dkSection324(l.lg,cat,g):null;if(!u)return;
+        var nm=DK_SECNM324[cat];
+        var seg2=seg.replace(/href="[^"]*"/,'href="'+esc(u)+'"').replace('(opens the game)','(opens the '+(nm||'')+' section)');
+        h=h.slice(0,i)+seg2+h.slice(e);
+      });
+    }catch(x){}
+    return h;
+  };
 })();
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
