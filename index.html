@@ -1957,7 +1957,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v318, Nov 29';
+var BUILD='v319, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22534,6 +22534,128 @@ function simBuilt318(g,X){
     var h=pk.apply(this,arguments);
     try{h=h.replace(/Hitboard (\d+)% · simulation \d+(?:\.\d+)?%/g,'$1% chance').replace(/>Hitboard (\d+)%</g,'>$1% chance<')}catch(x){}
     return h;
+  };
+})();
+
+/* v319 (user): faster, and picks open in DraftKings.
+   Speed: every 30-second score refresh used to throw away every game's pick, so each refresh rebuilt them all. Now a
+   game's pick (and Hitboard's score) is rebuilt only when something about that game changes (its status or score, its
+   line, the injury report, its team data or weather loading) or every 10 minutes. Picks are also saved on the phone, so
+   the app opens with them already there and refreshes them quietly in the background.
+   DraftKings: each pick (and every leg in the slip) gets an "Open in DraftKings" link. When the scores feed carries
+   DraftKings' own link for that exact bet, it opens with the bet on the betslip; otherwise it opens that game or league
+   on DraftKings. */
+function dkLg319(lg){return ({nfl:'football/nfl',ncaafb:'football/ncaaf',nba:'basketball/nba',ncaamb:'basketball/ncaab',nhl:'hockey/nhl',mlb:'baseball/mlb'})[lg]||''}
+/* DraftKings links carried with the odds */
+(function(){
+  var p0=parseDK;
+  parseDK=function(odds,rawA,rawH){
+    var out=p0.apply(this,arguments);
+    try{
+      if(!out)return out;var o=null;(odds||[]).forEach(function(x){if(!o&&x&&x.provider&&/draftkings/i.test(x.provider.name||''))o=x});o=o||(odds&&odds[0]);if(!o)return out;
+      var hr=function(x){if(!x)return null;var l=x.link||x.links;if(l&&l.href)return l.href;if(Array.isArray(l)){var f=l.filter(function(z){return z&&z.href&&/draftkings/i.test(z.href)})[0];return f?f.href:null}return null};
+      var side=function(m,k){var y=m&&m[k];if(!y)return null;return hr(y.close)||hr(y.open)||hr(y)};
+      var lk={sa:side(o.pointSpread,'away'),sh:side(o.pointSpread,'home'),to:side(o.total,'over'),tu:side(o.total,'under'),ma:side(o.moneyline,'away'),mh:side(o.moneyline,'home'),ev:hr(o)};
+      if(!lk.ev){var anyL=lk.sa||lk.sh||lk.ma||lk.mh||lk.to||lk.tu;if(anyL)lk.ev=anyL.split('?')[0]}
+      Object.keys(lk).forEach(function(k){if(lk[k]&&!/^https:\/\/[a-z.]*draftkings\.com\//i.test(lk[k]))lk[k]=null});
+      if(lk.sa||lk.sh||lk.to||lk.tu||lk.ma||lk.mh||lk.ev)out.lk=lk;
+    }catch(e){}
+    return out;
+  };
+})();
+function dkLink319(g,x){
+  var lk=g&&g.dk&&g.dk.lk,u=null,exact=false;
+  if(lk&&x){var k=x.t==='sp'?(x.side==='h'?'sh':'sa'):x.t==='ml'?(x.side==='h'?'mh':'ma'):x.t==='tot'?(x.over?'to':'tu'):null;if(k&&lk[k]){u=lk[k];exact=true}}
+  if(!u&&lk&&lk.ev)u=lk.ev;
+  if(!u&&g)u='https://sportsbook.draftkings.com/leagues/'+dkLg319(g.lg);
+  return u?{u:u,exact:exact}:null;
+}
+function dkBtn319(g,x,label){
+  var L=dkLink319(g,x);if(!L)return '';
+  return '<a class="btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none" href="'+esc(L.u)+'" target="_blank" rel="noopener" title="'+(L.exact?'Opens with this bet on your DraftKings betslip':'Opens this game on DraftKings')+'">'+esc(label||'DraftKings')+' ↗</a>';
+}
+/* ---- speed: picks rebuilt only when the game changes ---- */
+function gSig319(g){
+  var d=g.dk||{},w='';
+  try{if(g.lg==='nfl'||g.lg==='ncaafb'){var i=wxInfo(g);var c=i&&i.key&&S.wx[i.key];w=c?c.st:''}}catch(e){}
+  var I=null,mx='';try{I=mxIds(g);mx=(MX.p[g.lg+'|'+I.a]?1:0)+''+(MX.p[g.lg+'|'+I.h]?1:0)}catch(e){}
+  return [g.id,kind(g),g.sa,g.sh,d.sp?d.sp.fav+d.sp.pts:'',d.tt,d.ml?d.ml.a+'/'+d.ml.h:'',(S.inj&&S.inj[g.lg]&&S.inj[g.lg].at)||0,mx,w,HBL&&HBL.idbReady?1:0,S.dlV||0].join('|');
+}
+var DD319={m:{},p:{},dirty:0};
+(function(){if(!IDB_OK311)return;idbGet311('dd.cache').then(function(o){if(o&&typeof o==='object')DD319.p=o;try{if(S.tab==='games'&&!S.sheet)render()}catch(e){}})})();
+function ddSave319(){clearTimeout(DD319.t);DD319.t=setTimeout(function(){try{var now=Date.now();Object.keys(DD319.p).forEach(function(k){if(now-DD319.p[k].at>36e5)delete DD319.p[k]});if(IDB_OK311)idbSet311('dd.cache',DD319.p)}catch(e){}},4000)}
+ddFor=function(g){
+  var sig=gSig319(g),key=sig+'|'+Math.floor(Date.now()/6e5),c=DD319.m[g.id];
+  if(c&&c.k===key)return c.v;
+  var v=ddBuild(g);DD319.m[g.id]={k:key,v:v};
+  try{_dd256[g.id]={k:g.id+'|'+S.feedAt+'|'+Math.floor(Date.now()/120000),v:v}}catch(e){}
+  try{if(v&&kind(g)==='up'){DD319.p[g.id]={s:sig,at:Date.now(),v:JSON.parse(JSON.stringify(v))};ddSave319()}}catch(e){}
+  return v;
+};
+ddCached=function(g){
+  var sig=gSig319(g),key=sig+'|'+Math.floor(Date.now()/6e5),c=DD319.m[g.id];
+  if(c&&c.k===key)return c.v;
+  if(c&&c.k.indexOf(sig+'|')===0&&Date.now()-(c.at||0)<20*60000)return c.v;
+  var p=DD319.p[g.id];
+  if(p&&kind(g)==='up'&&Date.now()-p.at<20*60000&&p.s===sig){DD319.m[g.id]={k:'stale',v:p.v,at:p.at};ddRefresh319(g);return p.v}
+  return undefined;
+};
+/* quietly rebuild picks shown from the saved copy */
+var DDQ319=[];
+function ddRefresh319(g){if(DDQ319.indexOf(g.id)<0)DDQ319.push(g.id);if(DDQ319.length===1)setTimeout(ddPump319,1500)}
+function ddPump319(){
+  var id=DDQ319.shift();if(!id)return;
+  try{var g=find(id);if(g&&kind(g)==='up'){var v=ddBuild(g),sig=gSig319(g);DD319.m[g.id]={k:sig+'|'+Math.floor(Date.now()/6e5),v:v};DD319.p[g.id]={s:sig,at:Date.now(),v:JSON.parse(JSON.stringify(v))};ddSave319()}}catch(e){}
+  if(DDQ319.length)setTimeout(ddPump319,250);else{try{if(!S.sheet&&S.tab==='games')render()}catch(e){}}
+}
+/* Hitboard's score is worked out once per game per change, not once per card piece */
+(function(){
+  var fc=feedCalc,M={};
+  feedCalc=function(g){
+    var key=gSig319(g)+'|'+Math.floor(Date.now()/6e4)+'|'+Object.keys(MX.p).length;
+    var c=M[g.id];if(c&&c.k===key)return c.v;
+    var v=fc.apply(this,arguments);M[g.id]={k:key,v:v};return v;
+  };
+})();
+/* ---- DraftKings links on picks, game cards and the slip ---- */
+(function(){
+  var pk=pick284;
+  pick284=function(g,d,X,e){
+    var h=pk.apply(this,arguments);
+    try{
+      if(kind(g)!=='up'||!d||!d.mk)return h;
+      d.mk.forEach(function(o){
+        if(!o.x||!o.pick)return;var b=dkBtn319(g,o.x,'DraftKings');if(!b)return;
+        var key='data-pk="'+esc(o.x.pick||o.pick)+'"';var i=h.indexOf(key);if(i<0)return;
+        var j=h.indexOf('</button>',i);if(j<0)return;j+=9;
+        if(h.slice(j,j+40).indexOf('draftkings')>=0)return;
+        h=h.slice(0,j)+'<div style="margin-top:6px">'+b+'</div>'+h.slice(j);
+      });
+    }catch(x){}
+    return h;
+  };
+  var c0=card316;
+  card316=function(g,d,budget){
+    var h=c0.apply(this,arguments);
+    try{if(kind(g)!=='up'||!d||!d.mk)return h;var sp=d.mk.filter(function(m){return m.t==='sp'})[0];if(!sp||!sp.x)return h;
+      var b=dkBtn319(g,sp.x,'Bet '+sp.pick+' on DraftKings');var i=h.lastIndexOf('<div style="display:flex;justify-content:flex-end;margin-top:8px">');
+      if(i>=0)return h.slice(0,i)+'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">'+b+h.slice(i+'<div style="display:flex;justify-content:flex-end;margin-top:8px">'.length);
+      var z=h.lastIndexOf('</div>');return h.slice(0,z)+'<div style="display:flex;justify-content:flex-end;margin-top:8px">'+b+'</div>'+h.slice(z);
+    }catch(x){return h}
+  };
+  var sv=slipView;
+  slipView=function(pre){
+    var h=sv.apply(this,arguments);
+    try{
+      if(!S.slip.length)return h;
+      var rows=S.slip.map(function(l){
+        var g=l.gid?find(l.gid):null,x=l.kind==='game'||l.t?{t:l.t,side:l.side,num:l.num,over:l.over,pick:l.pick}:null;
+        var L=g?dkLink319(g,x):(l.lg?{u:'https://sportsbook.draftkings.com/leagues/'+dkLg319(l.lg),exact:false}:null);if(!L)return '';
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0"><span>'+esc(l.name||l.pick||'')+(L.exact?'':' <span class="src">(opens the game)</span>')+'</span><a class="btn" style="padding:6px 10px;font-size:12.5px;text-decoration:none;flex:none" href="'+esc(L.u)+'" target="_blank" rel="noopener">Open ↗</a></div>';
+      }).join('');
+      var box='<div class="card" style="padding:10px 12px;margin:10px 0"><b>Place these on DraftKings</b><p class="src" style="margin:4px 0 6px">Tap each pick to open it on DraftKings. Where DraftKings shares a link for that exact bet, it lands on your betslip; otherwise it opens the game, and you tap the bet there. Build the parlay on the DraftKings betslip.</p>'+rows+'</div>';
+      var i=h.lastIndexOf('<div class="actions">');return i>=0?h.slice(0,i)+box+h.slice(i):h+box;
+    }catch(x){return h}
   };
 })();
 
