@@ -61,7 +61,7 @@ function mxBox(lg, j, id) {
 }
 
 async function tmSched(lg, id) {
-  const base = `${SITE}${ESPN[lg]}/teams/${id}/schedule`, d = new Date(), yr = d.getUTCMonth() < 2 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
+  const base = `${SITE}${ESPN[lg]}/teams/${id}/schedule`, d = new Date(), yr = (lg === 'nba' || lg === 'nhl' || lg === 'ncaamb') ? (d.getUTCMonth() >= 7 ? d.getUTCFullYear() + 1 : d.getUTCFullYear()) : (d.getUTCMonth() < 2 ? d.getUTCFullYear() - 1 : d.getUTCFullYear()); // basketball and hockey seasons are named for the year they end
   const js = await Promise.all([getJSON(base), getJSON(base + '?seasontype=2'), getJSON(base + '?season=' + yr)]);
   const ev = {}, sc = c => { let s = c && c.score; if (s == null) return null; if (typeof s === 'object') s = s.value != null ? s.value : s.displayValue; s = parseFloat(s); return isNaN(s) ? null : s; };
   js.filter(Boolean).forEach(j => (j.events || []).forEach(e => {
