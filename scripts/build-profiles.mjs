@@ -93,10 +93,15 @@ async function profile(lg, id) {
 }
 
 async function league(lg) {
-  const now = new Date(), end = new Date(now.getTime() + AHEAD[lg] * 864e5);
-  const sb = await getJSON(`${SITE}${ESPN[lg]}/scoreboard?dates=${ymd(now)}-${ymd(end)}${QS[lg]}`);
-  const ids = new Set();
-  ((sb && sb.events) || []).forEach(e => ((e.competitions || [])[0] || {}).competitors?.forEach(c => { if (c.team && c.team.id) ids.add(String(c.team.id)); }));
+  const ids = new Set(), t0 = Date.now() - 6 * 36e5;   // US Eastern "today" onward, one day per request
+  for (let i = 0; i <= AHEAD[lg]; i++) {
+    const sb = await getJSON(`${SITE}${ESPN[lg]}/scoreboard?dates=${ymd(new Date(t0 + i * 864e5))}${QS[lg]}`);
+    ((sb && sb.events) || []).forEach(e => {
+      const c = (e.competitions || [])[0] || {}, st = (c.status && c.status.type) || {};
+      if (st.completed === true || st.state === 'post') return;
+      (c.competitors || []).forEach(x => { if (x.team && x.team.id) ids.add(String(x.team.id)); });
+    });
+  }
   if (!ids.size) { log(lg + ': no upcoming games'); return null; }
   const out = {}; const list = [...ids];
   await pool(list, 6, async id => { try { const P = await profile(lg, id); if (P) out[id] = P; } catch (e) { log(lg, id, e.message); } });
