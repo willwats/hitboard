@@ -1,0 +1,110 @@
+// Hitboard nightly team profiles. Runs on GitHub's servers (see .github/workflows/data.yml).
+// For every team playing soon it builds the same matchup profile the app used to build on the phone: the season's
+// results from ESPN plus the unit numbers from its last 10 box scores. One file per sport (mx_nfl.json, ...), so the app
+// opens with every team ready instead of downloading hundreds of box scores. This mirrors the app's tmSched, mxBox
+// (with the v327 free-throw and red-zone additions) and mxLoadTeam; keep them in step if those change.
+import fs from 'node:fs';
+
+const OUT = process.argv[2] || 'out';
+fs.mkdirSync(OUT, { recursive: true });
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+const ESPN = { nfl: 'football/nfl', nba: 'basketball/nba', ncaafb: 'football/college-football', ncaamb: 'basketball/mens-college-basketball', nhl: 'hockey/nhl' };
+const AHEAD = { nfl: 8, ncaafb: 7, nba: 3, ncaamb: 3, nhl: 3 };          // days of upcoming games whose teams get profiles
+const QS = { ncaafb: '&groups=80&limit=400', ncaamb: '&groups=50&limit=400', nfl: '&limit=100', nba: '&limit=100', nhl: '&limit=100' };
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports/';
+
+let calls = 0;
+async function getJSON(u, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try { calls++; const r = await fetch(u, { headers: { 'user-agent': 'hitboard-data' } }); if (r.ok) return await r.json(); if (r.status === 404) return null; }
+    catch (e) { /* retry */ }
+    await new Promise(res => setTimeout(res, 600 * (i + 1)));
+  }
+  return null;
+}
+async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }; await Promise.all(Array.from({ length: n }, run)); }
+const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
+
+// ---- app helpers, same as index.html ----
+const mxPair = v => { const m = /^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/.exec(String(v == null ? '' : v)); return m ? [+m[1], +m[2]] : null; };
+const mxNum = v => { const n = parseFloat(String(v == null ? '' : v).replace('%', '')); return isNaN(n) ? null : n; };
+const mxFind = (M, re, ex) => { for (const k of Object.keys(M)) { if (re.test(k) && !(ex && ex.test(k))) return M[k]; } return null; };
+const usNum = v => { const m = String(v == null ? '' : v).match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+const pairOf = v => { const m = String(v || '').match(/(\d+)\s*[-\/]\s*(\d+)/); return m ? [+m[1], +m[2]] : null; };
+const usSide = m => { const ca = pairOf(m.completionAttempts), sk = pairOf(m.sacksYardsLost), td = pairOf(m.thirdDownEff);
+  return { rush: usNum(m.rushingYards), ra: usNum(m.rushingAttempts), pass: usNum(m.netPassingYards), pa: ca ? ca[1] : null, sk: sk ? sk[0] : 0, t3m: td ? td[0] : null, t3a: td ? td[1] : null, to: usNum(m.turnovers) }; };
+
+function mxBox(lg, j, id) {
+  const bt = j && j.boxscore && j.boxscore.teams; if (!bt || bt.length !== 2) return null;
+  let me = null, op = null; bt.forEach(x => { if (String(x.team && x.team.id) === String(id)) me = x; else op = x; }); if (!me || !op) return null;
+  const mp = t => { const m = {}; (t.statistics || []).forEach(s => { m[s.name] = s.displayValue != null ? s.displayValue : s.value; }); return m; };
+  const A = mp(me), B = mp(op);
+  if (lg === 'nfl' || lg === 'ncaafb') {
+    const o = usSide(A), d = usSide(B); if (o.rush == null || o.pass == null || d.rush == null || d.pass == null) return null;
+    const ra = mxPair(mxFind(A, /redZone/i)), rb = mxPair(mxFind(B, /redZone/i));
+    if (ra && rb && ra[1] >= ra[0] && rb[1] >= rb[0]) { o.rzm = ra[0]; o.rza = ra[1]; o.rzg = 1; d.rzm = rb[0]; d.rza = rb[1]; d.rzg = 1; }
+    return { o, d };
+  }
+  if (lg === 'nba' || lg === 'ncaamb') {
+    const sd = M => { const fg = mxPair(mxFind(M, /fieldGoalsMade-fieldGoalsAttempted/i, /three/i)), t3 = mxPair(mxFind(M, /threePointFieldGoalsMade-threePointFieldGoalsAttempted/i)), ft = mxPair(mxFind(M, /freeThrowsMade-freeThrowsAttempted/i));
+      const orb = mxNum(mxFind(M, /^offensiveRebounds$/i)), drb = mxNum(mxFind(M, /^defensiveRebounds$/i)), to = mxNum(M.turnovers != null ? M.turnovers : M.totalTurnovers);
+      if (!fg || !ft || orb == null || to == null) return null; return { fgm: fg[0], fga: fg[1], t3m: t3 ? t3[0] : 0, t3a: t3 ? t3[1] : 0, fta: ft[1], ftm: ft[0], orb, drb, to }; };
+    const a = sd(A), b = sd(B); if (!a || !b) return null; return { o: a, d: b };
+  }
+  if (lg === 'nhl') {
+    const sh = M => { const s = mxNum(M.shotsTotal != null ? M.shotsTotal : M.totalShots != null ? M.totalShots : M.shots != null ? M.shots : M.shotsOnGoal), pg = mxNum(M.powerPlayGoals), po = mxNum(M.powerPlayOpportunities); if (s == null) return null; return { sh: s, ppg: pg || 0, ppo: po || 0 }; };
+    const x = sh(A), y = sh(B); if (!x || !y) return null; return { o: x, d: y };
+  }
+  return null;
+}
+
+async function tmSched(lg, id) {
+  const base = `${SITE}${ESPN[lg]}/teams/${id}/schedule`, d = new Date(), yr = d.getUTCMonth() < 2 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
+  const js = await Promise.all([getJSON(base), getJSON(base + '?seasontype=2'), getJSON(base + '?season=' + yr)]);
+  const ev = {}, sc = c => { let s = c && c.score; if (s == null) return null; if (typeof s === 'object') s = s.value != null ? s.value : s.displayValue; s = parseFloat(s); return isNaN(s) ? null : s; };
+  js.filter(Boolean).forEach(j => (j.events || []).forEach(e => {
+    const c = (e.competitions || [])[0] || {}, st = (c.status && c.status.type) || (e.status && e.status.type) || {};
+    const done = st.completed === true || st.state === 'post'; if (!e.id || ev[e.id]) return;
+    let me = null, op = null; (c.competitors || []).forEach(x => { if (String(x.team && x.team.id) === String(id)) me = x; else op = x; });
+    if (!me || !op) return; const pf = sc(me), pa = sc(op); if (pf == null || pa == null) return;
+    if (!done && !(pf + pa > 0 && Date.parse(e.date) < Date.now() - 4 * 36e5)) return;
+    ev[e.id] = { id: e.id, date: e.date, home: me.homeAway === 'home', pf, pa, opp: op.team || {} };
+  }));
+  return Object.values(ev).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
+const boxCache = new Map();
+function summary(lg, eid) {
+  const k = lg + '|' + eid; if (!boxCache.has(k)) boxCache.set(k, getJSON(`${SITE}${ESPN[lg]}/summary?event=${encodeURIComponent(eid)}`)); return boxCache.get(k);
+}
+
+async function profile(lg, id) {
+  const v = await tmSched(lg, id); if (!v.length) return null;
+  const oid = e => (e.opp && e.opp.id != null ? String(e.opp.id) : '');
+  const P = { v: 2, t: Date.now(), lg, id: String(id), G: v.length, pf: 0, pa: 0, n: 0, s: {}, sch: v.map(e => [oid(e), e.pf, e.pa, e.home ? 1 : 0]), gm: [],
+    dates: v.map(e => [Date.parse(e.date) || 0, e.home ? 1 : 0]).filter(x => x[0] > 0), dl: 1, f327: 1, pre: 1 };
+  v.forEach(e => { P.pf += e.pf; P.pa += e.pa; }); if (P.G) { P.pf /= P.G; P.pa /= P.G; }
+  for (const e of v.slice(-10)) { const j = await summary(lg, e.id); let b = null; try { b = mxBox(lg, j, id); } catch (x) { } if (b) P.gm.push({ op: oid(e), pf: e.pf, pa: e.pa, o: b.o, d: b.d }); }
+  const s = P.s, add = (k, x) => { s[k] = (s[k] || 0) + (x || 0); };
+  P.gm.forEach(b => { P.n++; add('pf', b.pf); add('pa', b.pa); Object.keys(b.o).forEach(k => add('o_' + k, b.o[k])); Object.keys(b.d).forEach(k => add('d_' + k, b.d[k])); });
+  return P.n ? P : null;
+}
+
+async function league(lg) {
+  const now = new Date(), end = new Date(now.getTime() + AHEAD[lg] * 864e5);
+  const sb = await getJSON(`${SITE}${ESPN[lg]}/scoreboard?dates=${ymd(now)}-${ymd(end)}${QS[lg]}`);
+  const ids = new Set();
+  ((sb && sb.events) || []).forEach(e => ((e.competitions || [])[0] || {}).competitors?.forEach(c => { if (c.team && c.team.id) ids.add(String(c.team.id)); }));
+  if (!ids.size) { log(lg + ': no upcoming games'); return null; }
+  const out = {}; const list = [...ids];
+  await pool(list, 6, async id => { try { const P = await profile(lg, id); if (P) out[id] = P; } catch (e) { log(lg, id, e.message); } });
+  log(lg + ':', Object.keys(out).length, 'of', list.length, 'teams');
+  return Object.keys(out).length ? { at: new Date().toISOString(), lg, p: out } : null;
+}
+
+const t0 = Date.now();
+for (const lg of Object.keys(ESPN)) {
+  try { const v = await league(lg); if (v) { fs.writeFileSync(`${OUT}/mx_${lg}.json`, JSON.stringify(v)); log(lg + ': wrote', Math.round(fs.statSync(`${OUT}/mx_${lg}.json`).size / 1024), 'KB'); } }
+  catch (e) { log(lg + ': skipped -', e.message); }
+}
+log('done in', Math.round((Date.now() - t0) / 1000), 's,', calls, 'requests');

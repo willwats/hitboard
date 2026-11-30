@@ -1,11 +1,12 @@
-# Hitboard nightly data job: GitHub runs this on its own servers twice a day (and any time from the Actions tab).
+# Hitboard nightly data job: GitHub runs this on its own servers three times a day (and any time from the Actions tab).
 # It builds small team-ratings files (scripts/build-data.mjs) and saves them on the "data" branch, which the app reads.
 # It never touches the main branch, so it can't clash with app updates.
 name: Nightly data
 on:
   schedule:
-    - cron: '23 10 * * *'   # after the NFL play-by-play update (9:00 UTC)
-    - cron: '23 20 * * *'   # afternoon refresh for hockey goalies and college
+    - cron: '23 10 * * *'   # after the NFL play-by-play update (9:00 UTC) and last night's games
+    - cron: '23 16 * * *'   # midday refresh
+    - cron: '23 21 * * *'   # before the evening games
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +28,9 @@ jobs:
         run: node --max-old-space-size=4096 scripts/build-data.mjs "$RUNNER_TEMP/out"
         env:
           CFBD_KEY: ${{ secrets.CFBD_KEY }}
+      - name: Build team profiles
+        continue-on-error: true
+        run: node --max-old-space-size=4096 scripts/build-profiles.mjs "$RUNNER_TEMP/out"
       - name: Save to the data branch
         run: |
           set -e
