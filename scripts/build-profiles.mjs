@@ -13,13 +13,15 @@ const AHEAD = { nfl: 8, ncaafb: 7, nba: 3, ncaamb: 3, nhl: 3 };          // days
 const QS = { ncaafb: '&groups=80&limit=400', ncaamb: '&groups=50&limit=400', nfl: '&limit=100', nba: '&limit=100', nhl: '&limit=100' };
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/';
 
-let calls = 0;
+let calls = 0, fails = 0;
 async function getJSON(u, tries = 3) {
+  let last = '';
   for (let i = 0; i < tries; i++) {
-    try { calls++; const r = await fetch(u, { headers: { 'user-agent': 'hitboard-data' } }); if (r.ok) return await r.json(); if (r.status === 404) return null; }
-    catch (e) { /* retry */ }
+    try { calls++; const r = await fetch(u, { headers: { accept: 'application/json' } }); if (r.ok) return await r.json(); last = 'HTTP ' + r.status; if (r.status === 404) break; }
+    catch (e) { last = e.message; }
     await new Promise(res => setTimeout(res, 600 * (i + 1)));
   }
+  if (fails++ < 12) log('failed', u, last);
   return null;
 }
 async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } }; await Promise.all(Array.from({ length: n }, run)); }
