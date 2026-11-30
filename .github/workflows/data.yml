@@ -1,0 +1,47 @@
+# Hitboard nightly data job: GitHub runs this on its own servers twice a day (and any time from the Actions tab).
+# It builds small team-ratings files (scripts/build-data.mjs) and saves them on the "data" branch, which the app reads.
+# It never touches the main branch, so it can't clash with app updates.
+name: Nightly data
+on:
+  schedule:
+    - cron: '23 10 * * *'   # after the NFL play-by-play update (9:00 UTC)
+    - cron: '23 20 * * *'   # afternoon refresh for hockey goalies and college
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: data
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build data files
+        run: node --max-old-space-size=4096 scripts/build-data.mjs "$RUNNER_TEMP/out"
+        env:
+          CFBD_KEY: ${{ secrets.CFBD_KEY }}
+      - name: Save to the data branch
+        run: |
+          set -e
+          git config user.name "hitboard-data"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch origin data
+            git checkout -B data origin/data
+          else
+            git checkout --orphan data
+            git rm -rf --quiet . || true
+          fi
+          ls "$RUNNER_TEMP/out"/*.json >/dev/null 2>&1 || { echo "nothing built"; exit 0; }
+          cp "$RUNNER_TEMP/out"/*.json .
+          git add *.json
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin data

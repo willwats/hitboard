@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v332, Nov 29';
+var BUILD='v333, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22802,6 +22802,7 @@ function fxBets327(g,C){
       try{var R=rz327(g);if(R)use('rz',R,'all',nA+' '+Math.round(R.sa.r*100)+'% and '+nH+' '+Math.round(R.sh.r*100)+'% red-zone touchdowns in this matchup (typical '+Math.round(R.lr*100)+'%)')}catch(e){}
       try{var Fr=frest327(g);if(Fr)use('frest',Fr,'all',[Fr.wa?nA+' '+Fr.wa:'',Fr.wh?nH+' '+Fr.wh:''].filter(Boolean).join(', '))}catch(e){}
       try{var E=ev327(g);if(E)use('ev',E,'mx','')}catch(e){}
+      (typeof FX_HOOKS327!=='undefined'&&FX_HOOKS327||[]).forEach(function(hk){try{var r=hk(g,C);if(r)use(r.key,r.fx,r.layer,r.txt)}catch(e){}});
       if(dm||dt){C.margin+=dm;C.total+=dt;fxBets327(g,C)}
       C.fx327.dm=dm;C.fx327.dt=dt;
     }catch(e){}
@@ -22888,6 +22889,91 @@ function fxCheck327(){
   vResults=function(){
     var h=vr.apply(this,arguments);
     try{var i=h.indexOf('<p class="foot">');var c=fxCheck327();return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(e){return h}
+  };
+})();
+
+/* v333 (user): outside data from the nightly job. A job on GitHub's servers (.github/workflows/data.yml) builds small
+   team-ratings files twice a day and saves them on the repo's "data" branch; the app reads them (a few KB each), keeps a
+   copy on the phone, and checks for a newer one every 3 hours. Nothing big is downloaded on the phone.
+   - NFL and college football: EPA per play (expected points added) on offense and defense, adjusted for opponents, with
+     success rate. Hitboard's margin moves halfway toward what EPA says, then the weight is learned from results like the
+     other inputs.
+   - NHL: 5-on-5 shot-attempt share (moves the margin a little toward what possession says) and each goalie's goals saved
+     above average, shown with the starters.
+   Each input shows up in the game window and in Results > Model check. */
+var HBD333={v:0,nfl:null,cfb:null,nhl:null,busy:{}};
+var HBD_URL333='https://raw.githubusercontent.com/willwats/hitboard/data/';
+var FX_HOOKS327=FX_HOOKS327||[];
+FX_NM327.epa='EPA per play (opponent-adjusted)';
+FX_NM327.shotq='Shot-attempt share (5-on-5)';
+function hbdNorm333(s){try{s=String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'')}catch(e){s=String(s||'')}return s.toLowerCase().replace(/[’']/g,"'").replace(/\s+/g,' ').trim()}
+function hbdSet333(k,o){if(!o||!o.teams)return;HBD333[k]=o;HBD333[k]._ix=null;HBD333.v++;try{_grC={}}catch(e){}try{if(!S.sheet)softRender();else renderSheet()}catch(e){}}
+function hbdLoad333(){
+  ['nfl','cfb','nhl'].forEach(function(k){
+    var cached=function(){return IDB_OK311?idbGet311('hbd.'+k).catch(function(){return null}):Promise.resolve(null)};
+    cached().then(function(c){
+      if(c&&c.o&&!HBD333[k])hbdSet333(k,c.o);
+      if(c&&Date.now()-c.got<3*36e5)return;
+      if(HBD333.busy[k]||typeof fetch!=='function')return;HBD333.busy[k]=1;
+      fetch(HBD_URL333+k+'.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+        HBD333.busy[k]=0;if(!o||!o.teams)return;
+        if(!HBD333[k]||HBD333[k].at!==o.at)hbdSet333(k,o);
+        try{if(IDB_OK311)idbSet311('hbd.'+k,{got:Date.now(),o:o})}catch(e){}
+      }).catch(function(){HBD333.busy[k]=0});
+    });
+  });
+}
+setTimeout(hbdLoad333,1200);
+setInterval(hbdLoad333,30*60000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(hbdLoad333,800)});
+/* new data counts as a change for the saved picks */
+(function(){var s0=gSig319;gSig319=function(g){return s0(g)+'|d'+HBD333.v}})();
+/* finding a team in a data file */
+function hbdTeam333(D,g,s){
+  if(!D||!D.teams)return null;var T=D.teams;
+  if(g.lg==='nfl'){var ab=s==='a'?g.a:g.h;var x=T[ab];if(!x){try{x=T[nt(ab)]}catch(e){}}return x||null}
+  if(!D._ix){D._ix=Object.keys(T).map(function(k){return [hbdNorm333(k),k]}).sort(function(a,b){return b[0].length-a[0].length})}
+  var full=hbdNorm333(s==='a'?(g.an||g.a):(g.hn||g.h));
+  for(var i=0;i<D._ix.length;i++){var k=D._ix[i][0];if(full===k||full.indexOf(k+' ')===0)return T[D._ix[i][1]]}
+  return null;
+}
+/* football: EPA per play */
+FX_HOOKS327.push(function(g,C){
+  if(g.lg!=='nfl'&&g.lg!=='ncaafb')return null;
+  var D=g.lg==='nfl'?HBD333.nfl:HBD333.cfb,A=hbdTeam333(D,g,'a'),H=hbdTeam333(D,g,'h');if(!A||!H||!A.g||!H.g)return null;
+  var k0=g.lg==='nfl'?250:300,sh=function(v,n){return (v||0)*n/(n+k0)};
+  var oA=sh(A.oEpa,A.op),dA=sh(A.dEpa,A.dp),oH=sh(H.oEpa,H.op),dH=sh(H.dEpa,H.dp);
+  var plA=(A.op/A.g+H.dp/H.g)/2,plH=(H.op/H.g+A.dp/A.g)/2;
+  var ea=plA*(oA+dH),eh=plH*(oH+dA),he=g.neutral?0:(HCA_L327[g.lg]?HCA_L327[g.lg].he:2.5);
+  var epaM=(eh-ea)+he,cap=g.lg==='nfl'?6:8,d=Math.max(-cap,Math.min(cap,.5*(epaM-C.margin)));
+  if(!isFinite(d))return null;
+  var na=nick282(g,'a'),nh=nick282(g,'h'),f=function(v){return (v>=0?'+':'−')+Math.abs(v).toFixed(2)},p=function(v){return v!=null?Math.round(v*100)+'%':''};
+  var txt=na+' offense '+f(A.oEpa)+' a play ('+p(A.oSr)+' success) against a '+nh+' defense allowing '+f(H.dEpa)+'; '+nh+' offense '+f(H.oEpa)+' ('+p(H.oSr)+') against '+na+' '+f(A.dEpa)+'. EPA says '+(epaM>=0?nh:na)+' by '+Math.abs(epaM).toFixed(1)+'.';
+  return {key:'epa',fx:{a:-d/2,h:d/2},layer:'all',txt:txt};
+});
+/* hockey: shot-attempt share */
+FX_HOOKS327.push(function(g,C){
+  if(g.lg!=='nhl')return null;
+  var D=HBD333.nhl,A=hbdTeam333(D,g,'a'),H=hbdTeam333(D,g,'h');if(!A||!H||A.cf==null||H.cf==null)return null;
+  var fr=function(v){return v>1?v/100:v},ca=fr(A.cf),ch=fr(H.cf);if(!(ca>0&&ca<1&&ch>0&&ch<1))return null;
+  var n=Math.min(A.gp||0,H.gp||0);if(n<5)return null;
+  var share=ch*(1-ca)/(ch*(1-ca)+ca*(1-ch)),pm=C.total*(2*share-1)+(g.neutral?0:.25);
+  var d=Math.max(-.4,Math.min(.4,.3*(pm-C.margin)*n/(n+10)));if(!isFinite(d))return null;
+  var na=nick282(g,'a'),nh=nick282(g,'h');
+  return {key:'shotq',fx:{a:-d/2,h:d/2},layer:'all',txt:na+' '+Math.round(ca*1000)/10+'% of 5-on-5 shot attempts, '+nh+' '+Math.round(ch*1000)/10+'%.'};
+});
+/* hockey: the starters' goals saved above average, on the pick card */
+(function(){
+  var pk=pick284;
+  pick284=function(g,d,X,e){
+    var h=pk.apply(this,arguments);
+    try{
+      if(g.lg!=='nhl'||!HBD333.nhl||!HBD333.nhl.goalies)return h;var GL=HBD333.nhl.goalies,ix={};Object.keys(GL).forEach(function(k){ix[hbdNorm333(k)]=GL[k]});
+      var li=['a','h'].map(function(s){var G=null;try{G=gkFor282(g,s)}catch(x){}if(!G||!G.n)return '';var x=ix[hbdNorm333(G.n)];if(!x)return '';return esc(G.n)+' '+(x.gsaa>=0?'+':'−')+Math.abs(x.gsaa).toFixed(1)+' goals saved above average ('+x.sa+' shots)'}).filter(Boolean);
+      if(!li.length)return h;
+      var add='<div class="src" style="margin-top:8px">Goalies this season: '+li.join(' · ')+'</div>';
+      var z=h.lastIndexOf('</div>');return z<0?h:h.slice(0,z)+add+h.slice(z);
+    }catch(x){return h}
   };
 })();
 
