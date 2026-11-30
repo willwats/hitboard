@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v333, Nov 29';
+var BUILD='v334, Nov 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -13858,7 +13858,7 @@ feedSheet=function(g){
 S.tmDbg=S.tmDbg||{};
 function tmSched(lg,id){
   var k=lg+'|'+id,c=S.tmS[k];if(c&&Date.now()-c.t<20*60000)return Promise.resolve(c.v);
-  var base='https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg]+'/teams/'+id+'/schedule',d=new Date(),yr=d.getMonth()<2?d.getFullYear()-1:d.getFullYear();
+  var base='https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg]+'/teams/'+id+'/schedule',d=new Date(),yr=(lg==='nba'||lg==='nhl'||lg==='ncaamb')?(d.getMonth()>=7?d.getFullYear()+1:d.getFullYear()):(d.getMonth()<2?d.getFullYear()-1:d.getFullYear()); /* v334: basketball and hockey seasons are named for the year they end */
   var dbg=S.tmDbg[k]={codes:[],ev:0,done:0,sc:0};
   var gj=function(u){return fetch(u).then(function(r){dbg.codes.push(r.status);return r.ok?r.json():null}).catch(function(e){dbg.codes.push('net');return null})};
   return Promise.all([gj(base),gj(base+'?seasontype=2'),gj(base+'?season='+yr)]).then(function(js){
@@ -22974,6 +22974,50 @@ FX_HOOKS327.push(function(g,C){
       var add='<div class="src" style="margin-top:8px">Goalies this season: '+li.join(' · ')+'</div>';
       var z=h.lastIndexOf('</div>');return z<0?h:h.slice(0,z)+add+h.slice(z);
     }catch(x){return h}
+  };
+})();
+
+/* v334 (user): faster. The matchup model's team profiles (each team's season results and its last 10 box scores) are now
+   built by the job on GitHub's servers three times a day for every team playing soon, one file per sport. The app loads
+   that one file (and keeps it on the phone) instead of downloading hundreds of box scores, so picks are ready almost as
+   soon as the app opens. A team the file doesn't have, or one that has played since, is still loaded on the phone as
+   before. This also turns the matchup model on in the claude.ai copy, which couldn't load box scores itself. */
+var MXPRE334={at:{},n:{}};
+function mxInject334(lg,o){
+  if(!o||!o.p)return;var add=0;
+  Object.keys(o.p).forEach(function(id){var P=o.p[id],k=lg+'|'+id,cur=MX.p[k];if(!P||!P.n)return;if(!cur||(cur.t||0)<(P.t||0)){MX.p[k]=P;add++}});
+  MXPRE334.at[lg]=o.at;MXPRE334.n[lg]=Object.keys(o.p).length;
+  if(add){try{_mxLg={}}catch(e){}try{_ffL327={}}catch(e){}try{_rzL327={}}catch(e){}try{_mxR={}}catch(e){}try{mxSave()}catch(e){}
+    try{if(!S.sheet)softRender();else renderSheet()}catch(e){}}
+}
+function mxPreLoad334(){
+  MX_LGS.forEach(function(lg){
+    var key='hbd.mx_'+lg,busy='mx_'+lg;
+    (IDB_OK311?idbGet311(key).catch(function(){return null}):Promise.resolve(null)).then(function(c){
+      if(c&&c.o)mxInject334(lg,c.o);
+      if(c&&Date.now()-c.got<2*36e5)return;
+      if(HBD333.busy[busy]||typeof fetch!=='function')return;HBD333.busy[busy]=1;
+      fetch(HBD_URL333+'mx_'+lg+'.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+        HBD333.busy[busy]=0;if(!o||!o.p)return;mxInject334(lg,o);
+        try{if(IDB_OK311)idbSet311(key,{got:Date.now(),o:o})}catch(e){}
+      }).catch(function(){HBD333.busy[busy]=0});
+    });
+  });
+}
+setTimeout(mxPreLoad334,300);
+setInterval(mxPreLoad334,30*60000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(mxPreLoad334,500)});
+/* a prebuilt profile counts as fresh for 20 hours, unless the team has played since it was built */
+(function(){
+  var f0=mxFresh;
+  mxFresh=function(k){
+    var p=MX.p[k];
+    if(p&&p.pre&&Date.now()-(p.t||0)<20*36e5){
+      try{var lg=k.split('|')[0],id=k.split('|')[1],played=false;
+        (S.feed[lg]||[]).forEach(function(g){if(played||kind(g)!=='final'||!(g.start>p.t-3*36e5))return;var I=mxIds(g);if(I.a===id||I.h===id)played=true});
+        if(!played)return true}catch(e){return true}
+    }
+    return f0.apply(this,arguments);
   };
 })();
 
