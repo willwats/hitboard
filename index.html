@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v336, Nov 30';
+var BUILD='v337, Nov 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23231,6 +23231,139 @@ simCard284=function(g,X){
   try{var p=psSection336(g,X);if(p){var i=h.lastIndexOf('<details style="margin-top:10px"><summary class="src" style="cursor:pointer">How the simulation works');if(i<0)i=h.lastIndexOf('</div>');h=h.slice(0,i)+p+h.slice(i)}}catch(e){}
   return h;
 };
+
+/* v337 (user): a cleaner Full simulation and a new chart.
+   Layout: score line, win bar, four number tiles, a "who wins and by how much" butterfly chart (replaces the margin
+   histogram and the hoops "Winning margin" list), then player stats as a tidy list of expandable categories.
+   Leader tables lose the separate Range column (shown under the average) so the line column fits on a phone. */
+var SIMB337={nfl:[[1,3,'1–3'],[4,7,'4–7'],[8,14,'8–14'],[15,999,'15+']],ncaafb:[[1,7,'1–7'],[8,14,'8–14'],[15,24,'15–24'],[25,999,'25+']],
+  nba:[[1,5,'1–5'],[6,10,'6–10'],[11,15,'11–15'],[16,999,'16+']],ncaamb:[[1,5,'1–5'],[6,10,'6–10'],[11,15,'11–15'],[16,999,'16+']],nhl:[[1,1,'1'],[2,2,'2'],[3,99,'3+']]};
+var CSS337=false;
+function css337(){
+  if(CSS337)return '';CSS337=true;
+  var c='.s7-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}'+
+  '.s7-score{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 0 10px;font-family:var(--font-display);font-weight:700;font-size:26px;line-height:1.1}'+
+  ''+
+  '.s7-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--surface2)}'+
+  '.s7-bl{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:5px}'+
+  '.s7-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}'+
+  '.s7-tile{background:var(--surface2);border-radius:10px;padding:9px 10px}'+
+  '.s7-tile b{display:block;font-family:var(--font-data);font-size:20px;line-height:1.2;margin-top:2px}'+
+  '.s7-tile span{font-size:11.5px;color:var(--muted)}'+
+  '.s7-h{font-weight:700;font-size:15px;margin:18px 0 8px}'+
+  '.s7-bf{display:grid;grid-template-columns:1fr 50px 1fr;row-gap:7px;align-items:center;font-size:12.5px}'+
+  '.s7-bf .l,.s7-bf .r{display:flex;align-items:center;gap:5px}.s7-bf .l{justify-content:flex-end}.s7-bf .l span,.s7-bf .r span{font-family:var(--font-data);font-size:12px;white-space:nowrap}'+
+  '.s7-bf .m{text-align:center;color:var(--muted);font-family:var(--font-data);font-size:11.5px}'+
+  '.s7-bf i{display:block;height:18px;border-radius:4px;min-width:2px}'+
+  '.s7-bf .hd{font-weight:700;font-size:12.5px;padding-bottom:2px}'+
+  '.s7-list{border:1px solid var(--line);border-radius:10px;overflow:hidden}'+
+  '.s7-list details+details{border-top:1px solid var(--line)}'+
+  '.s7-list summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px}'+
+  '.s7-list summary::-webkit-details-marker{display:none}'+
+  '.s7-list summary .t{flex:1;min-width:0}.s7-list summary .t b{display:block;font-size:14px}.s7-list summary .t span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+  '.s7-list summary .c{color:var(--muted);transition:transform .15s}.s7-list details[open] summary .c{transform:rotate(90deg)}'+
+  '.s7-list .bd{padding:0 10px 10px}'+
+  '.s7-list .simtbl th{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}'+
+  '.s7-list .simtbl td{vertical-align:middle}.s7-list .simtbl td .src{font-size:11px;line-height:1.3}'+
+  '.s7-tm{font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 4px}';
+  return '<style>'+c+'</style>';
+}
+function simFly337(g,X){
+  var B=SIMB337[g.lg];if(!B||!X.mg)return '';
+  var N=X.N,na=nick282(g,'a'),nh=nick282(g,'h'),pct=simPct276,cnt=function(lo,hi){var c=0;Object.keys(X.mg).forEach(function(k){var m=+k;if(m>=lo&&m<=hi)c+=X.mg[k]});return c/N};
+  var R=B.map(function(b){return {lab:b[2],a:cnt(-b[1],-b[0]),h:cnt(b[0],b[1])}}),mx=0;R.forEach(function(r){mx=Math.max(mx,r.a,r.h)});
+  var w=function(v){return mx>0?Math.max(2,Math.round(v/mx*100)):0};
+    var h='<div class="s7-h">Who wins, and by how much</div><div class="s7-bf" role="img" aria-label="Share of simulated games each team wins by each margin">'+
+    '<div class="l hd">'+esc(na)+'</div><div class="m">by</div><div class="r hd">'+esc(nh)+'</div>';
+  R.forEach(function(r){
+    h+='<div class="l"><span>'+pct(r.a)+'%</span><i style="width:calc((100% - 44px)*'+(w(r.a)/100).toFixed(3)+');background:var(--muted);opacity:.75"></i></div><div class="m">'+r.lab+'</div><div class="r"><i style="width:calc((100% - 44px)*'+(w(r.h)/100).toFixed(3)+');background:var(--ink)"></i><span>'+pct(r.h)+'%</span></div>';
+  });
+  h+='</div>';
+  var ti=X.tie/N;if(ti>=.003)h+='<div class="src" style="margin-top:6px">Ends tied in '+pct(ti)+'% of games.</div>';
+  return h;
+}
+function simCard337(g,X){
+  if(!X)return '<div class="card"><p class="src" style="margin:0">Not enough data to simulate this game yet.</p></div>';
+  var N=X.N,pct=simPct276,two=simTwo276,na=nick282(g,'a'),nh=nick282(g,'h'),football=g.lg==='nfl'||g.lg==='ncaafb',hockey=g.lg==='nhl',fl=X.fl||{};
+  var wa=X.wa/N,wh=X.wh/N,ti=X.tie/N,W=two(wa,wh),fx=function(v){return hockey?v.toFixed(1):String(Math.round(v))};
+  var h=css337()+'<div class="card" style="padding:14px">';
+  h+='<div class="s7-k">Average score · '+N.toLocaleString()+' simulated games</div>';
+  h+='<div class="s7-score"'+((na+nh).length>20?' style="font-size:'+((na+nh).length>26?18:21)+'px"':'')+'><div>'+esc(na)+' '+fx(X.sa)+'</div><div style="text-align:right">'+esc(nh)+' '+fx(X.sh)+'</div></div>';
+  h+='<div class="s7-bar"><div style="width:'+(wa*100).toFixed(1)+'%;background:var(--muted);opacity:.75"></div>'+(ti>=.003?'<div style="width:'+(ti*100).toFixed(1)+'%;background:var(--amber)"></div>':'')+'<div style="flex:1;background:var(--ink)"></div></div>';
+  h+='<div class="s7-bl"><span>'+esc(na)+' win '+W[0]+'%</span><span>'+esc(nh)+' win '+W[1]+'%</span></div>';
+  /* tiles */
+  var T=[[hockey?'Total goals':'Total points',String(X.tmed),'8 in 10 games: '+X.t10+'–'+X.t90],
+    [football?'One-score game':hockey?'One-goal game':'Close game',pct((fl.one||0)/N)+'%',football?'8 points or fewer':hockey?'decided by one goal':'5 points or fewer'],
+    ['Blowout',pct((fl.blow||0)/N)+'%',football?'17+ points':hockey?'3+ goals':'15+ points']];
+  if(X.ot!=null)T.push([hockey?'Overtime or shootout':'Overtime',pct(X.ot/N)+'%',ti>=.003?'tie '+pct(ti)+'%':'goes past regulation']);
+  h+='<div class="s7-tiles">'+T.map(function(t){return '<div class="s7-tile"><span>'+t[0]+'</span><b>'+t[1]+'</b><span>'+t[2]+'</span></div>'}).join('')+'</div>';
+  /* comebacks, one line */
+  if(X.hasH1&&fl.h1lead){var cb=[];if(fl.h1lead.h)cb.push(esc(na)+' '+pct(fl.comeA/fl.h1lead.h)+'%');if(fl.h1lead.a)cb.push(esc(nh)+' '+pct(fl.comeH/fl.h1lead.a)+'%');
+    if(cb.length)h+='<div class="src" style="margin-top:6px">Wins after trailing at '+(hockey?'the first intermission':'halftime')+': '+cb.join(' · ')+'</div>'}
+  /* chart */
+  h+=simFly337(g,X);
+  /* player stats */
+  try{h+=psSection337(g,X)}catch(e){}
+  var I=X.I,src=I&&I.one?'Hitboard’s predicted score':I&&I.st&&I.mk?'half Hitboard’s team-stats score and half the market':I&&I.mk?'the market':'Hitboard’s team-stats score';
+  h+='<details style="margin-top:14px"><summary class="src" style="cursor:pointer">How the simulation works</summary><p class="src" style="margin:6px 0 0">Each game is played out '+N.toLocaleString()+' times ('+(football?'drive by drive':hockey?'shots, then goals on those shots':'quarter by quarter')+'). The average is set to '+src+(I?' ('+esc(na)+' '+I.ea.toFixed(1)+', '+esc(nh)+' '+I.eh.toFixed(1)+')':'')+', adjusted for players who are out'+(hockey?' and tonight’s goalies':'')+(football?' and the weather':'')+'. It is a second opinion and does not change Hitboard’s grades.</p></details>';
+  return h+'</div>';
+}
+/* expandable category rows */
+psDet336=function(g,key,title,sub,body){
+  var id=g.id+'|'+key,open=S.ps336o&&S.ps336o[id];
+  return '<details data-ps336="'+esc(id)+'"'+(open?' open':'')+'><summary><div class="t"><b>'+title+'</b><span>'+sub+'</span></div><span class="c" aria-hidden="true">›</span></summary><div class="bd">'+body+'</div></details>';
+};
+psTable336=function(head,rows){
+  return '<div style="overflow-x:auto"><table class="simtbl" style="font-size:13px"><thead><tr>'+head.map(function(x,i){return '<th'+(i?' align="center"':' align="left"')+'>'+x+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+};
+function psSection337(g,X){
+  var sc='',ld='';try{sc=psScorers337(g,X)}catch(e){}try{ld=psLeaders337(g,X)}catch(e){}
+  if(!sc&&!ld)return '';
+  return '<div class="s7-h">Player stats</div><div class="s7-list">'+sc+ld+'</div>'+psUsageNote336(g);
+}
+/* scorers: same numbers as v336, tidier table (team heads instead of a team line under each name) */
+function psScorers337(g,X){
+  var html=psScorers336(g,X);if(!html)return '';
+  return html.replace(/<div class="tblwrap" style="margin-top:6px">/g,'<div style="overflow-x:auto">');
+}
+function psLeaders337(g,X){
+  var N=X.N,B=psVecs336(g,X),pct=simPct276,cats=PS_CAT336[g.lg]||[],out='';
+  var hasRole=g.lg==='nba'||g.lg==='ncaamb'||g.lg==='nhl';
+  cats.forEach(function(c){
+    var cat=c[0],L=B[cat];if(!L||!L.length)return;
+    var body='',topAll=null,anyLine=false;
+    ['a','h'].forEach(function(s){
+      var P=L.filter(function(x){return x.side===s}).sort(function(a,b){return b.mu-a.mu}).slice(0,cat==='hsv'?2:8);if(!P.length)return;
+      P.forEach(function(x){if(x.line!=null)anyLine=true});
+    });
+    ['a','h'].forEach(function(s){
+      var P=L.filter(function(x){return x.side===s}).sort(function(a,b){return b.mu-a.mu}).slice(0,cat==='hsv'?2:8);if(!P.length)return;
+      var ld=psLead336(P,N);
+      var rows=P.map(function(x,j){
+        var S0=simStats276(x.v,x.line);x.avg=S0.avg;if(!topAll||x.avg>topAll.avg)topAll=x;
+        var ms=c[2].map(function(m){var k=0;for(var i=0;i<N;i++)if(x.v[i]>=m)k++;return k/N});
+        var role=hasRole?plRole336(g,s,x.n):'';
+        return '<tr><td>'+esc(x.n)+(role?'<div class="src">'+esc(role)+'</div>':'')+'</td><td align="center"><b>'+psFmt336(cat,S0.avg)+'</b><div class="src">'+Math.round(S0.p10)+'–'+Math.round(S0.p90)+'</div></td>'+
+          ms.map(function(m){return '<td align="center">'+pct(m)+'%</td>'}).join('')+(cat==='hsv'?'':'<td align="center">'+pct(ld[j])+'%</td>')+
+          (anyLine?(x.line!=null?'<td align="center"><b>'+pct(S0.pOver)+'%</b><div class="src">o'+x.line+'</div></td>':'<td align="center" class="src">–</td>'):'')+'</tr>';
+      });
+      body+='<div class="s7-tm">'+esc(s==='a'?nick282(g,'a'):nick282(g,'h'))+'</div>'+
+        psTable336(['Player','Avg'].concat(c[2].map(function(m){return m+'+'})).concat(cat==='hsv'?[]:['Leads']).concat(anyLine?['Over']:[]),rows);
+    });
+    if(!body)return;
+    out+=psDet336(g,cat,c[1],topAll?'Top: '+esc(topAll.n)+' '+psFmt336(cat,topAll.avg):'',body+'<p class="src" style="margin:8px 0 0">Avg with the range 8 in 10 games land in. Leads: how often he tops his team. Over: how often he beats the prop line shown.</p>');
+  });
+  if(g.lg==='nba'||g.lg==='ncaamb'){
+    var DD=[],P=B.npts||[];
+    P.forEach(function(x){var rb=(B.nreb||[]).filter(function(y){return y.side===x.side&&normName(y.n)===normName(x.n)})[0],as=(B.nast||[]).filter(function(y){return y.side===x.side&&normName(y.n)===normName(x.n)})[0];if(!rb&&!as)return;
+      var dd=0,td=0;for(var i=0;i<N;i++){var k=(x.v[i]>=10?1:0)+(rb&&rb.v[i]>=10?1:0)+(as&&as.v[i]>=10?1:0);if(k>=2)dd++;if(k>=3)td++}
+      if(dd/N>=.03)DD.push({n:x.n,t:x.t,side:x.side,dd:dd/N,td:td/N})});
+    DD.sort(function(a,b){return b.dd-a.dd});
+    if(DD.length)out+=psDet336(g,'dd','Double-doubles','Top: '+esc(DD[0].n)+' '+pct(DD[0].dd)+'%',psTable336(['Player','Double-double','Triple-double'],DD.slice(0,8).map(function(x){return '<tr><td>'+esc(x.n)+'<div class="src">'+esc(nick282(g,x.side))+'</div></td><td align="center"><b>'+pct(x.dd)+'%</b></td><td align="center">'+pct(x.td)+'%</td></tr>'})));
+  }
+  return out;
+}
+simCard284=function(g,X){CSS337=false;return simCard337(g,X)};
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 render();
