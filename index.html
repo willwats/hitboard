@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v337, Nov 30';
+var BUILD='v338, Nov 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23364,6 +23364,44 @@ function psLeaders337(g,X){
   return out;
 }
 simCard284=function(g,X){CSS337=false;return simCard337(g,X)};
+
+/* v338 (user): Kyren Williams was missing from the Rams game; the player list in the simulation shows categories only
+   (open one to see the players and their chances); "More ways to bet" is gone.
+   (1) Questionable / Day-to-Day players now count as playing by default (props, parlays, the simulation and their
+       teammates' numbers). Before, anyone on the injury report was held out, so a starter listed with a minor injury
+       early in the week (Kyren Williams, toe, limited practice) vanished and his work went to the backup.
+       Out, Doubtful, Injured Reserve and inactive players are still removed. The switch in Injury tracker still works.
+       Questionable players carry a "Q" tag in the simulation's player tables.
+   (2) Player stats rows: category name only; the players are inside.
+   (3) The game window's "More ways to bet" section is removed. */
+(function(){
+  try{var v=localStorage.getItem('hb.showq2');if(v===null){S.showQ=true;localStorage.setItem('hb.showq2','1');localStorage.setItem('hb.showq','1')}else S.showQ=v==='1'}catch(e){S.showQ=true}
+  try{_grC={}}catch(e){}try{S.pctx={};_pfC={}}catch(e){}
+  window.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act="injq"]'):null;if(!el)return;setTimeout(function(){try{localStorage.setItem('hb.showq2',S.showQ?'1':'0');_grC={}}catch(x){}},0)},true);
+})();
+(function(){var s0=gSig319;gSig319=function(g){return s0(g)+'|q'+(S.showQ?1:0)}})();
+(function(){var k0=simKey276;simKey276=function(g,I){return k0(g,I)+'|q'+(S.showQ?1:0)}})();
+function qList338(g,side){
+  var o={};try{var I=S.inj[g.lg];if(!I||!I.by)return o;(I.by[injKey(g,side)]||[]).forEach(function(x){var s=String(x.st||'');if(!OUT_BASE.test(s)&&HOLD_RE.test(s))o[normName(x.n)]=/day/i.test(s)?'DTD':'Q'})}catch(e){}
+  return o;
+}
+function qTag338(t){return ' <span style="display:inline-block;font-size:10px;font-weight:700;line-height:1;padding:2px 4px;border-radius:4px;background:var(--amber-bg);color:var(--amber);vertical-align:1px">'+t+'</span>'}
+/* (2) category name only */
+psDet336=function(g,key,title,sub,body){
+  var id=g.id+'|'+key,open=S.ps336o&&S.ps336o[id];
+  return '<details data-ps336="'+esc(id)+'"'+(open?' open':'')+'><summary><div class="t"><b>'+title+'</b></div><span class="c" aria-hidden="true">›</span></summary><div class="bd">'+body+'</div></details>';
+};
+/* Q tags on names inside the player tables */
+var psSection338=psSection337;
+psSection337=function(g,X){
+  var h=psSection338.apply(this,arguments);if(!h)return h;
+  try{var Q={},a=qList338(g,'a'),b=qList338(g,'h');Object.keys(a).forEach(function(k){Q[k]=a[k]});Object.keys(b).forEach(function(k){Q[k]=b[k]});
+    if(Object.keys(Q).length)h=h.replace(/<tr><td>([^<]+)(?=<div class="src">|<\/td>)/g,function(m,n){var t=Q[normName(n.replace(/&#39;/g,"'").replace(/&amp;/g,'&'))];return t?'<tr><td>'+n+qTag338(t):m});
+  }catch(e){}
+  return '<style>.s7-list .simtbl td,.s7-list .simtbl th{padding:6px 3px}.s7-list .bd{padding:0 8px 10px}</style>'+h;
+};
+/* (3) no "More ways to bet" */
+bets284=function(){return ''};
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 render();
