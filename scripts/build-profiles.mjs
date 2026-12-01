@@ -60,6 +60,63 @@ function mxBox(lg, j, id) {
   return null;
 }
 
+
+// ---- v336: player roles (minutes, usage rate, ice time) from the same box scores ----
+const PL = {}, PLLAB = {};
+const plTime = v => { if (v == null) return null; const t = String(v).trim(); const m = /^(\d+):(\d{1,2})$/.exec(t); if (m) return +m[1] + (+m[2]) / 60; const n = parseFloat(t); return isNaN(n) ? null : n; };
+const plPair = v => { const m = /^\s*(\d+)\s*-\s*(\d+)/.exec(String(v == null ? '' : v)); return m ? [+m[1], +m[2]] : null; };
+function plBox(lg, j, id) {
+  const bp = j && j.boxscore && j.boxscore.players; if (!bp) return;
+  const tm = bp.find(x => String(x.team && x.team.id) === String(id)); if (!tm) return;
+  const hoops = lg === 'nba' || lg === 'ncaamb';
+  const T = PL[lg][id] || (PL[lg][id] = { id: String(id), ab: (tm.team && tm.team.abbreviation) || '', nm: (tm.team && tm.team.displayName) || '', n: 0, p: {} });
+  T.n++;
+  const rows = [];
+  (tm.statistics || []).forEach(cat => {
+    const K = (cat.keys || []).map(String), L = (cat.labels || []).map(String);
+    if (!PLLAB[lg]) PLLAB[lg] = []; if (PLLAB[lg].length < 4) PLLAB[lg].push({ name: cat.name || '', keys: K, labels: L });
+    const col = (keyRe, labRe) => { let i = K.findIndex(k => keyRe.test(k)); if (i < 0) i = L.findIndex(l => labRe.test(l)); return i; };
+    const c = hoops ? { min: col(/^minutes$/i, /^MIN$/), pts: col(/^points$/i, /^PTS$/), fg: col(/^fieldGoalsMade-fieldGoalsAttempted$/i, /^FG$/), ft: col(/^freeThrowsMade-freeThrowsAttempted$/i, /^FT$/), to: col(/^turnovers$/i, /^TO$/), reb: col(/^rebounds$/i, /^REB$/), ast: col(/^assists$/i, /^AST$/), t3: col(/^threePointFieldGoalsMade-threePointFieldGoalsAttempted$/i, /^3PT$/) }
+      : { toi: col(/^timeOnIce$/i, /^TOI$/), pp: col(/^powerPlayTimeOnIce$/i, /^PPTOI$/), g: col(/^goals$/i, /^G$/), a: col(/^assists$/i, /^A$/), s: col(/^shotsTotal$|^shots$|^shotsOnGoal$/i, /^SOG$|^S$/) };
+    (cat.athletes || []).forEach(a => {
+      if (!a.athlete || a.didNotPlay) return; const st = a.stats || []; if (!st.length) return;
+      const nm = a.athlete.displayName; if (!nm) return; const pos = (a.athlete.position && a.athlete.position.abbreviation) || '';
+      const num = i => { if (i < 0) return null; const v = parseFloat(st[i]); return isNaN(v) ? null : v; };
+      if (hoops) {
+        const mn = plTime(c.min >= 0 ? st[c.min] : null); if (!(mn > 0)) return;
+        const fg = c.fg >= 0 ? plPair(st[c.fg]) : null, ft = c.ft >= 0 ? plPair(st[c.ft]) : null, t3 = c.t3 >= 0 ? plPair(st[c.t3]) : null;
+        rows.push({ nm, pos, mn, fga: fg ? fg[1] : 0, fta: ft ? ft[1] : 0, to: num(c.to) || 0, pts: num(c.pts) || 0, reb: num(c.reb) || 0, ast: num(c.ast) || 0, tpm: t3 ? t3[0] : 0 });
+      } else {
+        if (/^G$/i.test(pos) || cat.name === 'goalies') return;
+        const toi = plTime(c.toi >= 0 ? st[c.toi] : null); if (!(toi > 0)) return;
+        rows.push({ nm, pos, toi, pp: plTime(c.pp >= 0 ? st[c.pp] : null) || 0, g: num(c.g) || 0, a: num(c.a) || 0, s: num(c.s) || 0 });
+      }
+    });
+  });
+  if (!rows.length) return;
+  if (hoops) {
+    const tMin = rows.reduce((z, r) => z + r.mn, 0), tPoss = rows.reduce((z, r) => z + r.fga + .44 * r.fta + r.to, 0);
+    rows.forEach(r => { const x = T.p[r.nm] || (T.p[r.nm] = { pos: r.pos, g: 0, mn: 0, pu: 0, tp: 0, tm: 0, pts: 0, reb: 0, ast: 0, tpm: 0 });
+      x.g++; x.mn += r.mn; x.pu += r.fga + .44 * r.fta + r.to; x.tp += tPoss; x.tm += tMin; x.pts += r.pts; x.reb += r.reb; x.ast += r.ast; x.tpm += r.tpm; });
+  } else {
+    rows.forEach(r => { const x = T.p[r.nm] || (T.p[r.nm] = { pos: r.pos, g: 0, toi: 0, pp: 0, gl: 0, as: 0, sog: 0 });
+      x.g++; x.toi += r.toi; x.pp += r.pp; x.gl += r.g; x.as += r.a; x.sog += r.s; });
+  }
+}
+function plOut(lg) {
+  const src = PL[lg]; if (!src || !Object.keys(src).length) return null;
+  const r1 = v => Math.round(v * 10) / 10, out = {};
+  Object.values(src).forEach(T => {
+    const p = {};
+    Object.entries(T.p).forEach(([nm, x]) => {
+      if (lg === 'nhl') p[nm] = { pos: x.pos, g: x.g, toi: r1(x.toi / x.g), pp: r1(x.pp / x.g), gl: Math.round(x.gl / x.g * 100) / 100, as: Math.round(x.as / x.g * 100) / 100, sog: r1(x.sog / x.g) };
+      else p[nm] = { pos: x.pos, g: x.g, mn: r1(x.mn / x.g), usg: x.mn > 0 && x.tp > 0 ? r1(100 * x.pu * (x.tm / 5) / (x.mn * x.tp)) : null, pts: r1(x.pts / x.g), reb: r1(x.reb / x.g), ast: r1(x.ast / x.g), tpm: r1(x.tpm / x.g) };
+    });
+    out[T.ab || T.id] = { id: T.id, nm: T.nm, n: T.n, p };
+  });
+  return { at: new Date().toISOString(), lg, lab: PLLAB[lg] || [], t: out };
+}
+
 async function tmSched(lg, id) {
   const base = `${SITE}${ESPN[lg]}/teams/${id}/schedule`, d = new Date(), yr = (lg === 'nba' || lg === 'nhl' || lg === 'ncaamb') ? (d.getUTCMonth() >= 7 ? d.getUTCFullYear() + 1 : d.getUTCFullYear()) : (d.getUTCMonth() < 2 ? d.getUTCFullYear() - 1 : d.getUTCFullYear()); // basketball and hockey seasons are named for the year they end
   const js = await Promise.all([getJSON(base), getJSON(base + '?seasontype=2'), getJSON(base + '?season=' + yr)]);
@@ -86,7 +143,7 @@ async function profile(lg, id) {
   const P = { v: 2, t: Date.now(), lg, id: String(id), G: v.length, pf: 0, pa: 0, n: 0, s: {}, sch: v.map(e => [oid(e), e.pf, e.pa, e.home ? 1 : 0]), gm: [],
     dates: v.map(e => [Date.parse(e.date) || 0, e.home ? 1 : 0]).filter(x => x[0] > 0), dl: 1, f327: 1, pre: 1 };
   v.forEach(e => { P.pf += e.pf; P.pa += e.pa; }); if (P.G) { P.pf /= P.G; P.pa /= P.G; }
-  for (const e of v.slice(-10)) { const j = await summary(lg, e.id); let b = null; try { b = mxBox(lg, j, id); } catch (x) { } if (b) P.gm.push({ op: oid(e), pf: e.pf, pa: e.pa, o: b.o, d: b.d }); }
+  for (const e of v.slice(-10)) { const j = await summary(lg, e.id); let b = null; try { b = mxBox(lg, j, id); } catch (x) { } if (b) P.gm.push({ op: oid(e), pf: e.pf, pa: e.pa, o: b.o, d: b.d }); if (PL[lg]) { try { plBox(lg, j, id); } catch (x) { } } }
   const s = P.s, add = (k, x) => { s[k] = (s[k] || 0) + (x || 0); };
   P.gm.forEach(b => { P.n++; add('pf', b.pf); add('pa', b.pa); Object.keys(b.o).forEach(k => add('o_' + k, b.o[k])); Object.keys(b.d).forEach(k => add('d_' + k, b.d[k])); });
   return P.n ? P : null;
@@ -111,7 +168,9 @@ async function league(lg) {
 
 const t0 = Date.now();
 for (const lg of Object.keys(ESPN)) {
+  if (lg === 'nba' || lg === 'ncaamb' || lg === 'nhl') PL[lg] = {};
   try { const v = await league(lg); if (v) { fs.writeFileSync(`${OUT}/mx_${lg}.json`, JSON.stringify(v)); log(lg + ': wrote', Math.round(fs.statSync(`${OUT}/mx_${lg}.json`).size / 1024), 'KB'); } }
   catch (e) { log(lg + ': skipped -', e.message); }
+  try { const q = plOut(lg); if (q) { fs.writeFileSync(`${OUT}/pl_${lg}.json`, JSON.stringify(q)); log(lg + ': players wrote', Object.keys(q.t).length, 'teams', Math.round(fs.statSync(`${OUT}/pl_${lg}.json`).size / 1024), 'KB'); } } catch (e) { log(lg + ': players skipped -', e.message); }
 }
 log('done in', Math.round((Date.now() - t0) / 1000), 's,', calls, 'requests');
