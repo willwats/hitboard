@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v338, Nov 30';
+var BUILD='v339, Dec 1';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23402,6 +23402,34 @@ psSection337=function(g,X){
 };
 /* (3) no "More ways to bet" */
 bets284=function(){return ''};
+
+/* v339 (user): Ty Jerome (MEM @ PHI) showed "Matchup: DET holds players to…". The matchup line took the opponent from
+   the row's game key, which can still point at the team's previous game while the card shows the next one.
+   Now the opponent comes from the game shown on the card (r.gl, "A @ B"), and a game key that disagrees with it is
+   repaired from the feed. */
+function glOpp339(lg,x){
+  var m=/^\s*([^@]+?)\s*@\s*(.+?)\s*$/.exec(String(x&&x.gl||''));if(!m)return null;
+  var ab=function(s){return lg==='nfl'?nt(String(s||'').toUpperCase()):dlAb(lg,s)},me=ab(x.t),a=ab(m[1]),h=ab(m[2]);
+  if(me===a)return h;if(me===h)return a;return null;
+}
+var rowOpp339=rowOpp106;
+rowOpp106=function(lg,x){var o=null;try{o=glOpp339(lg,x)}catch(e){}return o||rowOpp339(lg,x)};
+var spRows339=spRows;
+spRows=function(lg,cat){
+  var rows=spRows339.apply(this,arguments);
+  if(lg==='nfl')return rows;
+  try{
+    var now=Date.now(),ab=function(s){return dlAb(lg,s)};
+    (rows||[]).forEach(function(r){
+      var m=/^\s*([^@]+?)\s*@\s*(.+?)\s*$/.exec(String(r.gl||''));if(!m)return;
+      var a=ab(m[1]),h=ab(m[2]),k=/:([^@:]+)@([^:]+):/.exec(String(r.gk||''));
+      if(k&&ab(k[1])===a&&ab(k[2])===h)return;
+      var best=null;(S.feed[lg]||[]).forEach(function(g){if(ab(g.a)!==a||ab(g.h)!==h)return;if(kind(g)!=='up'&&!(g.start>now-4*36e5))return;if(!best||Math.abs(g.start-now)<Math.abs(best.start-now))best=g});
+      if(best)r.gk=best.id+':'+best.a+'@'+best.h+':';
+    });
+  }catch(e){}
+  return rows;
+};
 
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 render();
