@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v335, Nov 30';
+var BUILD='v336, Nov 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23022,6 +23022,216 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 })();
 
 (function(){var add=function(t,s){var T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});if(T.items.indexOf(s)<0)T.items.push(s)};add('CAR','LB Bobby Okereke:o');add('CAR','OLB Patrick Jones II:o');add('TB','S Antoine Winfield Jr.:o');add('TB','CB Josh Hayes:o');add('TB','CB Benjamin Morrison:o');add('TB','WR Jalen McMillan:o');})();
+/* v336: player stats in the simulation, and usage.
+   1 Who scores: each player's chance of 1, 2 and 3+ touchdowns (or goals), his average, and the first score.
+   2 Leaders: for every stat category, each player's average, middle, range, milestone chances and how often he leads his team.
+   3 Usage: basketball minutes and usage rate, hockey ice time and power-play time, from the last 10 box scores (nightly job,
+     pl_<sport>.json). When teammates are out, their share goes to the players who use the most of the offense when they play,
+     and the props and the simulation move with it. Shown under "Full simulation", one expandable section per category. */
+var PL336={nba:null,ncaamb:null,nhl:null,busy:{},v:0};
+function plLoad336(){
+  ['nba','ncaamb','nhl'].forEach(function(lg){
+    var key='hbd.pl_'+lg,cached=function(){return (typeof IDB_OK311!=='undefined'&&IDB_OK311)?idbGet311(key).catch(function(){return null}):Promise.resolve(null)};
+    cached().then(function(c){
+      if(c&&c.o&&!PL336[lg]){PL336[lg]=c.o;PL336.v++}
+      if(c&&Date.now()-c.got<3*36e5)return;
+      if(PL336.busy[lg]||typeof fetch!=='function')return;PL336.busy[lg]=1;
+      fetch(HBD_URL333+'pl_'+lg+'.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+        PL336.busy[lg]=0;if(!o||!o.t)return;
+        if(!PL336[lg]||PL336[lg].at!==o.at){PL336[lg]=o;PL336[lg]._ix=null;PL336.v++;try{_grC={}}catch(e){}try{if(S.sheet)renderSheet()}catch(e){}}
+        try{if(IDB_OK311)idbSet311(key,{got:Date.now(),o:o})}catch(e){}
+      }).catch(function(){PL336.busy[lg]=0});
+    });
+  });
+}
+setTimeout(plLoad336,1500);setInterval(plLoad336,30*60000);
+/* the new data counts as a change for saved picks and the simulation cache */
+(function(){var s0=gSig319;gSig319=function(g){return s0(g)+'|p'+PL336.v}})();
+(function(){var k0=simKey276;simKey276=function(g,I){return k0(g,I)+'|p'+PL336.v}})();
+function plTeam336(g,side){
+  var D=PL336[g.lg];if(!D||!D.t)return null;var T=D.t,ab=String(side==='a'?g.a:g.h||'');
+  if(T[ab])return T[ab];if(T[ab.toUpperCase()])return T[ab.toUpperCase()];
+  var full=hbdNorm333(side==='a'?(g.an||''):(g.hn||''));if(!full)return null;
+  if(!D._ix)D._ix=Object.keys(T).map(function(k){return [hbdNorm333(T[k].nm||''),k]});
+  for(var i=0;i<D._ix.length;i++)if(D._ix[i][0]&&D._ix[i][0]===full)return T[D._ix[i][1]];
+  return null;
+}
+function plFind336(T,name){if(!T||!T.p)return null;var k=normName(name);if(T.p[name])return T.p[name];if(!T._n){T._n={};Object.keys(T.p).forEach(function(n){T._n[normName(n)]=n})}return T._n[k]?T.p[T._n[k]]:null}
+function plRole336(g,side,name){
+  var x=plFind336(plTeam336(g,side),name);if(!x)return '';
+  if(g.lg==='nhl'){var t=function(m){var mm=Math.floor(m),ss=Math.round((m-mm)*60);if(ss===60){mm++;ss=0}return mm+':'+(ss<10?'0':'')+ss};return t(x.toi)+' TOI'+(x.pp>=.5?' · '+t(x.pp)+' PP':'')}
+  return Math.round(x.mn)+' min'+(x.usg!=null?' · '+Math.round(x.usg)+'% usg':'');
+}
+/* ---------- usage: who takes over the shots and touches of players who are out ---------- */
+var USEK336={npts:['pts',.75,1],ntpm:['tpm',.7,1],nast:['ast',.7,1],nreb:['reb',.65,0],hg:['gl',.55,2],ha:['as',.55,2],hp:['pt',.55,2],hs:['sog',.55,2]};
+function use336(g,side,p,kd){
+  var lg=g.lg;if(!/^(nba|ncaamb|nhl)$/.test(lg))return undefined;
+  var K=USEK336[kd];if(!K)return undefined;
+  var T=plTeam336(g,side);if(!T)return undefined;
+  var me=plFind336(T,p.n||p.name);if(!me)return undefined;
+  var outs=(injOut(g,side)||[]).map(normName);if(!outs.length)return null;
+  var hockey=lg==='nhl',val=function(x){return K[0]==='pt'?(x.gl||0)+(x.as||0):(x[K[0]]||0)};
+  var names=Object.keys(T.p),rot=names.filter(function(n){var x=T.p[n];return x.g>=2&&(hockey?x.toi>=8:x.mn>=8)});
+  var isOut=function(n){var k=normName(n);return outs.some(function(o){return o===k})};
+  var gone=rot.filter(isOut);if(!gone.length)return null;
+  if(isOut(p.n||p.name))return null;
+  var stay=rot.filter(function(n){return !isOut(n)});
+  var V=gone.reduce(function(z,n){return z+val(T.p[n])},0);if(!(V>0))return null;
+  var w=function(x){return hockey?val(x)*(x.toi+2*(x.pp||0)):K[2]?val(x)*Math.max(8,x.usg||18):val(x)*x.mn};
+  var W=stay.reduce(function(z,n){return z+w(T.p[n])},0),mv=val(me);
+  if(!(W>0)||!(mv>0))return null;
+  var gain=K[1]*V*w(me)/W,pct=pgClamp(gain/mv*100,hockey?25:30);
+  if(pct<1.5)return null;
+  var who=gone.sort(function(a,b){return val(T.p[b])-val(T.p[a])}).slice(0,2),lab={pts:'points',tpm:'threes',ast:'assists',reb:'rebounds',gl:'goals',as:'assists',pt:'points',sog:'shots'}[K[0]];
+  var role=hockey?Math.round(me.toi)+' minutes a night'+(me.pp>=.5?' with power-play time':''):Math.round(me.mn)+' minutes and '+(me.usg!=null?Math.round(me.usg)+'% usage':'his usual role');
+  return {pct:pct,t:'Usage: '+who.join(' and ')+' out, which frees about '+(Math.round(V*10)/10)+' '+lab+' a game. With '+role+', he takes a '+(pct>=12?'big':'fair')+' share of it.'};
+}
+var pgUsage336=pgUsage;
+pgUsage=function(g,side,p,peers,kd){
+  try{var r=use336(g,side,p,kd);if(r!==undefined)return r}catch(e){}
+  return pgUsage336.apply(this,arguments);
+};
+
+
+/* players read from the game logs (not the saved prop list) get the same usage shift */
+function gameOf336(lg,team){var ab=function(x){return dlAb(lg,x)},t=ab(team),now=Date.now(),hit=null;(S.feed[lg]||[]).forEach(function(g){if(hit||kind(g)!=='up'||!(g.start>now-36e5))return;if(ab(g.a)===t)hit=[g,'a'];else if(ab(g.h)===t)hit=[g,'h']});return hit}
+var spRows336=spRows;
+spRows=function(lg,cat){
+  var rows=spRows336.apply(this,arguments);
+  if(!/^(nba|ncaamb|nhl)$/.test(lg)||!USEK336[cat]||!PL336[lg])return rows;
+  try{(rows||[]).forEach(function(r){
+    if(r._u336||typeof r.proj!=='number')return;r._u336=1;
+    try{if(JSON.stringify(r).indexOf('Usage: ')>=0)return}catch(e){return}
+    var G=gameOf336(lg,r.t);if(!G)return;
+    var u=use336(G[0],G[1],{n:r.n},cat);if(!u||!u.pct)return;
+    r.proj=r.proj*(1+u.pct/100);r.projTxt=r.proj>=20?String(Math.round(r.proj)):r.proj.toFixed(1);
+    r.tend=r.tend||{pct:0,txt:[]};r.tend.txt=(r.tend.txt||[]).concat([{s:1,t:u.t}]);r.u336=u;
+  })}catch(e){}
+  return rows;
+};
+/* ---------- player stats in the simulation ---------- */
+var PS_CAT336={
+  nfl:[['pass','Passing yards',[225,250,275]],['rush','Rushing yards',[50,75,100]],['rec','Receiving yards',[50,75,100]],['recp','Receptions',[4,6,8]]],
+  ncaafb:[['cpass','Passing yards',[200,250,300]],['crush','Rushing yards',[50,75,100]],['crec','Receiving yards',[50,75,100]]],
+  nba:[['npts','Points',[20,25,30]],['nreb','Rebounds',[8,10,12]],['nast','Assists',[6,8,10]],['ntpm','Threes',[2,3,4]]],
+  ncaamb:[['npts','Points',[15,20,25]],['nreb','Rebounds',[5,8,10]],['nast','Assists',[3,5,7]],['ntpm','Threes',[2,3,4]]],
+  nhl:[['ha','Assists',[1,2]],['hp','Points',[1,2,3]],['hs','Shots on goal',[3,4,5]],['hsv','Goalie saves',[20,25,30]]]
+};
+function psVecs336(g,X){
+  if(X.ps336)return X.ps336;
+  var R=[];try{R=gpRows(g)}catch(e){}
+  var by={},seen={};
+  R.forEach(function(o){
+    var r=o.r||{},mu=+r.proj;if(!SIM_CAT276[o.cat]||!(mu>0)||!r.n)return;
+    var side=simSide276(g,r.t);if(!side)return;
+    var k=side+'|'+o.cat+'|'+normName(r.n);if(seen[k])return;seen[k]=1;
+    var v=null;try{v=simVec276(g,X,side,o.cat,mu,r.n)}catch(e){}if(!v)return;
+    (by[o.cat]=by[o.cat]||[]).push({n:r.n,t:r.t,side:side,mu:mu,v:v,line:o.ln&&o.ln.v!=null?+o.ln.v:null});
+  });
+  X.ps336=by;return by;
+}
+/* how often each player leads his team in a stat (ties share the credit) */
+function psLead336(L,N){
+  var lead=L.map(function(){return 0});
+  for(var i=0;i<N;i++){var mx=-1,ix=[];for(var j=0;j<L.length;j++){var x=L[j].v[i];if(x>mx){mx=x;ix=[j]}else if(x===mx)ix.push(j)}if(mx>0)ix.forEach(function(j){lead[j]+=1/ix.length})}
+  return lead.map(function(c){return c/N});
+}
+function psFmt336(cat,v){return /^(recp|nreb|nast|ntpm|hg|hp|ha|hs)$/.test(cat)?v.toFixed(1):String(Math.round(v))}
+function psTable336(head,rows){
+  return '<div class="tblwrap" style="margin-top:6px"><table class="simtbl" style="font-size:13px"><thead><tr>'+head.map(function(h,i){return '<th'+(i?'':' align="left"')+'>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+}
+function psDet336(g,key,title,sub,body){
+  var id=g.id+'|'+key,open=S.ps336o&&S.ps336o[id];
+  return '<details data-ps336="'+esc(id)+'"'+(open?' open':'')+' style="border-top:1px solid var(--line);padding:2px 0"><summary style="cursor:pointer;padding:8px 0;list-style:none;display:flex;justify-content:space-between;gap:8px"><b>'+title+'</b><span class="src" style="text-align:right">'+sub+' ▾</span></summary>'+body+'</details>';
+}
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.dataset&&d.dataset.ps336){S.ps336o=S.ps336o||{};if(d.open)S.ps336o[d.dataset.ps336]=1;else delete S.ps336o[d.dataset.ps336]}},true);
+/* who scores: touchdowns (NFL from the drive-by-drive scorers; college estimated from each player's share of yards) and goals */
+function psScorers336(g,X){
+  var N=X.N,O=X.O,L=[];
+  if(g.lg==='nfl'){((X.ex&&X.ex.td)||[]).forEach(function(t){if(t.v&&!t.goal)L.push({n:t.n,t:t.t,side:t.side,v:t.v,pf:t.pf})})}
+  else if(g.lg==='ncaafb'&&O.tda&&O.tdh){
+    var B=psVecs336(g,X);
+    ['a','h'].forEach(function(s){
+      var ru=(B.crush||[]).filter(function(x){return x.side===s}),re=(B.crec||[]).filter(function(x){return x.side===s});
+      var wr=ru.map(function(x){return x.mu}),we=re.map(function(x){return x.mu}),sr=wr.reduce(function(z,v){return z+v},0),se=we.reduce(function(z,v){return z+v},0);
+      if(!(sr+se>0))return;
+      var R0=simRng276(simHash276(g.id+'|cfbtd|'+s)),T=simTools276(R0),cnt={},first={},ppl=ru.concat(re);
+      var wR=wr.concat([sr*.18]),wE=we.concat([se*.18]);
+      for(var i=0;i<N;i++){var n=s==='a'?O.tda[i]:O.tdh[i],isF=O.ftd&&(O.ftd[i]===(s==='a'?1:2));
+        for(var j=0;j<n;j++){var useE=R0()<.55,grp=useE?re:ru,ix=T.pick(useE?wE:wR);if(ix<grp.length){var nm=grp[ix].n;(cnt[nm]=cnt[nm]||new Uint8Array(N))[i]++;if(isF&&j===0)first[nm]=(first[nm]||0)+1}}}
+      Object.keys(cnt).forEach(function(nm){var t0=ppl.filter(function(x){return x.n===nm})[0];L.push({n:nm,t:t0?t0.t:'',side:s,v:cnt[nm],pf:(first[nm]||0)/N,est:1})});
+    });
+  }else if(g.lg==='nhl'){
+    var B2=psVecs336(g,X),fs=O.fsc;
+    ['a','h'].forEach(function(s){
+      var G=(B2.hg||[]).filter(function(x){return x.side===s}),tot=G.reduce(function(z,x){return z+x.mu},0),pf=0;
+      if(fs){for(var i=0;i<N;i++)if(fs[i]===(s==='a'?1:2))pf++;pf/=N}
+      G.forEach(function(x){L.push({n:x.n,t:x.t,side:s,v:x.v,pf:tot>0?pf*x.mu/tot:null})});
+    });
+  }
+  if(!L.length)return '';
+  L.forEach(function(x){var c1=0,c2=0,c3=0,sm=0;for(var i=0;i<N;i++){var k=x.v[i];sm+=k;if(k>=1)c1++;if(k>=2)c2++;if(k>=3)c3++}x.avg=sm/N;x.p1=c1/N;x.p2=c2/N;x.p3=c3/N});
+  L.sort(function(a,b){return b.avg-a.avg});
+  var goal=g.lg==='nhl',pct=simPct276,unit=goal?'goals':'TDs';
+  var rows=['a','h'].map(function(s){return L.filter(function(x){return x.side===s}).slice(0,goal?8:10).map(function(x){
+    return '<tr><td>'+esc(x.n)+'<div class="src">'+esc(x.t||(s==='a'?g.a:g.h))+(x.est?' · estimated':'')+'</div></td><td align="center"><b>'+x.avg.toFixed(2)+'</b></td><td align="center"><b>'+pct(x.p1)+'%</b></td><td align="center">'+pct(x.p2)+'%</td><td align="center">'+pct(x.p3)+'%</td><td align="center">'+(x.pf!=null?pct(x.pf)+'%':'–')+'</td></tr>'}).join('')});
+  var top=L[0];
+  return psDet336(g,'score',goal?'Goal scorers':'Touchdown scorers',esc(top.n)+' '+top.avg.toFixed(2)+' '+unit+' a game',
+    psTable336(['Player','Avg '+unit,'1+','2+','3+',goal?'First goal':'First TD'],rows)+
+    '<p class="src" style="margin:4px 0 6px">'+(goal?'Each simulated goal is credited to a skater by his scoring rate and ice time.':g.lg==='ncaafb'?'College touchdowns are credited by each player’s share of his team’s projected yards (marked estimated): the app has no college touchdown logs.':'Each simulated touchdown is credited to a runner or receiver by his share of his team’s touchdowns and touches, with players who are out removed.')+' Avg = '+(goal?'goals':'touchdowns')+' per simulated game.</p>');
+}
+function psLeaders336(g,X){
+  var N=X.N,B=psVecs336(g,X),pct=simPct276,cats=PS_CAT336[g.lg]||[],out='';
+  var hasRole=g.lg==='nba'||g.lg==='ncaamb'||g.lg==='nhl';
+  cats.forEach(function(c){
+    var cat=c[0],L=B[cat];if(!L||!L.length)return;
+    var body='',topAll=null;
+    ['a','h'].forEach(function(s){
+      var P=L.filter(function(x){return x.side===s}).sort(function(a,b){return b.mu-a.mu}).slice(0,cat==='hsv'?2:8);if(!P.length)return;
+      var ld=psLead336(P,N);
+      var rows=P.map(function(x,j){
+        var S0=simStats276(x.v,x.line);x.avg=S0.avg;if(!topAll||x.avg>topAll.avg)topAll=x;
+        var ms=c[2].map(function(m){var k=0;for(var i=0;i<N;i++)if(x.v[i]>=m)k++;return k/N});
+        var role=hasRole?plRole336(g,s,x.n):'';
+        return '<tr><td>'+esc(x.n)+(role?'<div class="src">'+esc(role)+'</div>':'')+'</td><td align="center"><b>'+psFmt336(cat,S0.avg)+'</b></td><td align="center" class="src">'+Math.round(S0.p10)+'–'+Math.round(S0.p90)+'</td>'+
+          ms.map(function(m){return '<td align="center">'+pct(m)+'%</td>'}).join('')+(cat==='hsv'?'':'<td align="center">'+pct(ld[j])+'%</td>')+(x.line!=null?'<td align="center">'+x.line+'<div><b>'+pct(S0.pOver)+'%</b></div></td>':'<td align="center" class="src">–</td>')+'</tr>';
+      });
+      body+='<div class="src" style="margin:8px 0 0;font-weight:700">'+esc(s==='a'?(g.an||g.a):(g.hn||g.h))+'</div>'+
+        psTable336(['Player','Avg','Range'].concat(c[2].map(function(m){return m+'+'})).concat(cat==='hsv'?[]:['Leads']).concat(['Line / over']),rows);
+    });
+    if(!body)return;
+    out+=psDet336(g,cat,c[1],topAll?esc(topAll.n)+' '+psFmt336(cat,topAll.avg):'',body+'<p class="src" style="margin:4px 0 6px">Avg over 10,000 simulated games. Range: 8 in 10 games land inside it. Leads: how often he finishes first on his team. Line / over: the prop line and how often he beat it.</p>');
+  });
+  /* double-doubles */
+  if(g.lg==='nba'||g.lg==='ncaamb'){
+    var DD=[],P=B.npts||[];
+    P.forEach(function(x){var rb=(B.nreb||[]).filter(function(y){return y.side===x.side&&normName(y.n)===normName(x.n)})[0],as=(B.nast||[]).filter(function(y){return y.side===x.side&&normName(y.n)===normName(x.n)})[0];if(!rb&&!as)return;
+      var dd=0,td=0;for(var i=0;i<N;i++){var k=(x.v[i]>=10?1:0)+(rb&&rb.v[i]>=10?1:0)+(as&&as.v[i]>=10?1:0);if(k>=2)dd++;if(k>=3)td++}
+      if(dd/N>=.03)DD.push({n:x.n,t:x.t,side:x.side,dd:dd/N,td:td/N})});
+    DD.sort(function(a,b){return b.dd-a.dd});
+    if(DD.length)out+=psDet336(g,'dd','Double-doubles',esc(DD[0].n)+' '+pct(DD[0].dd)+'%',psTable336(['Player','Double-double','Triple-double'],DD.slice(0,8).map(function(x){return '<tr><td>'+esc(x.n)+'<div class="src">'+esc(x.t)+'</div></td><td align="center"><b>'+pct(x.dd)+'%</b></td><td align="center">'+pct(x.td)+'%</td></tr>'})));
+  }
+  return out;
+}
+function psUsageNote336(g){
+  if(!/^(nba|ncaamb|nhl)$/.test(g.lg))return '';
+  var A=plTeam336(g,'a'),H=plTeam336(g,'h');
+  if(!A&&!H)return '<p class="src" style="margin:6px 0 0">Minutes and usage load from the nightly job; they appear here once it has read both teams’ recent box scores.</p>';
+  return '<p class="src" style="margin:6px 0 0">'+(g.lg==='nhl'?'Ice time and power-play time':'Minutes and usage rate (share of team plays a player finishes with a shot, free throws or a turnover while on the floor)')+' are from each team’s last '+Math.max(A?A.n:0,H?H.n:0)+' games. When a teammate is out, his share goes mostly to the players who carry the biggest role, and these numbers include that.</p>';
+}
+function psSection336(g,X){
+  if(!X)return '';
+  var sc='',ld='';try{sc=psScorers336(g,X)}catch(e){}try{ld=psLeaders336(g,X)}catch(e){}
+  if(!sc&&!ld)return '';
+  return '<div class="dd-h" style="font-size:15px;margin-top:14px">Player stats in the simulation</div><div class="src" style="margin-bottom:2px">Tap a category to see every player’s numbers.</div>'+sc+ld+psUsageNote336(g);
+}
+var simCard336=simCard284;
+simCard284=function(g,X){
+  var h=simCard336.apply(this,arguments);
+  try{var p=psSection336(g,X);if(p){var i=h.lastIndexOf('<details style="margin-top:10px"><summary class="src" style="cursor:pointer">How the simulation works');if(i<0)i=h.lastIndexOf('</div>');h=h.slice(0,i)+p+h.slice(i)}}catch(e){}
+  return h;
+};
+
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 render();
 setTimeout(function(){doRefresh(true)},600);
