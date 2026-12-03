@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v346, Dec 3';
+var BUILD='v347, Dec 3';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -5743,6 +5743,16 @@ S.dlog={};S.dlV=0;S.dlBusy=false;S.dlMsg='';
 var DL_NHL={nhl:{ix:{hg:0,ha:1,hp:2,hs:3},names:['Goals','Assists','Points','Shots'],min:[.15,.15,.3,1],K:70,cap:10,start:'20261001'}};
 function plC345(lg){return DL_LG[lg]||DL_NHL[lg]||null}
 /* number of saved games, counted at most every 1.5 s: it sits in cache keys that run once per prop row */
+/* v347: background loading follows the screen. A league is "in focus" only when the open section shows it: its own tab with that sport
+   picked, the Games list when it shows every sport, or My bets (which lists every sport's learner). Everything else waits until it is opened. */
+function hbFocus345(lg){
+  var t=S.tab,sp=S.sport;
+  if(t==='picks'||t==='hb')return true;
+  if(t==='games'||t==='scores'||t==='picks2'){var g=S.gs;return !g||g==='all'||g===lg}
+  return !sp||sp===lg;
+}
+/* run a re-draw only once the finger has been off the screen for a few seconds */
+function hbSoft345(fn,n){if(Date.now()-HB_LAST_TOUCH<6000&&(n||0)<10){setTimeout(function(){hbSoft345(fn,(n||0)+1)},3000);return}fn()}
 var _dlNt=0,_dlNv=0;
 function dlN(){var t=Date.now();if(t-_dlNt>1500){_dlNt=t;_dlNv=Object.keys(S.dlog).length}return _dlNv}
 try{var rdl=JSON.parse(localStorage.getItem('hitboard.dlog.v1')||'null');if(rdl&&typeof rdl==='object')S.dlog=rdl}catch(e){}
@@ -5826,7 +5836,7 @@ function dlogSync(deep){
   S.dlBusy=true;S.dlMsg=deep?'Reading earlier games…':'';
   var now=new Date(),fd=function(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)};
   var span=deep?null:10;
-  var jobs=Object.keys(DL_LG).map(function(lg){
+  var jobs=Object.keys(DL_LG).filter(hbFocus345).map(function(lg){
     var C=DL_LG[lg],from=span?fd(new Date(now.getTime()-span*864e5)):C.start;if(from<C.start)from=C.start;
     if(from>fd(now))return Promise.resolve([]);
     // ESPN scoreboards answer date ranges; split long ranges into 14-day windows
@@ -10492,7 +10502,7 @@ function plRoleHtml345b(){
     '<div class="tblwrap"><table><thead><tr><th>Stat</th><th>Weight on recent games, by part</th><th>Check on games it did not learn from</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     '<p class="src" style="margin:6px 0 0">Box scores saved with minutes and usage: '+(cov||'none yet')+'. Older games are re-read a few at a time.</p>'+(btn?'<div>'+btn+'</div>':'')+msg+'</div>';
 }
-setTimeout(function(){try{if(!window.claude&&!document.hidden&&!S.dgBusy&&Date.now()-HB_LAST_TOUCH>20000&&plCov345('nhl').n<300)dlRead('nhl')}catch(e){}},120000);
+setTimeout(function(){try{if(!window.claude&&!document.hidden&&!S.dgBusy&&S.sport==='nhl'&&S.tab!=='picks'&&Date.now()-HB_LAST_TOUCH>20000&&plCov345('nhl').n<300){S.nhlTried=1;dlRead('nhl')}}catch(e){}},120000);
 var spRows106=spRows;
 spRows=function(lg,cat){
   var rows=spRows106(lg,cat);
@@ -11678,7 +11688,7 @@ dlExtract=function(lg,j){
 function dlBackfill(){
   if(S.dlBusy||typeof fetch!=='function'||window.claude)return;
   if(Date.now()-HB_LAST_TOUCH<20000||document.hidden){setTimeout(function(){try{dlBackfill()}catch(e){}},45000);return}
-  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
+  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
   if(!todo.length)return;
   S.dlBusy=true;var got=0;
   Promise.all(todo.map(function(k){
@@ -15506,6 +15516,7 @@ function dlFull183(force){
   var lg=null;
   if(dlCount183('nfl')<130||dlGap183()>5)lg='nfl';
   else if(dlCount183('nba')<150&&!_full183.nba)lg='nba';
+  if(lg&&!hbFocus345(lg))lg=null;
   if(!lg)return;
   if(!force&&_full183[lg]&&Date.now()-_full183[lg]<20*60000)return;
   _full183[lg]=Date.now();S.dgRep=0;
@@ -17573,7 +17584,7 @@ function sos262(g){
 function sosLoader262(){
   if(window.claude||typeof fetch!=='function')return;
   var now=Date.now(),n=0;
-  ['nfl','ncaafb','nba'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
+  ['nfl','ncaafb','nba'].forEach(function(lg){if(!hbFocus345(lg))return;(S.feed[lg]||[]).forEach(function(g){
     if(n>=3||kind(g)!=='up'||!(g.start>now)||g.start>now+4*864e5)return;
     if(S.seasX[expSeasonKey(g)])return;
     try{seasonLoad(g);n++}catch(e){}
@@ -17708,14 +17719,14 @@ var _srQ=false;
 function srTick263(){
   if(_srQ||window.claude||typeof fetch!=='function'||document.visibilityState==='hidden')return;
   var todo=[];
-  ['nfl','ncaafb','nba','nhl'].forEach(function(lg){srKeys263(lg).forEach(function(k){if(srNeeds263(lg,k))todo.push([lg,k])})});
+  ['nfl','ncaafb','nba','nhl'].forEach(function(lg){if(!hbFocus345(lg))return;srKeys263(lg).forEach(function(k){if(srNeeds263(lg,k))todo.push([lg,k])})});
   if(!todo.length)return;
   _srQ=true;
   var batch=todo.slice(0,3);
   Promise.all(batch.map(function(b){return srFetch263(b[0],b[1])})).then(function(){
     _srQ=false;srSave263();delete SRC263[batch[0][0]];batch.forEach(function(b){delete SRC263[b[0]]});SRV263++;
     try{_dd256={}}catch(e){}
-    clearTimeout(srTick263._t);srTick263._t=setTimeout(function(){try{if(!S.sheet&&(S.tab==='games'||S.tab==='picks2'))render()}catch(e){}},2500);
+    clearTimeout(srTick263._t);srTick263._t=setTimeout(function(){try{hbSoft345(function(){if(!S.sheet&&(S.tab==='games'||S.tab==='picks2'))render()})}catch(e){}},2500);
   });
 }
 /* ratings, records and schedule strength for one league */
@@ -20760,8 +20771,9 @@ function hblLoad(force){
   if(HBL.busy||window.claude||typeof fetch!=='function')return Promise.resolve();
   HBL.busy=true;
   var jobs=[];
-  HBL_LGS.forEach(function(lg){var s=hblStore(lg),C=HBL_CFG[lg],recent=Date.now()-3*864e5;
+  HBL_LGS.filter(hbFocus345).forEach(function(lg){var s=hblStore(lg),C=HBL_CFG[lg],recent=Date.now()-3*864e5;
     hblWindows(lg).forEach(function(w){if(s.w[w.w]&&!force)return;jobs.push({lg:lg,w:w,done:w.end<recent})})});
+  if(!jobs.length){HBL.busy=false;return Promise.resolve()}
   HBL.prog={todo:jobs.length,done:0};HBL.run={ok:0,fail:0,err:'',t0:Date.now()};
   var i=0;
   var one=function(){
@@ -20773,11 +20785,11 @@ function hblLoad(force){
       if(j){hblParse(J.lg,j);R.ok++;R.lo[J.lg]=(R.lo[J.lg]||0)+1;if(J.done)hblStore(J.lg).w[J.w.w]=1}else{R.fail++;R.lf[J.lg]=(R.lf[J.lg]||0)+1}
     }).catch(function(e){R.fail++;R.lf[J.lg]=(R.lf[J.lg]||0)+1;if(!R.err)R.err=(e&&e.name==='AbortError')?'ESPN took too long to answer':'the phone could not reach ESPN (offline, a blocker or a VPN)'}).then(function(){HBL.prog.done++;if(R.ok&&HBL.prog.done%8===0)HBL_LGS.forEach(hblSave);return one()});
   };
-  return Promise.all([one(),one(),one()]).then(function(){HBL_LGS.forEach(hblSave);return Promise.race([hblWind(),new Promise(function(r){setTimeout(r,30000)})])}).catch(function(){}).then(function(){
+  return Promise.all([one(),one(),one()]).then(function(){HBL_LGS.forEach(hblSave);return hbFocus345('nfl')?Promise.race([hblWind(),new Promise(function(r){setTimeout(r,30000)})]):null}).catch(function(){}).then(function(){
     var R=HBL.run||{ok:0,fail:0};HBL.busy=false;HBL.m={};HBL.bt={};
     if(R.fail>0&&R.ok===0){HBL.fails=(HBL.fails||0)+1;HBL.retryAt=Date.now()+Math.min(5,HBL.fails)*2*6e4}
-    else{HBL.fails=0;HBL.retryAt=0;HBL.at=Date.now();try{localStorage.setItem('hb.hbl1.at',String(HBL.at))}catch(e){}}
-    try{if(!S.sheet)render()}catch(e){}
+    else{HBL.fails=0;HBL.retryAt=0;HBL.at=Date.now();try{localStorage.setItem('hb.hbl1.at',String(HBL.at));var L2=hblLat345();Object.keys(R.lo||{}).forEach(function(l){if(R.lo[l]>0)L2[l]=Date.now()});localStorage.setItem('hb.hbl2.lat',JSON.stringify(L2))}catch(e){}}
+    try{if(!S.sheet)hbSoft345(function(){if(!S.sheet)render()})}catch(e){}
   });
 }
 /* kickoff wind for past NFL games at open stadiums (Open-Meteo history), so the model can learn what wind does */
@@ -21051,7 +21063,17 @@ var hblPanel340=hblPanel;
 hblPanel=function(){var h=hblPanel340.apply(this,arguments);try{h+=plHtml340()}catch(e){}try{h+=plRoleHtml345()}catch(e){}return h};
 document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act="hblreload"]'):null;if(!el)return;e.stopImmediatePropagation();e.preventDefault();hblLoad(true);render()},true);
 /* start: load past games in the background (old pages once, recent ones every few hours), and log the Learner's picks */
-function hblDue340(){var at=+(localStorage.getItem('hb.hbl1.at')||0);return Date.now()-at>3*36e5||(HBL.retryAt&&Date.now()>HBL.retryAt)}
+function hblLat345(){try{return JSON.parse(localStorage.getItem('hb.hbl2.lat')||'{}')}catch(e){return {}}}
+function hblDue340(){if(HBL.retryAt&&Date.now()>HBL.retryAt)return true;var L=hblLat345();return HBL_LGS.some(function(lg){return hbFocus345(lg)&&Date.now()-(L[lg]||0)>3*36e5})}
+var _hk345=null;
+function hbKick345(){
+  try{
+    if(!HBL.busy&&hblDue340())hblLoad(false);
+    if(S.sport==='nhl'&&S.tab!=='picks'&&!S.dgBusy&&!S.nhlTried&&plCov345('nhl').n<300){S.nhlTried=1;dlRead('nhl')}
+    dlBackfill();srTick263();
+  }catch(e){}
+}
+document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act="tab"],[data-act="sport"]'):null;if(!el)return;clearTimeout(_hk345);_hk345=setTimeout(hbKick345,3000)},true);
 setTimeout(function(){try{if(localStorage.getItem('hb.hbl1.fix')!=='340'){localStorage.removeItem('hb.hbl1.at');localStorage.setItem('hb.hbl1.fix','340')}if(hblDue340())hblLoad(false)}catch(e){}},9000);
 setInterval(function(){try{
   if(HBL.busy&&HBL.run&&Date.now()-HBL.run.t0>6*6e4){HBL.busy=false;HBL.retryAt=Date.now()+6e4}/* stuck: let it try again */
