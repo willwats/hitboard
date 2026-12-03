@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v342, Dec 2';
+var BUILD='v343, Dec 2';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -10179,7 +10179,10 @@ function fmt106(v){return v<20&&v!==Math.round(v)?v.toFixed(1):String(Math.round
    (2) How each player has finished against the app's own projection (from the tracker's graded props), shrunk toward zero.
    Nothing here looks at the betting line. */
 var PL340={k:'',m:{},bk:'',b:null};
-var PL_MIN340=40; /* player-games pooled across all players in a stat (not games in a season) */
+/* per sport: min = player-games pooled across every player in a stat; mg = games a player needs; own = samples for his own weight.
+   A sample is one game after his 5th, forecast from the games before it. Football has few games per player but hundreds of players. */
+var PL_CFG340={nfl:{min:30,mg:8,own:3},ncaafb:{min:30,mg:8,own:3},nba:{min:40,mg:8,own:4},ncaamb:{min:40,mg:8,own:4}};
+function plCfg340(lg){return PL_CFG340[lg]||{min:40,mg:8,own:4}}
 /* with little data the learned weight leans on the old 25% default; with a lot it is almost entirely learned */
 function plShrink340(a,n){return (n*a+60*.25)/(n+60)}
 function plClamp340(v,a,b){return Math.max(a,Math.min(b,v))}
@@ -10188,9 +10191,9 @@ function plModel340(lg,cat){
   var key=S.dlV+'|'+Object.keys(S.dlog).length;
   if(PL340.k!==key){PL340.k=key;PL340.m={}}
   var ck=lg+'|'+cat;if(PL340.m[ck]!==undefined)return PL340.m[ck];
-  var i=C.ix[cat],IX=dlIdx(lg),S1=[],per={};
+  var i=C.ix[cat],IX=dlIdx(lg),S1=[],per={},cfg=plCfg340(lg);
   Object.keys(IX).forEach(function(nm){
-    var L=IX[nm].filter(function(x){return x.v[i]!=null});if(L.length<8)return;
+    var L=IX[nm].filter(function(x){return x.v[i]!=null});if(L.length<cfg.mg)return;
     var y=L.map(function(x){return x.v[i]}).reverse(),at=L.map(function(x){return x.at}).reverse(),P=per[nm]={dd:0,de:0,n:0};
     for(var k=5;k<y.length;k++){
       var b=0,j;for(j=0;j<k;j++)b+=y[j];b/=k;if(!(b>0))continue;
@@ -10199,18 +10202,22 @@ function plModel340(lg,cat){
       S1.push({d:dn,e:en,at:at[k]});P.dd+=dn*dn;P.de+=dn*en;P.n++;
     }
   });
-  var n=S1.length,M={n:n,on:false,aL:.25,P:{}};
-  if(n<PL_MIN340){PL340.m[ck]=M;return M}
+  var n=S1.length,M={n:n,on:false,aL:.25,P:{},min:cfg.min};
+  if(n<cfg.min){PL340.m[ck]=M;return M}
   S1.sort(function(a,b){return a.at-b.at});
   var fit=function(a){var dd=0,de=0;a.forEach(function(x){dd+=x.d*x.d;de+=x.d*x.e});return dd>0?plClamp340(de/dd,0,.8):0};
-  var cut=Math.floor(n*.7),te=S1.slice(cut),aF=plShrink340(fit(S1.slice(0,cut)),cut);
-  var mae=function(f){return te.reduce(function(s2,x){return s2+Math.abs(x.e-f(x.d))},0)/te.length};
-  M.test={n:te.length,base:mae(function(){return 0}),learned:mae(function(d){return aF*d}),old:mae(function(d){return plClamp340(.25*d,-.08,.08)}),a:aF};
+  /* checked on games it did not learn from: five blocks in time order, each tested with a weight fitted on the other four */
+  var mb=0,ml=0,mo=0,K=5;
+  for(var f=0;f<K;f++){
+    var lo=Math.floor(n*f/K),hi=Math.floor(n*(f+1)/K),tr=S1.slice(0,lo).concat(S1.slice(hi)),af=plShrink340(fit(tr),tr.length);
+    S1.slice(lo,hi).forEach(function(x){mb+=Math.abs(x.e);ml+=Math.abs(x.e-af*x.d);mo+=Math.abs(x.e-plClamp340(.25*x.d,-.08,.08))});
+  }
   M.aL=plShrink340(fit(S1),n);
-  M.on=te.length>=15&&M.test.learned<=M.test.base;
-  var dds=[];Object.keys(per).forEach(function(nm){if(per[nm].n>=4)dds.push(per[nm].dd)});
+  M.test={n:n,base:mb/n,learned:ml/n,old:mo/n,a:M.aL};
+  M.on=M.test.learned<=M.test.base;
+  var dds=[];Object.keys(per).forEach(function(nm){if(per[nm].n>=cfg.own)dds.push(per[nm].dd)});
   dds.sort(function(a,b){return a-b});var lam=dds.length?Math.max(.05,dds[Math.floor(dds.length/2)]):.3;
-  Object.keys(per).forEach(function(nm){var q=per[nm];if(q.n<4)return;M.P[nm]={a:plClamp340((q.de+lam*M.aL)/(q.dd+lam),0,.8),n:q.n}});
+  Object.keys(per).forEach(function(nm){var q=per[nm];if(q.n<cfg.own)return;M.P[nm]={a:plClamp340((q.de+lam*M.aL)/(q.dd+lam),0,.8),n:q.n}});
   PL340.m[ck]=M;return M;
 }
 function plWeight340(lg,cat,name){
@@ -10249,13 +10256,13 @@ function plHtml340(){
   Object.keys(DL_LG).forEach(function(lg){Object.keys(DL_LG[lg].ix).forEach(function(cat,j){
     var M=null;try{M=plModel340(lg,cat)}catch(e){}if(!M)return;any=true;
     var nm=DL_LG[lg].names[DL_LG[lg].ix[cat]]||cat,np=Object.keys(M.P||{}).length,t=M.test;
-    var st=!M.n?'no games yet':M.n<PL_MIN340?'still learning ('+M.n+' of '+PL_MIN340+' player-games; old 25% weight in use)':(M.on?'learned':'no gain over the plain average, so recent form is not weighted up');
-    rows+='<tr><td>'+esc(lgName(lg))+' '+esc(nm.toLowerCase())+'</td><td>'+(M.n>=PL_MIN340?Math.round(M.aL*100)+'%':'25%')+'</td><td>'+np+'</td><td>'+(t?'miss '+(t.learned*100).toFixed(1)+'% vs '+(t.base*100).toFixed(1)+'% (plain average)':'—')+'</td><td>'+esc(st)+'</td></tr>';
+    var st=!M.n?'no games yet':M.n<M.min?'still learning ('+M.n+' of '+M.min+' player-games; old 25% weight in use)':(M.on?'learned':'no gain over the plain average, so recent form is not weighted up');
+    rows+='<tr><td>'+esc(lgName(lg))+' '+esc(nm.toLowerCase())+'</td><td>'+(M.n>=M.min?Math.round(M.aL*100)+'%':'25%')+'</td><td>'+np+'</td><td>'+(t?'miss '+(t.learned*100).toFixed(1)+'% vs '+(t.base*100).toFixed(1)+'% (plain average)':'—')+'</td><td>'+esc(st)+'</td></tr>';
   })});
   if(!any)return '';
   var B=plBias340(),ks=Object.keys(B).filter(function(k){return B[k].n>=3}),tops=ks.map(function(k){var q=B[k],p=k.split('|');return {k:k,r:q.s/(q.n+6),n:q.n}}).sort(function(a,b){return Math.abs(b.r)-Math.abs(a.r)}).slice(0,6);
   var h='<div class="card" style="padding:12px;margin:10px 0"><b>Player learning</b><p class="src" style="margin:4px 0 6px">For every stat the app replays this season’s box scores game by game and learns how much a player’s last few games should count, for the league and then for each player on his own (pulled toward the league figure until his own games say otherwise). It also tracks how each player finishes against the app’s own projections and nudges the next one. None of it looks at the betting line.</p>'+
-    '<div class="tblwrap"><table><thead><tr><th>Stat</th><th>Recent-form weight</th><th>Players with own weight</th><th>Test on newest games</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    '<div class="tblwrap"><table><thead><tr><th>Stat</th><th>Recent-form weight</th><th>Players with own weight</th><th>Check on games it did not learn from</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   if(tops.length)h+='<div class="src" style="margin-top:6px">Biggest player corrections so far ('+ks.length+' players with 3+ graded games): '+tops.map(function(o){var p=o.k.split('|');return esc(pfPretty(p[2])||p[2])+' '+(o.r>0?'+':'')+Math.round(o.r*100)+'% ('+o.n+')'}).join(' · ')+'</div>';
   else h+='<div class="src" style="margin-top:6px">Player corrections start after a player has 3 graded games.</div>';
   return h+'</div>';
