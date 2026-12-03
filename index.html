@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v341, Dec 2';
+var BUILD='v342, Dec 2';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -10179,6 +10179,9 @@ function fmt106(v){return v<20&&v!==Math.round(v)?v.toFixed(1):String(Math.round
    (2) How each player has finished against the app's own projection (from the tracker's graded props), shrunk toward zero.
    Nothing here looks at the betting line. */
 var PL340={k:'',m:{},bk:'',b:null};
+var PL_MIN340=40; /* player-games pooled across all players in a stat (not games in a season) */
+/* with little data the learned weight leans on the old 25% default; with a lot it is almost entirely learned */
+function plShrink340(a,n){return (n*a+60*.25)/(n+60)}
 function plClamp340(v,a,b){return Math.max(a,Math.min(b,v))}
 function plModel340(lg,cat){
   var C=DL_LG[lg];if(!C||C.ix[cat]==null)return null;
@@ -10187,7 +10190,7 @@ function plModel340(lg,cat){
   var ck=lg+'|'+cat;if(PL340.m[ck]!==undefined)return PL340.m[ck];
   var i=C.ix[cat],IX=dlIdx(lg),S1=[],per={};
   Object.keys(IX).forEach(function(nm){
-    var L=IX[nm].filter(function(x){return x.v[i]!=null});if(L.length<9)return;
+    var L=IX[nm].filter(function(x){return x.v[i]!=null});if(L.length<8)return;
     var y=L.map(function(x){return x.v[i]}).reverse(),at=L.map(function(x){return x.at}).reverse(),P=per[nm]={dd:0,de:0,n:0};
     for(var k=5;k<y.length;k++){
       var b=0,j;for(j=0;j<k;j++)b+=y[j];b/=k;if(!(b>0))continue;
@@ -10197,17 +10200,17 @@ function plModel340(lg,cat){
     }
   });
   var n=S1.length,M={n:n,on:false,aL:.25,P:{}};
-  if(n<80){PL340.m[ck]=M;return M}
+  if(n<PL_MIN340){PL340.m[ck]=M;return M}
   S1.sort(function(a,b){return a.at-b.at});
   var fit=function(a){var dd=0,de=0;a.forEach(function(x){dd+=x.d*x.d;de+=x.d*x.e});return dd>0?plClamp340(de/dd,0,.8):0};
-  var cut=Math.floor(n*.7),te=S1.slice(cut),aF=fit(S1.slice(0,cut));
+  var cut=Math.floor(n*.7),te=S1.slice(cut),aF=plShrink340(fit(S1.slice(0,cut)),cut);
   var mae=function(f){return te.reduce(function(s2,x){return s2+Math.abs(x.e-f(x.d))},0)/te.length};
   M.test={n:te.length,base:mae(function(){return 0}),learned:mae(function(d){return aF*d}),old:mae(function(d){return plClamp340(.25*d,-.08,.08)}),a:aF};
-  M.aL=fit(S1);
-  M.on=te.length>=25&&M.test.learned<=M.test.base;
-  var dds=[];Object.keys(per).forEach(function(nm){if(per[nm].n>=5)dds.push(per[nm].dd)});
+  M.aL=plShrink340(fit(S1),n);
+  M.on=te.length>=15&&M.test.learned<=M.test.base;
+  var dds=[];Object.keys(per).forEach(function(nm){if(per[nm].n>=4)dds.push(per[nm].dd)});
   dds.sort(function(a,b){return a-b});var lam=dds.length?Math.max(.05,dds[Math.floor(dds.length/2)]):.3;
-  Object.keys(per).forEach(function(nm){var q=per[nm];if(q.n<5)return;M.P[nm]={a:plClamp340((q.de+lam*M.aL)/(q.dd+lam),0,.8),n:q.n}});
+  Object.keys(per).forEach(function(nm){var q=per[nm];if(q.n<4)return;M.P[nm]={a:plClamp340((q.de+lam*M.aL)/(q.dd+lam),0,.8),n:q.n}});
   PL340.m[ck]=M;return M;
 }
 function plWeight340(lg,cat,name){
@@ -10246,8 +10249,8 @@ function plHtml340(){
   Object.keys(DL_LG).forEach(function(lg){Object.keys(DL_LG[lg].ix).forEach(function(cat,j){
     var M=null;try{M=plModel340(lg,cat)}catch(e){}if(!M)return;any=true;
     var nm=DL_LG[lg].names[DL_LG[lg].ix[cat]]||cat,np=Object.keys(M.P||{}).length,t=M.test;
-    var st=!M.n?'no games yet':M.n<80?'still learning ('+M.n+' of 80 game samples; old 25% weight in use)':(M.on?'learned':'no gain over the plain average, so recent form is not weighted up');
-    rows+='<tr><td>'+esc(lgName(lg))+' '+esc(nm.toLowerCase())+'</td><td>'+(M.n>=80?Math.round(M.aL*100)+'%':'25%')+'</td><td>'+np+'</td><td>'+(t?'miss '+(t.learned*100).toFixed(1)+'% vs '+(t.base*100).toFixed(1)+'% (plain average)':'—')+'</td><td>'+esc(st)+'</td></tr>';
+    var st=!M.n?'no games yet':M.n<PL_MIN340?'still learning ('+M.n+' of '+PL_MIN340+' player-games; old 25% weight in use)':(M.on?'learned':'no gain over the plain average, so recent form is not weighted up');
+    rows+='<tr><td>'+esc(lgName(lg))+' '+esc(nm.toLowerCase())+'</td><td>'+(M.n>=PL_MIN340?Math.round(M.aL*100)+'%':'25%')+'</td><td>'+np+'</td><td>'+(t?'miss '+(t.learned*100).toFixed(1)+'% vs '+(t.base*100).toFixed(1)+'% (plain average)':'—')+'</td><td>'+esc(st)+'</td></tr>';
   })});
   if(!any)return '';
   var B=plBias340(),ks=Object.keys(B).filter(function(k){return B[k].n>=3}),tops=ks.map(function(k){var q=B[k],p=k.split('|');return {k:k,r:q.s/(q.n+6),n:q.n}}).sort(function(a,b){return Math.abs(b.r)-Math.abs(a.r)}).slice(0,6);
