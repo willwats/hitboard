@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v345, Dec 2';
+var BUILD='v346, Dec 3';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -5742,6 +5742,9 @@ S.dlog={};S.dlV=0;S.dlBusy=false;S.dlMsg='';
 /* v345: hockey keeps its own config so none of the football and basketball game screens pick it up */
 var DL_NHL={nhl:{ix:{hg:0,ha:1,hp:2,hs:3},names:['Goals','Assists','Points','Shots'],min:[.15,.15,.3,1],K:70,cap:10,start:'20261001'}};
 function plC345(lg){return DL_LG[lg]||DL_NHL[lg]||null}
+/* number of saved games, counted at most every 1.5 s: it sits in cache keys that run once per prop row */
+var _dlNt=0,_dlNv=0;
+function dlN(){var t=Date.now();if(t-_dlNt>1500){_dlNt=t;_dlNv=Object.keys(S.dlog).length}return _dlNv}
 try{var rdl=JSON.parse(localStorage.getItem('hitboard.dlog.v1')||'null');if(rdl&&typeof rdl==='object')S.dlog=rdl}catch(e){}
 function dlSave(){
   var ks=Object.keys(S.dlog);
@@ -9759,7 +9762,7 @@ function trkStats(lg,cat){
 var _sd={},_sdK='';
 function dlSeed(lg){
   var C=DL_LG[lg];if(!C)return null;
-  var key=S.dlV+'|'+PROPS.length+'|'+Object.keys(S.dlog).length;
+  var key=S.dlV+'|'+PROPS.length+'|'+dlN();
   if(_sdK!==key){_sd={};_sdK=key}
   if(_sd[lg])return _sd[lg];
   var base={};
@@ -10150,7 +10153,7 @@ feedSheet=function(g){
 /* v149: props use recent form (last games from box scores) and the last meeting with this opponent, on top of the matchup */
 var _tix={},_tixK='';
 function dlIdx(lg){
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;
+  var key=S.dlV+'|'+dlN();
   if(_tixK!==key){_tix={};_tixK=key}
   if(_tix[lg])return _tix[lg];
   var ix={};
@@ -10202,7 +10205,7 @@ var PL340o={k:'',m:{}};
 function plOpp340(lg,cat){
   if(PL340.noAdj)return {};
   var C=plC345(lg);if(!C||C.ix[cat]==null)return {};
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;
+  var key=S.dlV+'|'+dlN();
   if(PL340o.k!==key){PL340o.k=key;PL340o.m={}}
   var ck=lg+'|'+cat;if(PL340o.m[ck])return PL340o.m[ck];
   var i=C.ix[cat],mn=(C.min||[])[i]||0,IX=dlIdx(lg),sum={},cnt={};
@@ -10226,7 +10229,7 @@ function plForm340(lg,cat,name){
 }
 function plModel340(lg,cat){
   var C=plC345(lg);if(!C||C.ix[cat]==null)return null;
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;
+  var key=S.dlV+'|'+dlN();
   if(PL340.k!==key){PL340.k=key;PL340.m={}}
   var ck=lg+'|'+cat;if(PL340.m[ck]!==undefined)return PL340.m[ck];
   var i=C.ix[cat],IX=dlIdx(lg),S1=[],per={},cfg=plCfg340(lg),F=plOpp340(lg,cat);
@@ -10396,7 +10399,7 @@ function plRows345(lg,cat,nm,F){
 }
 function plRoleModel345(lg,cat){
   var C=plC345(lg),NC=plNC345(lg,cat);if(!C||!NC||C.ix[cat]==null)return null;
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;
+  var key=S.dlV+'|'+dlN();
   if(PL345.k!==key){PL345.k=key;PL345.m={}}
   var ck=lg+'|'+cat;if(PL345.m[ck]!==undefined)return PL345.m[ck];
   var cfg=plCfg340(lg),F=plOpp340(lg,cat),IX=dlIdx(lg),J=[],per={},j;
@@ -10464,7 +10467,12 @@ function plRoleTxt345(R){
   var ws=R.names.map(function(n,i){return n+' '+pc(R.w[i])}).join(', ');
   return 'From his last '+R.n+' box scores: '+parts.join('; ')+'. Hitboard counts recent '+ws+' ('+(R.src==='player'?'learned from his own '+R.pn+' games':'learned from all players')+')';
 }
+var _prh={k:'',h:''};
 function plRoleHtml345(){
+  var ck=S.dlV+'|'+dlN()+'|'+(S.dgMsg||'')+'|'+(S.dgBusy?1:0);if(_prh.k===ck)return _prh.h;
+  var h=plRoleHtml345b();_prh={k:ck,h:h};return h;
+}
+function plRoleHtml345b(){
   var rows='',any=false,btn='',cov='';
   plLgs345().forEach(function(lg){
     var C=plC345(lg);if(!C)return;var cv=plCov345(lg);
@@ -10484,7 +10492,7 @@ function plRoleHtml345(){
     '<div class="tblwrap"><table><thead><tr><th>Stat</th><th>Weight on recent games, by part</th><th>Check on games it did not learn from</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     '<p class="src" style="margin:6px 0 0">Box scores saved with minutes and usage: '+(cov||'none yet')+'. Older games are re-read a few at a time.</p>'+(btn?'<div>'+btn+'</div>':'')+msg+'</div>';
 }
-setTimeout(function(){try{if(!window.claude&&!document.hidden&&!S.dgBusy&&plCov345('nhl').n<300)dlRead('nhl')}catch(e){}},45000);
+setTimeout(function(){try{if(!window.claude&&!document.hidden&&!S.dgBusy&&Date.now()-HB_LAST_TOUCH>20000&&plCov345('nhl').n<300)dlRead('nhl')}catch(e){}},120000);
 var spRows106=spRows;
 spRows=function(lg,cat){
   var rows=spRows106(lg,cat);
@@ -10901,7 +10909,7 @@ setInterval(function(){try{injSnap()}catch(e){}},300000);
 /* what happened to teammates when a key player was missing, read from every earlier game already on file */
 var _ilC={};
 function injLearn(lg){
-  var key=S.dlV+'|'+Object.keys(S.dlog).length+'|'+lg;if(_ilC[lg]&&_ilC[lg].k===key)return _ilC[lg].v;
+  var key=S.dlV+'|'+dlN()+'|'+lg;if(_ilC[lg]&&_ilC[lg].k===key)return _ilC[lg].v;
   var out={L:{},ev:[]},C=DL_LG[lg];
   if(!C){_ilC[lg]={k:key,v:out};return out}
   try{
@@ -11669,6 +11677,7 @@ dlExtract=function(lg,j){
 /* games read before this version lack home/away and result; re-read a few at a time, twice at most each */
 function dlBackfill(){
   if(S.dlBusy||typeof fetch!=='function'||window.claude)return;
+  if(Date.now()-HB_LAST_TOUCH<20000||document.hidden){setTimeout(function(){try{dlBackfill()}catch(e){}},45000);return}
   var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
   if(!todo.length)return;
   S.dlBusy=true;var got=0;
@@ -11677,7 +11686,7 @@ function dlBackfill(){
     return fetch('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[g.lg]+'/summary?event='+encodeURIComponent(id)).then(function(r){return r.ok?r.json():null}).then(function(j){
       if(!j)return;var s=dlExtract(g.lg,j);if(s){g.s=s;got++}
     }).catch(function(){});
-  })).then(function(){S.dlBusy=false;if(got){try{dlSave()}catch(e){}S.dlV++;_dlE=null}if(todo.length>=24&&(S.dbR=(S.dbR||0)+1)<=15)setTimeout(function(){try{dlBackfill()}catch(e){}},20000)});
+  })).then(function(){S.dlBusy=false;if(got){try{dlSave()}catch(e){}S.dlV++;_dlE=null}if(todo.length>=24&&(S.dbR=(S.dbR||0)+1)<=30)setTimeout(function(){try{dlBackfill()}catch(e){}},60000)});
 }
 setTimeout(function(){try{dlBackfill()}catch(e){}},15000);
 setInterval(function(){try{if(!document.hidden)dlBackfill()}catch(e){}},4*60000);
@@ -11685,7 +11694,7 @@ setInterval(function(){try{if(!document.hidden)dlBackfill()}catch(e){}},4*60000)
 /* per-player game logs with team context */
 var _pbK='',_pbI={};
 function pbIdx(lg){
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;
+  var key=S.dlV+'|'+dlN();
   if(_pbK!==key){_pbI={};_pbK=key}
   if(_pbI[lg])return _pbI[lg];
   var P={},T={};
@@ -15090,7 +15099,7 @@ function _i179(kind){return kind==='rush'?1:0}
 function _tot179(ent,i){var s=0,any=false;Object.keys(ent.pres||{}).forEach(function(k){var v=ent.pres[k][i];if(v!=null){s+=v;any=true}});return any?s:null}
 function defAll179(){
   var I;try{I=pbIdx('nfl')}catch(e){return {}}
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;if(_d179K===key)return _d179;
+  var key=S.dlV+'|'+dlN();if(_d179K===key)return _d179;
   var T=I.T,out={},off={};
   Object.keys(T).forEach(function(X){off[X]=[0,1].map(function(i){return T[X].map(function(e){return _tot179(e,i)})})});
   [0,1].forEach(function(i){
@@ -15173,7 +15182,7 @@ function logVals179(I,name,kind,pos){
 }
 function deepSync179(){
   var I;try{I=pbIdx('nfl')}catch(e){return}
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;if(_s179K===key)return;_s179K=key;
+  var key=S.dlV+'|'+dlN();if(_s179K===key)return;_s179K=key;
   try{pjGrade179(I)}catch(e){}
   var pri={},pn={};DEEP.forEach(function(d){if(d.d0==null){d.d0={avg:d.avg,g:d.g,avgS:d.avgS,t:d.t}}if(d.d0.g<3)return;var k=d.kind+'|'+d.pos;pri[k]=(pri[k]||0)+d.d0.avg;pn[k]=(pn[k]||0)+1});
   var B={pass:pjBias179('pass').m,rush:pjBias179('rush').m,rec:pjBias179('rec').m};
@@ -15203,7 +15212,7 @@ var analyzeBet179=analyzeBet;analyzeBet=function(){try{deepSync179()}catch(e){}r
 /* NBA and college baselines from game logs */
 var _x179K='';
 function pxSync179(){
-  var key=S.dlV+'|'+Object.keys(S.dlog).length+'|'+PROPS.length;if(_x179K===key)return;_x179K=key;
+  var key=S.dlV+'|'+dlN()+'|'+PROPS.length;if(_x179K===key)return;_x179K=key;
   ['nba','ncaamb','ncaafb'].forEach(function(lg){
     var C=DL_LG[lg],I;if(!C)return;try{I=pbIdx(lg)}catch(e){return}
     PROPS.forEach(function(p){
@@ -16010,7 +16019,7 @@ defInj179=function(opp,kind){var R=secRate187(opp);return {pct:kind==='rush'?R.r
 /* ---------- team tendencies ---------- */
 var _tdK187='',_td187={};
 function tend187(lg){
-  var key=S.dlV+'|'+Object.keys(S.dlog).length;if(_tdK187!==key){_tdK187=key;_td187={}}
+  var key=S.dlV+'|'+dlN();if(_tdK187!==key){_tdK187=key;_td187={}}
   if(_td187[lg])return _td187[lg];
   var I;try{I=pbIdx(lg)}catch(e){return null}
   var T=I.T,out={},foot=lg==='nfl'||lg==='ncaafb',bask=lg==='nba'||lg==='ncaamb';
@@ -20725,6 +20734,28 @@ function hblParse(lg,j){
   return n;
 }
 /* load (and keep current) every finished game for every sport; one-time for old windows, recent ones refreshed */
+/* ESPN's scoreboard has answered 400 to some request shapes. Try the date range with the usual size limit, then the range with
+   only the group, then one request per day; remember which shape worked so the next windows start there. */
+var HBLQ345={};
+function hblGet345(lg,w){
+  var C=HBL_CFG[lg],base='https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg]+'/scoreboard?dates=',grp=(C.q.match(/&groups=\d+/)||[''])[0];
+  var shapes=[C.q,grp,'days'],k=HBLQ345[lg]||0,last=0;
+  var once=function(url){
+    var ac=typeof AbortController==='function'?new AbortController():null,tmo=ac?setTimeout(function(){try{ac.abort()}catch(e){}},25000):null;
+    return fetch(url,{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){if(tmo)clearTimeout(tmo);if(!r.ok){last=r.status;return {bad:r.status}}return r.json()},function(e){if(tmo)clearTimeout(tmo);throw e});
+  };
+  var days=function(){
+    var m=/^(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})$/.exec(w),ds=[];
+    if(m){for(var a=new Date(+m[1],+m[2]-1,+m[3]),z=new Date(+m[4],+m[5]-1,+m[6]);a<=z;a=new Date(a.getFullYear(),a.getMonth(),a.getDate()+1))ds.push(hblFd(a))}else ds=[w];
+    return Promise.all(ds.map(function(d){return once(base+d+C.q).then(function(x){return x&&x.bad?once(base+d+grp):x})})).then(function(r){var ev=[],ok=0;r.forEach(function(x){if(x&&!x.bad){ok++;(x.events||[]).forEach(function(e){ev.push(e)})}});return ok?{events:ev}:{bad:last||400}});
+  };
+  var go=function(){
+    if(k>=shapes.length){if(!HBL.run.err)HBL.run.err='ESPN answered '+(last||400)+' ('+String(lg).toUpperCase()+' '+w+')';return Promise.resolve(null)}
+    var sh=shapes[k];
+    return (sh==='days'?days():once(base+w+sh)).then(function(j){if(j&&!j.bad){HBLQ345[lg]=k;return j}k++;return go()});
+  };
+  return go();
+}
 function hblLoad(force){
   if(HBL.busy||window.claude||typeof fetch!=='function')return Promise.resolve();
   HBL.busy=true;
@@ -20735,11 +20766,12 @@ function hblLoad(force){
   var i=0;
   var one=function(){
     var J=jobs[i++];if(!J)return Promise.resolve();
-    var C=HBL_CFG[J.lg];
-    var ac=typeof AbortController==='function'?new AbortController():null,tmo=ac?setTimeout(function(){try{ac.abort()}catch(e){}},25000):null;
-    return fetch('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[J.lg]+'/scoreboard?dates='+J.w.w+C.q,{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){if(!r.ok){HBL.run.err='ESPN answered '+r.status;return null}return r.json()}).then(function(j){
-      if(j){hblParse(J.lg,j);HBL.run.ok++;if(J.done)hblStore(J.lg).w[J.w.w]=1}else HBL.run.fail++;
-    }).catch(function(e){HBL.run.fail++;if(!HBL.run.err)HBL.run.err=(e&&e.name==='AbortError')?'ESPN took too long to answer':'the phone could not reach ESPN (offline, a blocker or a VPN)'}).then(function(){if(tmo)clearTimeout(tmo);HBL.prog.done++;if(HBL.prog.done%8===0)HBL_LGS.forEach(hblSave);return one()});
+    var R=HBL.run;R.lo=R.lo||{};R.lf=R.lf||{};
+    /* a league where the first six requests all failed is skipped for this run instead of being hammered */
+    if(!R.lo[J.lg]&&(R.lf[J.lg]||0)>=6){HBL.prog.done++;return one()}
+    return hblGet345(J.lg,J.w.w).then(function(j){
+      if(j){hblParse(J.lg,j);R.ok++;R.lo[J.lg]=(R.lo[J.lg]||0)+1;if(J.done)hblStore(J.lg).w[J.w.w]=1}else{R.fail++;R.lf[J.lg]=(R.lf[J.lg]||0)+1}
+    }).catch(function(e){R.fail++;R.lf[J.lg]=(R.lf[J.lg]||0)+1;if(!R.err)R.err=(e&&e.name==='AbortError')?'ESPN took too long to answer':'the phone could not reach ESPN (offline, a blocker or a VPN)'}).then(function(){HBL.prog.done++;if(R.ok&&HBL.prog.done%8===0)HBL_LGS.forEach(hblSave);return one()});
   };
   return Promise.all([one(),one(),one()]).then(function(){HBL_LGS.forEach(hblSave);return Promise.race([hblWind(),new Promise(function(r){setTimeout(r,30000)})])}).catch(function(){}).then(function(){
     var R=HBL.run||{ok:0,fail:0};HBL.busy=false;HBL.m={};HBL.bt={};
