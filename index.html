@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v348, Dec 3';
+var BUILD='v349, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -1963,7 +1963,7 @@ function analystSections(g){
   h+='<h3>Prediction</h3>';
   var win=m.margin>=0?g.h:g.a,mg=Math.abs(m.margin);
   h+='<div class="card bcard"><div class="teams">'+win+' by '+mg.toFixed(1)+'</div><div class="facts"><span>'+g.a+' <b>'+m.ba.toFixed(1)+'</b></span><span>'+g.h+' <b>'+m.bh.toFixed(1)+'</b></span><span>Total <b>'+m.total.toFixed(1)+'</b></span></div>'+
-   '<p class="src" style="margin-top:8px">Stats-only model: '+g.a+' '+m.sa.toFixed(1)+', '+g.h+' '+m.sh.toFixed(1)+' (each team’s scoring blended with the other’s points allowed, home edge 1.25). Market-implied: '+g.a+' '+m.ma.toFixed(1)+', '+g.h+' '+m.mh.toFixed(1)+'. The margin weights the stats model 30% and the market 70%, and the total weights the model 10% and the market 90%. A backtest on 4,129 past games found the market total beats a stats-only model, while the model helps a little on the margin.</p></div>';
+   '<p class="src" style="margin-top:8px">Stats-only model: '+g.a+' '+m.sa.toFixed(1)+', '+g.h+' '+m.sh.toFixed(1)+' (each team’s scoring blended with the other’s points allowed, home edge 1.25). The score above is Hitboard’s own: team stats only, with no sportsbook numbers in it (weather and the learned ratings are added on top). For comparison only, the listed line implies '+g.a+' '+m.ma.toFixed(1)+', '+g.h+' '+m.mh.toFixed(1)+'.</p></div>';
   h+='<h3>Strengths and weaknesses</h3><div class="tblwrap"><table><thead><tr><th></th><th>'+g.a+'</th><th>'+g.h+'</th></tr></thead><tbody>';
   var A=swList(g.a),H=swList(g.h);
   var f=function(r){return MET[r.m].n+' '+ordn(r.r)+' ('+MET[r.m].fm(r.v)+')'};
@@ -2886,6 +2886,18 @@ function matchupText(g,Ra,Rh){
   c.sort(function(a,b){return b.adv-a.adv});
   return c.slice(0,2).filter(function(x){return x.adv>0}).map(function(x){return x.o+' '+x.od.n.toLowerCase()+' ('+ordn(x.od.r)+') against '+x.d+' '+x.dd.n.toLowerCase()+' ('+ordn(x.dd.r)+')'}).join('; ');
 }
+/* v348: what the predicted score is built from, in the actual weights (the betting line and the feed's win chance are not in it) */
+function wtTxt347(C){
+  try{
+    var P=C&&C.parts309;
+    if(!P)return 'The predicted score is built from team stats and what Hitboard has learned from finished games. No betting line or feed win chance goes into it; they are only compared with it afterwards.';
+    var wm=P.mx?P.wm:0,lw=P.lw||0,m=Math.round(wm*(1-lw)*100),l=Math.round(lw*100),b=100-m-l,o=[];
+    if(m>0)o.push('matchup model '+m+'%');
+    o.push((P.season?'this season’s scoring averages ':'scoring averages ')+b+'%');
+    if(l>0)o.push('learned team ratings '+l+'%');
+    return 'The predicted score is '+o.join(', ')+', then players out, weather and a few matchup factors. '+(P.mx?'':'The matchup model is still loading each team’s recent box scores. ')+'No betting line or feed win chance goes into it; they are only compared with it afterwards.';
+  }catch(e){return ''}
+}
 function feedAnalyst(g){
   var T=feedTeams(g);
   if(!T)return '<p class="note" style="margin-top:14px">No team ratings are available for this game yet.</p>';
@@ -2896,7 +2908,7 @@ function feedAnalyst(g){
   var ba=(total-margin)/2,bh=(total+margin)/2;
   var win=margin>=0?g.hn:g.an;
   h+='<h3>Prediction</h3><div class="card bcard"><div class="teams">'+esc(win)+' by '+Math.abs(margin).toFixed(1)+'</div><div class="facts"><span>'+esc(g.a)+' <b>'+ba.toFixed(1)+'</b></span><span>'+esc(g.h)+' <b>'+bh.toFixed(1)+'</b></span><span>Total <b>'+total.toFixed(1)+'</b></span></div>'+
-   '<p class="src" style="margin-top:8px">Stats-only model: '+esc(g.a)+' '+sa.toFixed(1)+', '+esc(g.h)+' '+sh.toFixed(1)+' ('+(g.lg==='nba'&&!NBA_THIS?'last season’s':'this season’s')+' scoring blended with the opponent’s '+(g.lg==='nhl'?'goals':'points')+' allowed, home edge '+T.he+'). '+(fp!=null?'The data feed gives '+esc(g.h)+' a '+pc(fp)+'% win chance. ':'The feed has no win probability for this game. ')+(ln?'The listed line is '+esc(ln.sp)+'. ':'')+'The margin weights the stats model 30% and the market or feed 70%. The total uses the market line at 90% when one exists.</p></div>';
+   '<p class="src" style="margin-top:8px">Scoring averages alone: '+esc(g.a)+' '+sa.toFixed(1)+', '+esc(g.h)+' '+sh.toFixed(1)+' ('+(g.lg==='nba'&&!NBA_THIS?'last season’s':'this season’s')+' scoring blended with the opponent’s '+(g.lg==='nhl'?'goals':'points')+' allowed, home edge '+T.he+'). '+(fp!=null?'The data feed gives '+esc(g.h)+' a '+pc(fp)+'% win chance. ':'The feed has no win probability for this game. ')+(ln?'The listed line is '+esc(ln.sp)+', shown for comparison only. ':'')+wtTxt347(C)+'</p></div>';
   function rowsFor(t,isNba){
     var R=[];
     if(isNba){var s=NBAT[t.k];R=[{n:'Scoring offense',r:nbaRank('PF',s.PF),v:s.PF.toFixed(1)+' pts/g'},{n:'Scoring defense',r:nbaRank('PA',s.PA),v:s.PA.toFixed(1)+' pts/g allowed'},{n:'Scoring margin',r:nbaRank('NET',s.PF-s.PA),v:((s.PF-s.PA)>=0?'+':'')+(s.PF-s.PA).toFixed(1)}]}
