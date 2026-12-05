@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v354, Dec 4';
+var BUILD='v356, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -20946,12 +20946,39 @@ function hblBacktest(lg){
 }
 /* ---------- its own picks, saved before each game and graded after ---------- */
 function hblLog(){if(HBL.log)return HBL.log;try{HBL.log=JSON.parse(localStorage.getItem('hb.hbl1.log')||'[]')}catch(e){}if(!Array.isArray(HBL.log))HBL.log=[];return HBL.log}
+/* v356: games the main pick log never saw (college basketball, small-conference games, games that started while the app was closed)
+   fall back to what the Learner saved before the game, then to the Learner's line-free score worked out now, then to a plain reason */
+function hbNoPick356(g,k,nm,fs,row){
+  var x=null;hblLog().forEach(function(q){if(q.gid===g.id)x=q});
+  var live=k==='live',h='';
+  if(x&&(x.ml||x.sp||x.tot)){
+    h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc((function(){var w=x.ph>=x.pa?'h':'a';return nm(w)+' '+fs(w==='h'?x.ph:x.pa)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?x.pa:x.ph)})())+'</b> · Learner pick saved before the game</div>';
+    var MK={ml:'Moneyline',sp:'Spread',tot:'Total'};
+    h+='<div style="margin-top:6px;font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:4px">'+['ml','sp','tot'].filter(function(t){return x[t]}).map(function(t){
+      var q=x[t],r=x.res&&x.res[t]?(x.res[t]==='W'?'w':x.res[t]==='L'?'l':'p'):null;
+      if(!r){try{r=pickStat316(g,{t:t,side:q.side,over:q.over,num:q.num,pick:q.pick})}catch(e){r=null}}
+      var tag=r==='w'?'<span class="ok256">✓ '+(live?'on track':'hit')+'</span>':r==='l'?'<span class="no256">✗ '+(live?'behind':'missed')+'</span>':r==='p'?'<span class="src">push'+(live?' right now':'')+'</span>':'<span class="src">—</span>';
+      return row(MK[t],q.pick,tag)}).join('')+'</div>';
+    return h;
+  }
+  if(!live)return '';
+  var P=null;try{P=hblPredict(g)}catch(e){}
+  if(P){
+    var w=P.h>=P.a?'h':'a';
+    h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc(nm(w)+' '+fs(w==='h'?P.h:P.a)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?P.a:P.h))+'</b> · '+esc(nm(P.winH>=P.winA?'h':'a'))+' '+Math.round(Math.max(P.winH,P.winA)*100)+'% to win</div>';
+    h+='<div class="src" style="margin-top:2px">No pick was saved before this game started, so it is not counted in your record. This score is worked out from the finished games only, with no betting line.</div>';
+    return h;
+  }
+  var why=HBL_LGS.indexOf(g.lg)<0?'The app makes no picks for this sport.':'The app was not open to save a pick before the game started, and one of these teams has too few finished games for the Learner to rate it.';
+  return '<div class="src" style="margin-top:6px">No Hitboard picks were saved for this game. '+why+'</div>';
+}
 function hblLogTick(){
   try{
     var L=hblLog(),have={},ch=false,now=Date.now();L.forEach(function(x){have[x.gid]=x});
     HBL_LGS.forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
       var k=kind(g),x=have[g.id];
-      if(k==='up'&&!x&&g.start>now&&g.start<now+36*36e5){var P=hblPredict(g);if(!P||P.hl==null)return;
+      if(k==='up'&&x&&!x.res&&!x.sp&&g.start>now){var P1=hblPredict(g);if(P1&&P1.hl!=null){var pk1=hblPicks(g,P1);pk1.forEach(function(q){if(q.t==='sp')q.p0=Math.max(P1.covH0,1-P1.covH0);if(q.t==='tot')q.p0=Math.max(P1.over0,1-P1.over0)});x.sp=pk1.filter(function(q){return q.t==='sp'})[0]||null;x.tot=pk1.filter(function(q){return q.t==='tot'})[0]||null;ch=true}}
+      if(k==='up'&&!x&&g.start>now&&g.start<now+36*36e5){var P=hblPredict(g);if(!P)return;
         var pk=hblPicks(g,P);pk.forEach(function(q){if(q.t==='sp')q.p0=Math.max(P.covH0,1-P.covH0);if(q.t==='tot')q.p0=Math.max(P.over0,1-P.over0)});L.push({gid:g.id,lg:lg,st:g.start,a:g.a,h:g.h,pa:+P.a.toFixed(1),ph:+P.h.toFixed(1),sp:pk.filter(function(q){return q.t==='sp'})[0]||null,tot:pk.filter(function(q){return q.t==='tot'})[0]||null,ml:pk.filter(function(q){return q.t==='ml'})[0]||null,res:null});ch=true}
       if(k==='final'&&x&&!x.res&&g.sa!=null){var mh=g.sh-g.sa,r={};
         if(x.sp){var v=(x.sp.side==='h'?mh:-mh)+x.sp.num;r.sp=v>0?'W':v<0?'L':'P'}
@@ -22088,7 +22115,7 @@ function card316(g,d,budget){
         var r=x.res?(x.res==='W'?'w':x.res==='L'?'l':'p'):pickStat316(g,x);
         var tag=r==='w'?'<span class="ok256">✓ '+(live?'on track':'hit')+'</span>':r==='l'?'<span class="no256">✗ '+(live?'behind':'missed')+'</span>':r==='p'?'<span class="src">push'+(live?' right now':'')+'</span>':'<span class="src">—</span>';
         return row(MKN256[x.t]||'',x.pick,tag)}).join('')+'</div>';
-    }else if(k==='live')h+='<div class="src" style="margin-top:6px">No Hitboard picks were saved for this game.</div>';
+    }else if(k==='live'||k==='final'){try{h+=hbNoPick356(g,k,nm,fs,row)}catch(e){if(k==='live')h+='<div class="src" style="margin-top:6px">No Hitboard picks were saved for this game.</div>'}}
   }
   h+='</div>';
   if(o&&leg){try{h+='<div style="display:flex;justify-content:flex-end;margin-top:8px">'+addBtn293(o)+'</div>'}catch(e){}}
