@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v351, Dec 4';
+var BUILD='v352, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -20685,7 +20685,7 @@ function recLine298(R,what){
 })();
 /* ======================================================================================================
    v300: Hitboard Learner — a prediction model built from scratch that never looks at the betting line.
-   For each sport it learns, from every finished game this season and last season (last season counts less,
+   For each sport it learns, from every finished game this season (last season is not used since v352,
    because rosters change), an offense rating and a defense rating for every team, the home edge, and for
    football the effect of wind. Each team's points = league average + home edge + its offense − the opponent's
    defense + wind. It is refit as new games finish, so its mistakes feed the next prediction, and each week of
@@ -20708,6 +20708,8 @@ function hblStore(lg){
   if(HBL.st[lg])return HBL.st[lg];
   var s=null;try{s=JSON.parse(localStorage.getItem(hblKey(lg))||'null')}catch(e){}
   if(!s||!s.g)s={w:{},g:{},ab:{},nm:{},ta:{}};
+  /* v352: predictions use this season only, so last season's games are dropped */
+  try{var c0=hblSeason(lg).cur.start/1000,ks=Object.keys(s.g),dr=0;ks.forEach(function(k){if(s.g[k][0]<c0){delete s.g[k];dr++}});if(dr)s.pr352=(s.pr352||0)+dr}catch(e){}
   HBL.st[lg]=s;return s;
 }
 function hblSave(lg){
@@ -20729,7 +20731,7 @@ function hblSeason(lg){
 function hblFd(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)}
 function hblWindows(lg){
   var C=HBL_CFG[lg],S2=hblSeason(lg),now=Date.now(),out=[];
-  [S2.last,S2.cur].forEach(function(se){
+  [S2.cur].forEach(function(se){
     var a=se.start,end=Math.min(se.end,now);
     while(a<=end){var b=Math.min(a+(C.win-1)*864e5,end);out.push({w:hblFd(new Date(a))+'-'+hblFd(new Date(b)),end:b});a=b+864e5}
   });
@@ -20829,8 +20831,8 @@ function hblFit(lg,before){
   var football=lg==='nfl'||lg==='ncaafb',learnWind=lg==='nfl';
   var obs=[],teams={},gN=0,curN=0;
   Object.keys(s.g).forEach(function(id){
-    var x=s.g[id];if(x[0]>=ref||x[0]<ls)return;
-    var w=x[0]>=cs?Math.pow(.5,((ref-x[0])/86400)/C.hl):HBL_LAST_W*Math.pow(.5,((S2.last.end/1000-x[0])/86400)/150);if(w<.005)return;
+    var x=s.g[id];if(x[0]>=ref||x[0]<cs)return;
+    var w=Math.pow(.5,((ref-x[0])/86400)/C.hl);if(w<.005)return;
     var wind=learnWind&&W.g[id]!=null?W.g[id]:null,wb=wind==null?0:wind>=20?2:wind>=15?1:0,home=x[5]?0:1;
     obs.push({t:x[1],o:x[2],y:x[3],h:home,w:w,wb:wb,r:0});obs.push({t:x[2],o:x[1],y:x[4],h:0,w:w,wb:wb,r:0});
     teams[x[1]]=(teams[x[1]]||0)+w;teams[x[2]]=(teams[x[2]]||0)+w;gN++;if(x[0]>=cs)curN++;
@@ -20992,7 +20994,7 @@ function hblCard(g){
   (P.notes||[]).forEach(function(n){if(n.kind==='gk')L.push('Goalies: '+esc(n.who.join(' vs ')));else if(n.who&&n.who.length)L.push(esc(nm(n.s))+' '+(n.kind==='def'?'defense short-handed':'without')+' '+esc(n.who.slice(0,4).join(', '))+(n.pts?' ('+Math.abs(n.pts).toFixed(dec?2:1)+' '+(lg==='nhl'?'goals':'pts')+')':''))});
   if(P.cal&&P.cal.sp.n)L.push('Confidence against the line is tuned by its own record: '+(P.cal.sp.k>=.8?'its past edges held up, so it keeps them':P.cal.sp.k>=.4?'its past edges held up only partly, so it trims them':'its past edges mostly did not hold up, so its percentages stay close to 50%')+' (from '+P.cal.sp.n+' past spread picks).');
   h+='<div class="dd-h" style="font-size:15px;margin-top:10px">What it learned</div>'+ul284(L);
-  h+='<div class="src" style="margin-top:4px">Built only from '+M.n.toLocaleString()+' finished games ('+M.cur+' this season; last season counts less because rosters change), players out and weather. The betting line is used only for the cover and total percentages. Shown next to the main pick; it does not change the main pick or grade.</div>';
+  h+='<div class="src" style="margin-top:4px">Built only from '+M.n.toLocaleString()+' finished games ('+M.cur+', all from this season; last season is not used), players out and weather. The betting line is used only for the cover and total percentages. Shown next to the main pick; it does not change the main pick or grade.</div>';
   return h+'</div>';
 }
 (function(){
@@ -21042,7 +21044,7 @@ function hblRec(t){var w=0,l=0;hblLog().forEach(function(x){if(!x.res||!x.res[t]
 })();
 /* ---------- How the app is doing: what the Learner learned and how it has done ---------- */
 function hblPanel(){
-  var h='<div class="card" style="padding:12px;margin:10px 0"><b>Hitboard Learner</b><p class="src" style="margin:4px 0 6px">A model built from scratch that learns from every finished game (this season, and last season at '+Math.round(HBL_LAST_W*100)+'% weight because rosters change) and never looks at the betting line. It is refit as games finish, so each mistake changes the next prediction. “Replayed this season” predicts every week using only the games before it, so it shows how the Learner would really have done.</p>';
+  var h='<div class="card" style="padding:12px;margin:10px 0"><b>Hitboard Learner</b><p class="src" style="margin:4px 0 6px">A model built from scratch that learns from every finished game (this season only; rosters change, so last season is not used) and never looks at the betting line. It is refit as games finish, so each mistake changes the next prediction. “Replayed this season” predicts every week using only the games before it, so it shows how the Learner would really have done.</p>';
   if(window.claude)return h+'<p class="src">Runs in the installed app.</p></div>';
   if(HBL.busy)h+='<p class="src">Reading past games: '+(HBL.prog.done||0)+' of '+(HBL.prog.todo||0)+' pages…</p>';
   else{var why=hblWhy();if(why)h+='<p class="src" style="color:var(--bad,#b3261e)">'+esc(why)+'</p>';else if(HBL.at)h+='<p class="src">Past games last read '+esc(new Date(HBL.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'.</p>'}
