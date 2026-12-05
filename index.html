@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v350, Dec 4';
+var BUILD='v351, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23968,6 +23968,126 @@ spRows=function(lg,cat){
   EXP_AT='Dec 2';
 })();
 (function(){var nm=function(x){return normName(String(x).replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))};var add=function(t,s){var T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});T.items=T.items.filter(function(x){return nm(x)!==nm(s)});T.items.push(s)};add('KC','G Trey Smith:o');})();
+/* v351: college football conference championship expert picks for Saturday Dec 5 (5 FBS games), plus a Friday refresh of the remaining NFL Week 13 games: final injury statuses, starting quarterbacks, lines and new picks (entered Dec 4) */
+(function(){
+  var C=[];var e;
+  e=XC(['demon deacons'],['miami hurricanes'],'h','a','Miami -3 to -3.5, total 57.5 to 58.5',
+    'Two of three straight-up picks take Miami, but most spread picks take Wake Forest with the points, and most total picks lean Over',
+    ['Wake Forest is 9-1 against the spread in its last 10 games and outscored Miami 13-5 after halftime in the 33-20 loss in September, its only defeat.','Both offenses rank first and second nationally in efficiency per pass, while Miami’s pass defense ranks 97th and allows 231 passing yards a game.','Wake Forest has scored 49 or more in four of its last five games; Miami has allowed more than 20 points in six of its last seven.','The total has climbed from 56.5 to as high as 58.5, and Miami’s price has firmed from -148 to about -162.','Miami is 2-3 against the spread in its last five games and 8-2 to the Over in its last ten.'],
+    ['Malachi Toney is back after missing about a month; he caught 12 passes for 114 yards and a touchdown against Wake Forest in September and has 1,027 yards in eight games.','Wake Forest allows only 15.5 points a game but ranks 81st in defensive success rate, so Miami’s passing game can find holes.','Outdoor game in Charlotte in December; check wind and rain at kickoff. Four of the last five meetings went Under.']);
+  e.tot='o';
+  e.preview=['The decisive matchup is Wake Forest’s passing game against a Miami secondary that ranks 97th in efficiency per pass and 104th in passing yards allowed. Gio Lopez threw for 312 yards and three touchdowns against Miami in September, and Wake Forest leads the country in offensive efficiency, so the Demon Deacons should stay within a field goal.','Miami gets its best receiver back: Malachi Toney, cleared after ankle surgery, gives Darian Mensah (34 touchdown passes and the nation’s best QBR) his top target again, and Miami averages 42.8 points and 332 passing yards a game.','Miami’s other strength is its run defense (68.6 yards a game allowed), and Wake Forest is without lead back Ty Clark for the season, so Lopez has to carry the offense with his arm and legs.','The case for Miami covering is the first meeting: it won 33-20 while being outgained by only 44 yards, and it is unbeaten in conference play.'];
+  e.form=['Wake Forest (11-1) has won nine straight, most recently 31-7 over Duke, and has allowed about nine points a game since the start of October.','Miami (11-1, 9-0 ACC) beat Boston College 45-11; its only loss came at Notre Dame in a game Toney missed.','Gio Lopez has posted a QBR above 83 in eight straight games for Wake Forest.'];
+  e.sub=[{out:'Ty Clark',next:'Deuce Lawrence',note:'Lawrence ran for 82 yards in the 31-7 win over Duke; Clark had 591 yards and 11 touchdowns before his season-ending injury'}];
+  e.out=[{kw:['demon deacons'],pos:'RB',n:'Ty Clark',st:'Out'},{kw:['miami hurricanes'],pos:'RB',n:'Marty Brown',st:'Out'},{kw:['miami hurricanes'],pos:'WR',n:'Joshua Moore',st:'Out'}];
+  C.push(e);
+
+  e=XC(['longhorns'],['georgia bulldogs'],'h','h','Georgia -7.5 to -9.5, total 43.5 to 44.5',
+    'Most picks take Georgia to win and cover; one early pick has Texas pulling the upset, and the total picks lean Under',
+    ['Texas has run for 83 yards on 72 carries in the last three meetings, and Georgia allows 94.3 rushing yards a game, the best in the SEC.','Georgia has won five straight since its only loss (27-24 to Auburn) by a combined 214-42, including 63-0 over Georgia Tech.','Georgia is 8-2 against the spread in its last 10 games and 3-1 against the spread in the last four meetings.','The Under is 4-0 in the last four meetings, and Texas scored 15, 19 and 10 points in its last three games against Georgia.','The spread opened at 7.5, reached 9.5 early in the week and has been reported back near 7.5, so the number matters.'],
+    ['Texas has a top-10 scoring defense (15.6 points a game allowed), six straight wins and an FBS-high five ranked wins, and it lost the 2024 title game to Georgia by three in overtime.','Georgia earns a first-round playoff bye win or lose, while Texas needs this win for a bye, so the motivation edge is with the Longhorns.','Indoors in Atlanta, so weather is not a factor.']);
+  e.tot='u';
+  e.preview=['The decisive mismatch is Georgia’s run defense against a Texas offense that cannot run: the Bulldogs allow 94.3 rushing yards a game and lead the country in net yards per play, while Texas averages 3.5 yards a carry, ranks 93rd in offensive efficiency and has allowed 34 sacks. A one-dimensional Texas plays into Georgia’s pass rush.','Arch Manning has been uneven: 18 of 34 for 143 yards with a touchdown and an interception in the 16-6 win over Texas A&M, three interceptions against LSU and 11 on the season. Ryan Wingo (59 catches, 696 yards) is his steadiest target.','Georgia scores about 42 points a game, but Texas’s defense under Will Muschamp allows 15.6 points and 97 rushing yards a game, and Georgia may be without Nate Frazier, which puts the load on Dwight Phillips Jr. (634 yards).','The counter-case is the number: a top-10 defense getting more than a touchdown in a 44-point game is usually live, and Texas has won six straight.'];
+  e.form=['Georgia (11-1) has won five straight by a combined 214-42 and held four of those opponents to single digits.','Texas (10-2) has won six straight since back-to-back losses to Oklahoma and Florida, but managed only 16 points and 242 yards against Texas A&M.','Georgia has won the last three meetings, including the 2024 SEC title game in overtime.'];
+  e.sub=[{out:'Nate Frazier',next:'Dwight Phillips Jr.',note:'Phillips leads Georgia with 634 rushing yards and ran 17 times for 120 yards against Alabama when Frazier missed time earlier this season'}];
+  e.out=[{kw:['georgia bulldogs'],pos:'RB',n:'Nate Frazier',st:'Questionable'},{kw:['georgia bulldogs'],pos:'OT/G/C',n:'Drew Bobo',st:'Questionable'}];
+  C.push(e);
+
+  e=XC(['bruins'],['hoosiers'],'h','a','Indiana -13.5 to -14.5, total 38.5',
+    'Every pick takes Indiana to win, but most spread picks take UCLA plus two touchdowns, and the total picks lean Under',
+    ['Indiana is 3-9 against the spread this season and 0-4 against defenses ranked in the top 30, averaging 18 points in those games.','UCLA’s defense ranks second nationally in efficiency allowed per play and held eight straight opponents to 20 or fewer before USC scored 45.','Indiana has played six one-possession games and three overtime games this season, so a two-touchdown margin is a big ask.','Indiana allows 13.8 points a game (5th), and the two teams are a combined 6-1 to the Under against top-30 defenses.','Ty Dieffenbach has eight turnovers in his last two games, including three interceptions and a 16.9 QBR against USC, which is why every pick has Indiana winning.'],
+    ['UCLA just lost 45-10 to USC with five turnovers, and Indiana averages more than three sacks a game, so another giveaway-filled night could break the game open.','Josh Hoover says he is close to full strength after a shoulder injury and went 17 of 21 for 284 yards and three touchdowns against Purdue.','Indiana’s last two wins over UCLA both went Over. Indoors, so weather is not a factor.']);
+  e.tot='u';
+  e.preview=['The decisive mismatch is Indiana’s pass rush against UCLA’s injured backup quarterback: the Hoosiers allow 13.8 points a game, have held 10 of 12 opponents under 20 and average more than three sacks, while Ty Dieffenbach is playing through a hip and leg injury and has turned it over eight times in two games.','UCLA lost Nico Iamaleava to a torn ACL and the offense has sagged without him: 243 total yards and 47 rushing yards in the 45-10 loss to USC.','UCLA’s defense is why the spread is live. It ranks second nationally in efficiency per play and fifth in havoc rate, and Indiana’s offense has averaged only 18 points against top-30 defenses.','Game script: if UCLA protects the ball, a 38.5 total points to a low-scoring game decided by a score or two; if Dieffenbach keeps giving it away, Indiana can pull clear.'];
+  e.form=['UCLA (10-2) started 10-0, then lost 18-16 in three overtimes at Michigan and 45-10 to USC.','Indiana (10-2), the defending national champion, beat Purdue 41-14 and USC 27-13 down the stretch; its losses were to Ohio State (19-15) and Washington in overtime.','Josh Hoover has steadied Indiana’s passing game with 23 touchdowns and two interceptions.'];
+  e.sub=[{out:'Nico Iamaleava',next:'Ty Dieffenbach',note:'Dieffenbach went 18 of 35 for 196 yards with a touchdown and three interceptions in the 45-10 loss to USC and is playing through a hip and leg injury'}];
+  e.out=[{kw:['bruins'],pos:'QB',n:'Nico Iamaleava',st:'Out'},{kw:['hoosiers'],pos:'CB',n:'A.J. Harris',st:'Questionable'}];
+  C.push(e);
+
+  e=XC(['buffalo bulls'],['toledo rockets'],'h',null,'Toledo -7 to -7.5, total 49.5',
+    'A computer model and the market make Toledo about a 73 percent favorite by roughly a touchdown; the spread and total are coin flips',
+    ['Buffalo beat Toledo 23-8 in Toledo on Oct 10, when the Rockets went 3 of 14 on third down, lost three turnovers and drew 15 penalties.','Toledo’s defense allows 4.4 yards a play (9th nationally) and shut out UMass and Bowling Green in back-to-back games; edge rusher Andrew Zock has 12.5 sacks.','Messiah Burch has 1,440 rushing yards at 5.9 a carry and ran for 137 yards, including an 87-yard touchdown, in the first meeting.','Toledo has won six straight; Buffalo is 7-1 in MAC play.','A computer model projects Toledo 28, Buffalo 21, right on the spread and just under the 49.5 total.'],
+    ['The spread sits on 7, the most common winning margin, so a push or a half-point decides it.','Toledo’s offense has slowed to 4.9 yards a play over its last three games, and it needed a walk-off field goal to beat Ohio after the Bobcats lost their starting quarterback.','Indoors at Ford Field, so weather is not a factor.']);
+  e.preview=['The decisive matchup is Toledo’s defense against Buffalo’s thin passing game: the Rockets allow 4.4 yards a play and get after the quarterback, while Buffalo ranked near the bottom of FBS in passing at midseason (about 162 yards a game). If Toledo slows Messiah Burch early, Buffalo has little else.','Both quarterbacks are healthy. Toledo’s John Alan Richter has 22 touchdowns and three interceptions with CJ Miller (109 yards and two touchdowns against Ohio) running behind him; Buffalo’s Jason Wright leans on Burch and receiver Terrance Shelton Jr.','Buffalo’s case is the first meeting: it won 23-8 in Toledo by outgaining the Rockets and letting them beat themselves with turnovers and penalties.','Both teams win close and low: Toledo’s last four wins were 20-17, 24-0, 19-0 and 34-31, and Buffalo beat Akron 17-9, so a field goal may decide it.'];
+  e.form=['Toledo (10-2) has won six straight, most recently 34-31 at Ohio on a field goal as time expired.','Buffalo (9-3, 7-1 MAC) clinched its spot with a 17-9 win over Akron behind 130 rushing yards from Burch.','Both kickers have made late game-winners in the last month.'];
+  C.push(e);
+
+  e=XC(['mean green'],['roadrunners'],'h','h','UTSA -4.5 to -5.5, total 57 to 57.5',
+    'Most picks take UTSA to win and cover, though the line has dropped from 7.5 to 4.5; one writer takes North Texas with the points, and a computer model leans Over',
+    ['UTSA beat North Texas 35-16 three weeks ago and held the Mean Green to 304 yards.','A’Marion Peterson ran for 179 yards and four touchdowns in that game and averages 8.3 yards a carry.','UTSA is 6-0 at home and 29-1 in conference home games under Jeff Traylor; North Texas has lost its last five games in the Alamodome.','North Texas allows 29.1 points a game (108th) and UTSA 26.9; a computer model projects UTSA 31, North Texas 26.','The line has fallen three points toward North Texas and the total has risen four, to about 57.'],
+    ['The underdog has covered five of UTSA’s last six games, and UTSA’s last two wins were by six and two points.','UTSA commits a lot of penalties (97 for 955 yards, 12th most nationally).','North Texas has not named a starting quarterback, and the market move toward the Mean Green has no public explanation. Indoors, so weather is not a factor.']);
+  e.tot='o';
+  e.preview=['The decisive factor is North Texas’s quarterback crisis against UTSA’s run game: the Mean Green led the country in total offense with Tayven Jackson throwing for 9.3 yards an attempt, but Jackson and his backup are hurt, and UTSA ran through this defense for 179 yards from Peterson alone in the first meeting.','James Tyre, a converted receiver, won his first start 23-8 over UAB by keeping it on the ground (60 team rushes for 246 yards) and completing 9 of 10 passes, a formula that shortens the game but is hard to use from behind.','North Texas still has Justin Stevenson (1,030 receiving yards) and a pass rush led by Davion Rhodes (8.5 sacks), and UTSA quarterback Owen McCown (15 touchdowns) has been steady rather than explosive.','The counter-case is the market: the line has moved three points toward North Texas, and UTSA has played close games lately (28-22 over Tulsa, 19-17 at UAB).'];
+  e.form=['UTSA (10-2) has won its last three, including 35-16 over North Texas, and is unbeaten at home.','North Texas (8-4) lost at UTSA and at Tulane before beating UAB 23-8 with a receiver at quarterback.','North Texas running back Jahiem White (1,419 yards) did not appear in the UAB box score, where Brendan Haygood carried 31 times for 106 yards.'];
+  e.sub=[{out:'Tayven Jackson',next:'James Tyre',note:'the converted receiver went 9 of 10 for 122 yards and a touchdown and ran 15 times for 78 yards and a touchdown in the 23-8 win over UAB'}];
+  e.out=[{kw:['mean green'],pos:'QB',n:'Tayven Jackson',st:'Out'},{kw:['mean green'],pos:'QB',n:'Chris Jimerson Jr.',st:'Questionable'}];
+  C.push(e);
+
+  EXPERTS=EXPERTS.filter(function(x){return x.lg!=='ncaafb'}).concat(C);
+
+  /* NFL Week 13: Friday refresh of Wednesday's entries, updated in place */
+  var U=function(a,h,p){EXPERTS.forEach(function(x){if(x.lg==='nfl'&&x.a===a&&x.h===h){Object.keys(p).forEach(function(k){if(k==='whyAdd'){x.why=(x.why||[]).concat(p[k])}else if(k==='watchAdd'){x.watch=(x.watch||[]).concat(p[k])}else x[k]=p[k]})}})};
+  U('CIN','CLE',{ln:'Bengals -7 to -7.5, total 42.5 to 43',tot:null,
+    ag:'Every pick and model takes Cincinnati to win and most lay the points; the Wednesday lean to the Over has faded as the total fell three points with rain and wind in the forecast',
+    sub:[{out:'Deshaun Watson',next:'Shedeur Sanders',note:'Watson is out for the season after surgery on a fractured leg; Sanders went 19 of 31 for 297 yards and two touchdowns in his last start, a 23-22 overtime loss at New Orleans'}],
+    watchAdd:['Rain and wind are forecast in Cleveland, and the total has dropped from 45.5 to about 42.5.']});
+  U('DET','ATL',{ln:'Lions -5.5 to -6.5, total 53.5 to 54.5',
+    ag:'Every writer and model picks Detroit; three of five spread picks lay the points, one writer and a model take Atlanta, and the models lean Under',
+    whyAdd:['Michael Penix Jr. has one touchdown pass and 10 turnovers during Atlanta’s four-game losing streak.'],
+    watchAdd:['One injury listing shows Michael Penix Jr. questionable with a back issue; confirm Atlanta’s quarterback before kickoff.']});
+  U('GB','NO',{ln:'Packers -5.5 to -7, total 43.5',
+    ag:'Every pick takes Green Bay to win; two picks lay the points and two models think New Orleans stays inside the number, which has dropped to 5.5 at some books',
+    sub:[{out:'Tyler Shough',next:'Spencer Rattler',note:'Shough is out indefinitely with a separated throwing shoulder; Rattler has thrown one pass this season and went 2,903 yards, 12 touchdowns and 10 interceptions across 14 starts in 2024 and 2025'}],
+    watchAdd:['Green Bay’s secondary is missing three starters this week.']});
+  U('JAX','CHI',{ln:'Bears -2.5 to -3, total 44.5 to 46',
+    ag:'Most picks take Chicago to win at home, but three writers and a computer model take Jacksonville with the points, and the total has dropped with the Under the lean',
+    sub:[{out:'Parker Washington',next:'Jakobi Meyers and Josh Cameron',note:'Meyers caught 6 passes for 60 yards and Cameron 5 for 58 in the 37-20 win over Tennessee; Washington could miss multiple weeks'},{out:'Bhayshul Tuten',next:'Jacksonville’s backup running backs',note:'Tuten missed practice again; the Jaguars scored 37 without him last week'}],
+    watchAdd:['Steady rain and gusts near 20 mph are forecast, which helps the Under and the team getting points.']});
+  U('LAC','TB',{ln:'Buccaneers -6 to -6.5, total 41.5',cov:'h',
+    ag:'Every pick takes Tampa Bay to win; two of three spread picks lay the points, and the line has dipped half a point as Herbert nears a return',
+    sub:[{out:'Justin Herbert',next:'DJ Uiagalelei',note:'Herbert practiced fully Thursday and is listed questionable, with his return expected; if he cannot go, Uiagalelei went 15 of 34 for 180 yards with an interception and two lost fumbles in his first start'}]});
+  U('SF','NYG',{ln:'49ers -6 to -6.5, total 46 to 46.5',cov:null,
+    ag:'Every pick takes San Francisco to win; the spread is now split, with Brock Purdy cleared to start after midweek picks leaned to the Giants',
+    sub:[{out:'Deebo Samuel',next:'San Francisco’s other receivers',note:'Samuel (shoulder) is ruled out and Mike Evans is questionable after missing practice, so Purdy’s targets are thin'},{out:'Cam Skattebo',next:'New York’s backup running backs',note:'Skattebo (calf) is out and Tyrone Tracy is doubtful, leaving the Giants short in the backfield'},{out:'Jaxson Dart',next:'J.J. McCarthy',note:'McCarthy has 1,356 yards with four touchdowns and three interceptions, and the Giants scored 34 at Indianapolis last week'}],
+    whyAdd:['Brock Purdy (23 touchdowns, 5 interceptions) is cleared to start after missing the Seattle game.']});
+  U('WAS','TEN',{ln:'Commanders -3.5 to -5.5, total 42.5 to 43.5',
+    ag:'Every pick takes Washington to win; three of five spread picks take Tennessee with the points, and the total has fallen about six points',
+    watchAdd:['Rain and 10 to 20 mph winds are forecast. Stefon Diggs and Antonio Williams missed Wednesday practice; check Washington’s receivers before kickoff.']});
+  U('MIA','DEN',{ln:'Broncos -15.5 to -16.5, total 36.5',
+    ag:'Every expert panel takes Denver to win, but the spread is close to even: four picks think Miami stays inside it and three lay the points',
+    watchAdd:['Miami starts a backup left tackle with Austin Jackson out, and center Aaron Brewer is questionable.']});
+  U('PHI','ARI',{ag:'Every pick takes Philadelphia to win; one writer lays the 4.5, but another writer and all three computer models take Arizona with the points, and the models lean Under',
+    sub:[{out:'Jalen Hurts',next:'Joe Milton',note:'Milton threw for 331 yards and three touchdowns in the 39-38 win at Dallas and has won two straight starts'},{out:'Carson Beck',next:'Kedon Slovis',note:'Beck (back) is ruled out for a third straight game; Slovis makes his first career start after going 8 of 11 for 98 yards with a touchdown and an interception in relief against Washington'},{out:'Jeremiyah Love',next:'Arizona’s backup running backs',note:'Love is ruled out again after being designated to return from injured reserve'}]});
+  U('BUF','NE',{cov:null,
+    ag:'Every pick takes Buffalo to win; two writers lay the 9.5, but two computer models project a 2- to 7-point game, so the spread is split, and the total leans Over',
+    watchAdd:['New England is without defensive tackle Christian Barmore and cornerback Carlton Davis, but receiver Romeo Doubs is likely back from injured reserve.']});
+  U('CAR','MIN',{ag:'All seven picks take Minnesota to win, but four of seven take Carolina plus 6.5, and the Under is the lean',
+    watchAdd:['Jordan Addison may be on a snap count in his return and Christian Darrisaw missed Friday practice; Carolina’s rookie right tackle Monroe Freeling and left tackle Rasheed Walker are both questionable.']});
+  U('HOU','PIT',{ln:'Texans -2.5 to -3, total 39.5 to 41.5',
+    ag:'Most picks take Pittsburgh to win outright as a home underdog, and two more writers took the Steelers with the points this week; the total is split',
+    watch:['Stroud’s passing edge is real, about 260 yards a game, and Nico Collins scored the overtime winner against Baltimore.','Will Anderson Jr. is cleared to play, so Houston keeps one of its two top pass rushers against Mason Rudolph.','Cold night game with rain possible.']});
+  U('DAL','SEA',{ag:'Every pick takes Seattle to win; most spread picks take Dallas plus 6.5 (one writer even likes Dallas outright), while one writer lays the points; the total leans slightly Under',
+    watchAdd:['Seattle may be without Cooper Kupp and right tackle Abraham Lucas, who both missed practice late in the week.']});
+
+  var nm=function(s){return normName(String(s).replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))};
+  var add=function(t,s){var T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});T.items=T.items.filter(function(x){return nm(x)!==nm(s)});T.items.push(s)};
+  var drop=function(t,n){var T=KEYOUT.nfl[t];if(T)T.items=T.items.filter(function(x){return nm(x)!==normName(n)})};
+  add('ATL','WR Jahan Dotson:o');
+  add('NO','QB Tyler Shough:o');
+  add('JAX','WR Parker Washington:d');add('JAX','TE Brenton Strange:q');add('JAX','OT Walker Little:o');
+  add('CHI','TE Colston Loveland:d');
+  drop('SF','Brock Purdy');add('SF','WR Deebo Samuel:o');add('SF','WR Mike Evans:q');add('SF','DT DeForest Buckner:q');
+  add('NYG','RB Cam Skattebo:o');add('NYG','RB Tyrone Tracy:d');add('NYG','WR Malik Nabers:q');add('NYG','EDGE Abdul Carter:q');
+  add('MIA','OT Austin Jackson:o');add('MIA','C Aaron Brewer:q');add('MIA','RB De\'Von Achane:o');
+  add('ARI','QB Carson Beck:o');add('ARI','RB Jeremiyah Love:o');
+  add('NE','DT Christian Barmore:o');add('NE','CB Carlton Davis:o');
+  add('MIN','LB Blake Cashman:o');add('MIN','CB Isaiah Rodgers:o');
+  add('CAR','OT Monroe Freeling:q');add('CAR','OT Rasheed Walker:q');
+  drop('HOU','Will Anderson Jr.');add('HOU','DE Danielle Hunter:o');
+  add('SEA','WR Cooper Kupp:q');add('SEA','OT Abraham Lucas:q');
+  add('CLE','QB Deshaun Watson:o');
+  EXP_AT='Dec 4';
+})();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 render();
 setTimeout(function(){doRefresh(true)},600);
