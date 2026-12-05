@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v358, Dec 5';
+var BUILD='v359, Dec 5';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -16180,7 +16180,7 @@ feedSheet=function(g){
 var CFBOUT=[];
 var INJW189={nfl:{QB:4,RB:.8,WR:1,TE:.5,OL:.4,cap:8},ncaafb:{QB:6,RB:1.2,WR:1.3,TE:.6,OL:.5,DB:.7,FR:.5,cap:10}};
 function stMul189(st){st=String(st||'').toLowerCase();return /^o|out|inactive|injured reserve|\bir\b|suspend|season/.test(st)?1:/doubt|^d$/.test(st)?.75:/question|^q$|game-time/.test(st)?.25:0}
-function posGrp189(p){p=String(p||'').toUpperCase();return p==='QB'?'QB':/^(RB|HB|FB)$/.test(p)?'RB':p==='WR'?'WR':p==='TE'?'TE':/^(T|G|C|OT|OG|OL|LT|LG|RG|RT)$/.test(p)?'OL':/^(CB|S|FS|SS|DB|NB)$/.test(p)?'DB':/^(DE|DT|DL|NT|EDGE|LB|ILB|MLB|OLB)$/.test(p)?'FR':null}
+function posGrp189(p){p=String(p||'').toUpperCase();if(p.indexOf('/')>0){var ps=p.split('/');for(var i=0;i<ps.length;i++){var r=posGrp189(ps[i]);if(r)return r}return null}return p==='QB'?'QB':/^(RB|HB|FB)$/.test(p)?'RB':p==='WR'?'WR':p==='TE'?'TE':/^(T|G|C|OT|OG|OL|LT|LG|RG|RT)$/.test(p)?'OL':/^(CB|S|FS|SS|DB|NB)$/.test(p)?'DB':/^(DE|DT|DL|NT|EDGE|LB|ILB|MLB|OLB)$/.test(p)?'FR':null}
 function nflStarter189(team,name,grp){
   var D=S.dep[nt(team)],n=normName(name);
   if(D){var key={QB:'qb',RB:'rb',WR:'wr',TE:'te'}[grp];if(key&&D[key]){var i=D[key].map(normName).indexOf(n);if(i>=0)return i<DEP_START[key]}}
@@ -24066,7 +24066,7 @@ spRows=function(lg,cat){
   e.preview=['The decisive mismatch is Georgia’s run defense against a Texas offense that cannot run: the Bulldogs allow 94.3 rushing yards a game and lead the country in net yards per play, while Texas averages 3.5 yards a carry, ranks 93rd in offensive efficiency and has allowed 34 sacks. A one-dimensional Texas plays into Georgia’s pass rush.','Arch Manning has been uneven: 18 of 34 for 143 yards with a touchdown and an interception in the 16-6 win over Texas A&M, three interceptions against LSU and 11 on the season. Ryan Wingo (59 catches, 696 yards) is his steadiest target.','Georgia scores about 42 points a game, but Texas’s defense under Will Muschamp allows 15.6 points and 97 rushing yards a game, and Georgia may be without Nate Frazier, which puts the load on Dwight Phillips Jr. (634 yards).','The counter-case is the number: a top-10 defense getting more than a touchdown in a 44-point game is usually live, and Texas has won six straight.'];
   e.form=['Georgia (11-1) has won five straight by a combined 214-42 and held four of those opponents to single digits.','Texas (10-2) has won six straight since back-to-back losses to Oklahoma and Florida, but managed only 16 points and 242 yards against Texas A&M.','Georgia has won the last three meetings, including the 2024 SEC title game in overtime.'];
   e.sub=[{out:'Nate Frazier',next:'Dwight Phillips Jr.',note:'Phillips leads Georgia with 634 rushing yards and ran 17 times for 120 yards against Alabama when Frazier missed time earlier this season'}];
-  e.out=[{kw:['georgia bulldogs'],pos:'RB',n:'Nate Frazier',st:'Questionable'},{kw:['georgia bulldogs'],pos:'OT/G/C',n:'Drew Bobo',st:'Questionable'}];
+  e.out=[{kw:['georgia bulldogs'],pos:'RB',n:'Nate Frazier',st:'Questionable'},{kw:['georgia bulldogs'],pos:'C',n:'Drew Bobo',st:'Questionable'},{kw:['georgia bulldogs'],pos:'OLB',n:'Amaris Williams',st:'Out'},{kw:['georgia bulldogs'],pos:'LB',n:'AJ Kruah',st:'Out'},{kw:['georgia bulldogs'],pos:'DB',n:'Kyron Jones',st:'Out'},{kw:['longhorns'],pos:'EDGE',n:'Colin Simmons',st:'Questionable'}];
   C.push(e);
 
   e=XC(['bruins'],['hoosiers'],'h','a','Indiana -13.5 to -14.5, total 38.5',
@@ -24169,7 +24169,7 @@ setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);s
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
