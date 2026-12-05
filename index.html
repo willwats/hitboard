@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v353, Dec 4';
+var BUILD='v354, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -10359,7 +10359,8 @@ function plLgs345(){return ['nfl','nba','ncaafb','ncaamb','nhl']}
 function plNC345(lg,cat){var s=(PLR345[lg]||{})[cat];return s==null?0:((lg==='nba'||lg==='ncaamb')&&s==='u')?3:2}
 function plTime345(v){var s=String(v==null?'':v).trim(),m=/^(\d+):(\d{1,2})$/.exec(s);if(m)return +m[1]+(+m[2])/60;var n=parseFloat(s);return isNaN(n)?null:n}
 function dlOk345(x){return !!(x&&x.s&&x.s[0]&&x.s[0].h!==undefined&&x.s[0].xv!==undefined)}
-function plCov345(lg){var n=0,k=0;Object.keys(S.dlog).forEach(function(key){var g=S.dlog[key];if(g.lg!==lg||!g.s||!g.s[0])return;n++;if(g.s[0].xv!==undefined)k++});return {n:n,k:k}}
+function plSt354(lg){var C=plC345(lg),t=C&&C.start;return t?new Date(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)).getTime():0}
+function plCov345(lg){var n=0,k=0,st=plSt354(lg);Object.keys(S.dlog).forEach(function(key){var g=S.dlog[key];if(g.lg!==lg||!g.s||!g.s[0]||g.at<st)return;n++;if(g.s[0].xv!==undefined)k++});return {n:n,k:k}}
 /* box scores keep the extras: minutes, possessions used, team totals, football volume */
 var dlExtract345=dlExtract;
 dlExtract=function(lg,j){
@@ -10492,28 +10493,28 @@ function plRoleTxt345(R){
 }
 var _prh={k:'',h:''};
 function plRoleHtml345(){
-  var ck=S.dlV+'|'+dlN()+'|'+(S.dgMsg||'')+'|'+(S.dgBusy?1:0);if(_prh.k===ck)return _prh.h;
+  var ck=S.dlV+'|'+dlN()+'|'+(S.dgMsg||'')+'|'+(S.dgBusy?1:0)+'|'+GE354.v;if(_prh.k===ck)return _prh.h;
   var h=plRoleHtml345b();_prh={k:ck,h:h};return h;
 }
 function plRoleHtml345b(){
-  var rows='',any=false,btn='',cov='';
+  var rows='',any=false,cov='',up='';
   plLgs345().forEach(function(lg){
     var C=plC345(lg);if(!C)return;var cv=plCov345(lg);
     if(cv.n)cov+=(cov?', ':'')+esc(lgName(lg))+' '+cv.k+' of '+cv.n;
-    if(lg==='nhl'||cv.k<cv.n)btn+='<button class="btn" data-act="dlread" data-v="'+lg+'" style="margin:4px 6px 0 0">'+(lg==='nhl'&&!cv.n?'Read hockey games':'Update '+esc(lgName(lg))+' box scores')+'</button>';
+    var L=GE354.last[lg];if(L)up+=(up?' · ':'')+esc(lgName(lg))+' '+new Date(L.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+(L.g||L.h?' (+'+Math.max(L.g,L.h)+' game'+(Math.max(L.g,L.h)>1?'s':'')+')':'');
     Object.keys(C.ix).forEach(function(cat){
       if(!plNC345(lg,cat))return;var M=null;try{M=plRoleModel345(lg,cat)}catch(e){}if(!M)return;any=true;
       var nm=C.names[C.ix[cat]],t=M.test,names=PLN345[cat]||[];
       var w=M.aL.map(function(a,i){return (names[i]||'')+' '+Math.round(a*100)+'%'}).join(', ');
       var st=!M.n?'no box scores with minutes yet':M.n<M.min?'still learning ('+M.n+' of '+M.min+' player-games)':(M.on?'in use':'no gain over the single weight, so not used');
-      rows+='<tr><td>'+esc(lgName(lg))+' '+esc(nm.toLowerCase())+'</td><td>'+(M.n>=M.min?esc(w):'—')+'</td><td>'+(t?'miss '+(t.role*100).toFixed(1)+'% vs '+(t.single*100).toFixed(1)+'% (single weight) vs '+(t.plain*100).toFixed(1)+'% (plain average)':'—')+'</td><td>'+esc(st)+'</td></tr>';
+      rows+='<div style="padding:7px 0;border-top:1px solid var(--line)"><div><b>'+esc(lgName(lg))+' '+esc(nm.toLowerCase())+'</b> <span class="src">· '+esc(st)+'</span></div>'+(M.n>=M.min?'<div class="src">Weight on recent games: '+esc(w)+'</div>':'')+(t?'<div class="src">Check on games it did not learn from: miss '+(t.role*100).toFixed(1)+'% (role split) vs '+(t.single*100).toFixed(1)+'% (single weight) vs '+(t.plain*100).toFixed(1)+'% (plain average)</div>':'')+'</div>';
     });
   });
   if(!any)return '';
   var msg=S.dgMsg&&S.dgLg?'<p class="src" style="margin:6px 0 0"><b>Game-log reader ('+esc(lgName(S.dgLg))+'):</b> '+esc(S.dgMsg)+'</p>':'';
   return '<div class="card" style="padding:12px;margin:10px 0"><b>Minutes, usage and role</b><p class="src" style="margin:4px 0 6px">Each box score also keeps minutes (ice time in hockey), possessions used, and the attempts, carries and targets behind football yardage. A stat is split into minutes × usage rate × output (basketball), minutes × rate (rebounds, hockey) or attempts × yards per attempt (football), and each part gets its own learned weight. It is used only when it beats both the plain average and the single weight on games it did not learn from.</p>'+
-    '<div class="tblwrap"><table><thead><tr><th>Stat</th><th>Weight on recent games, by part</th><th>Check on games it did not learn from</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<p class="src" style="margin:6px 0 0">Box scores saved with minutes and usage: '+(cov||'none yet')+'. Older games are re-read a few at a time.</p>'+(btn?'<div>'+btn+'</div>':'')+msg+'</div>';
+    '<div style="margin-top:6px">'+rows+'</div>'+
+    '<p class="src" style="margin:6px 0 0">Box scores saved this season with minutes and usage: '+(cov||'none yet')+'. When a game ends, its box score and final score are read, added to what the app has learned, and the next picks and matchups are rebuilt from them. Nothing to tap.'+(up?' Last checked: '+up+'.':'')+'</p>'+msg+'</div>';
 }
 setTimeout(function(){try{if(!window.claude&&!document.hidden&&!S.dgBusy&&S.sport==='nhl'&&S.tab!=='picks'&&Date.now()-HB_LAST_TOUCH>20000&&plCov345('nhl').n<300){S.nhlTried=1;dlRead('nhl')}}catch(e){}},120000);
 var spRows106=spRows;
@@ -11701,7 +11702,7 @@ dlExtract=function(lg,j){
 function dlBackfill(){
   if(S.dlBusy||typeof fetch!=='function'||window.claude)return;
   if(Date.now()-HB_LAST_TOUCH<20000||document.hidden){setTimeout(function(){try{dlBackfill()}catch(e){}},45000);return}
-  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
+  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&g.at>=plSt354(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
   if(!todo.length)return;
   S.dlBusy=true;var got=0;
   Promise.all(todo.map(function(k){
@@ -12098,7 +12099,8 @@ document.addEventListener('click',function(e){
 /* v172: a game-log reader that reports what it finds, so a failure shows up on screen */
 S.dgMsg='';S.dgBusy=false;
 function dlRead(lg){
-  if(window.claude||typeof fetch!=='function'||S.dgBusy||!plC345(lg))return;
+  if(window.claude||typeof fetch!=='function'||!plC345(lg))return;
+  if(S.dgBusy){S.dgQ=S.dgQ||{};S.dgQ[lg]=1;return}
   S.dgBusy=true;S.dgLg=lg;S.dgMsg='Looking for finished '+lgName(lg)+' games…';softRender();
   var want={};try{(S.feed[lg]||[]).forEach(function(g){want[dlAb(lg,g.a)]=1;want[dlAb(lg,g.h)]=1})}catch(e){}
   var C=plC345(lg),now=new Date(),fd=function(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)};
@@ -12135,7 +12137,7 @@ function dlRead(lg){
       if(read){try{dlSave()}catch(e){}S.dlV++;_dlE=null}
       say(read+' of '+todo.length+' box scores saved'+(bad?'; '+bad+' had no usable player stats':'')+(fail?'; '+fail+' could not be loaded'+(http?' ('+http+')':''):'')+(errs.length&&!read?'. '+errs[0]:'')+'.');
     });
-  }).catch(function(e){say('Stopped: '+String(e&&e.message||e).slice(0,80))}).then(function(){S.dgBusy=false;doneRender();if(S['dgMore_'+lg]&&(S.dgRep=(S.dgRep||0)+1)<=10)setTimeout(function(){try{dlRead(lg)}catch(e){}},3000)});
+  }).catch(function(e){say('Stopped: '+String(e&&e.message||e).slice(0,80))}).then(function(){S.dgBusy=false;doneRender();var q=S.dgQ&&Object.keys(S.dgQ)[0];if(q){delete S.dgQ[q];setTimeout(function(){try{dlRead(q)}catch(e){}},500)}if(S['dgMore_'+lg]&&(S.dgRep=(S.dgRep||0)+1)<=10)setTimeout(function(){try{dlRead(lg)}catch(e){}},3000)});
 }
 var vBoard129=vBoard;
 vBoard=function(){
@@ -20995,7 +20997,7 @@ function hblCard(g){
   (P.notes||[]).forEach(function(n){if(n.kind==='gk')L.push('Goalies: '+esc(n.who.join(' vs ')));else if(n.who&&n.who.length)L.push(esc(nm(n.s))+' '+(n.kind==='def'?'defense short-handed':'without')+' '+esc(n.who.slice(0,4).join(', '))+(n.pts?' ('+Math.abs(n.pts).toFixed(dec?2:1)+' '+(lg==='nhl'?'goals':'pts')+')':''))});
   if(P.cal&&P.cal.sp.n)L.push('Confidence against the line is tuned by its own record: '+(P.cal.sp.k>=.8?'its past edges held up, so it keeps them':P.cal.sp.k>=.4?'its past edges held up only partly, so it trims them':'its past edges mostly did not hold up, so its percentages stay close to 50%')+' (from '+P.cal.sp.n+' past spread picks).');
   h+='<div class="dd-h" style="font-size:15px;margin-top:10px">What it learned</div>'+ul284(L);
-  h+='<div class="src" style="margin-top:4px">Built only from '+M.n.toLocaleString()+' finished games ('+M.cur+', all from this season; last season is not used), players out and weather. The betting line is used only for the cover and total percentages. Shown next to the main pick; it does not change the main pick or grade.</div>';
+  h+='<div class="src" style="margin-top:4px">Built only from '+M.n.toLocaleString()+' finished games, players out and weather. The betting line is used only for the cover and total percentages. Shown next to the main pick; it does not change the main pick or grade.</div>';
   return h+'</div>';
 }
 (function(){
@@ -21045,7 +21047,7 @@ function hblRec(t){var w=0,l=0;hblLog().forEach(function(x){if(!x.res||!x.res[t]
 })();
 /* ---------- How the app is doing: what the Learner learned and how it has done ---------- */
 function hblPanel(){
-  var h='<div class="card" style="padding:12px;margin:10px 0"><b>Hitboard Learner</b><p class="src" style="margin:4px 0 6px">A model built from scratch that learns from every finished game (this season only; rosters change, so last season is not used) and never looks at the betting line. It is refit as games finish, so each mistake changes the next prediction. “Replayed this season” predicts every week using only the games before it, so it shows how the Learner would really have done.</p>';
+  var h='<div class="card" style="padding:12px;margin:10px 0"><b>Hitboard Learner</b><p class="src" style="margin:4px 0 6px">A model built from scratch that learns from every finished game and never looks at the betting line. It is refit as games finish, so each mistake changes the next prediction. “Replayed this season” predicts every week using only the games before it, so it shows how the Learner would really have done.</p>';
   if(window.claude)return h+'<p class="src">Runs in the installed app.</p></div>';
   if(HBL.busy)h+='<p class="src">Reading past games: '+(HBL.prog.done||0)+' of '+(HBL.prog.todo||0)+' pages…</p>';
   else{var why=hblWhy();if(why)h+='<p class="src" style="color:var(--bad,#b3261e)">'+esc(why)+'</p>';else if(HBL.at)h+='<p class="src">Past games last read '+esc(new Date(HBL.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'.</p>'}
@@ -24106,6 +24108,52 @@ spRows=function(lg,cat){
   EXP_AT='Dec 4';
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
+/* v354: when a game ends the app reads its box score and final score by itself (the sports in the open section), adds them to the
+   player logs and the Learner's games, and rebuilds the picks from them. Checked every 20 s against the feed; a sport that is
+   not open is caught up when it is opened. A second check follows 3 minutes after a game ends, in case ESPN's box score is late. */
+var GE354={fin:{},pend:{},busy:{},last:{},cu:{},v:0};
+function ge354Win(){var n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()-2),f=function(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)};return f(a)+'-'+f(n)}
+function ge354Run(lg){
+  if(window.claude||typeof fetch!=='function'||GE354.busy[lg])return Promise.resolve();
+  GE354.busy[lg]=1;var got=0,added=0,base='https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg];
+  return hblGet345(lg,ge354Win()).then(function(j){
+    if(!j)return;
+    try{var st=hblStore(lg),b0=Object.keys(st.g).length;hblParse(lg,j);added=Object.keys(st.g).length-b0}catch(e){}
+    var todo=[];
+    if(plC345(lg))((j.events)||[]).forEach(function(e){var c=(e.competitions||[])[0]||{},ok=c.status&&c.status.type&&c.status.type.completed;if(!ok||!e.id)return;if(dlOk345(S.dlog[lg+'|'+e.id]))return;todo.push({id:e.id,at:Date.parse(e.date)||0})});
+    todo=todo.slice(0,24);var i=0;
+    var next=function(){
+      var part=todo.slice(i,i+6);i+=6;if(!part.length)return Promise.resolve();
+      return Promise.all(part.map(function(g){return fetch(base+'/summary?event='+encodeURIComponent(g.id)).then(function(r){return r.ok?r.json():null}).then(function(x){if(!x)return;var d=dlExtract(lg,x);if(d){S.dlog[lg+'|'+g.id]={lg:lg,at:g.at,s:d};got++}}).catch(function(){})})).then(next);
+    };
+    return next();
+  }).catch(function(){}).then(function(){
+    GE354.busy[lg]=0;GE354.last[lg]={t:Date.now(),g:got,h:added};GE354.v++;
+    if(got||added){
+      try{if(added)hblSave(lg);if(got)dlSave()}catch(e){}
+      HBL.m={};HBL.bt={};S.dlV++;_dlE=null;try{_pxAt={}}catch(e){}
+      try{hbSoft345(function(){if(!S.sheet)render()})}catch(e){}
+    }
+  });
+}
+function ge354Tick(){
+  if(document.hidden||window.claude)return;
+  HBL_LGS.forEach(function(lg){
+    var fin={};try{(S.feed[lg]||[]).forEach(function(g){if(kind(g)==='final')fin[g.id]=1})}catch(e){return}
+    var prev=GE354.fin[lg],fresh=false;GE354.fin[lg]=fin;
+    if(prev){for(var id in fin)if(!prev[id]){fresh=true;break}}
+    var L=GE354.last[lg],due=!L||Date.now()-L.t>5*60000;
+    if(!hbFocus345(lg)){if(fresh)GE354.pend[lg]=1;return}
+    if(fresh||GE354.pend[lg]||due){
+      GE354.pend[lg]=0;ge354Run(lg);
+      if(fresh)setTimeout(function(){try{ge354Run(lg)}catch(e){}},180000);
+    }
+    /* once per session for each open sport: read every finished game this season that has no box score yet */
+    if(!GE354.cu[lg]&&!S.dgBusy&&!S.sheet&&Date.now()-HB_LAST_TOUCH>20000&&plC345(lg)){GE354.cu[lg]=1;S.dgRep=0;try{dlRead(lg)}catch(e){}}
+  });
+}
+setTimeout(ge354Tick,25000);setInterval(ge354Tick,20000);
+document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('[data-act="tab"],[data-act="sport"]'):null;if(el)setTimeout(function(){try{ge354Tick()}catch(x){}},3500)},true);
 /* v353: the app reopens on the section, sport and day you left (not on a first run, which shows the tour) */
 (function(){
   var KEY='hb.view353',OK={games:1,best:1,props:1,picks:1},LGS=['nfl','ncaafb','nba','ncaamb','nhl','mlb'],t=null;
