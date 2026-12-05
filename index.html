@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v356, Dec 4';
+var BUILD='v357, Dec 5';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24135,6 +24135,92 @@ spRows=function(lg,cat){
   EXP_AT='Dec 4';
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
+/* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
+   saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
+   change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
+   Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
+var CHG357N={352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357={d:null};
+function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
+function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
+function chgBuild357(){var m=/^v(\d+)/.exec(String(BUILD));return m?+m[1]:0}
+function chgSnap357(g,pa,ph){
+  var C=null;try{C=feedCalc(g)}catch(e){}if(!C||!C.parts309)return null;
+  var P=C.parts309,pr=function(o){return o&&isFinite(o.a)&&isFinite(o.h)?{a:+o.a.toFixed(2),h:+o.h.toFixed(2)}:null};
+  var inj={a:0,h:0},who={a:[],h:[]};
+  try{
+    if(g.lg==='nfl'||g.lg==='ncaafb'){var J=injAdj189(g);if(J){inj.a=J.a||0;inj.h=J.h||0;(J.notes||[]).forEach(function(n){who[n.s]=(who[n.s]||[]).concat(n.who||[])})}}
+    else{var J2=statAdj295(g,0,0);(J2.notes||[]).forEach(function(n){if(n.kind!=='out'||!n.s)return;inj[n.s]+=n.pts||0;who[n.s]=(who[n.s]||[]).concat(n.who||[])})}
+  }catch(e){}
+  var wind=null;try{var w=(g.lg==='nfl'||g.lg==='ncaafb')?grWind(g.lg,g.h):null;if(w&&w.wavg!=null)wind=Math.round(w.wavg)}catch(e){}
+  var ln=null;try{ln=lineFor(g)}catch(e){}
+  return {t:Date.now(),st:g.start,b:chgBuild357(),pa:+(+pa).toFixed(2),ph:+(+ph).toFixed(2),S:pr(P.st),M:pr(P.mx),L:pr(P.lp),wm:+(P.wm||0).toFixed(3),lw:+(P.lw||0).toFixed(3),inj:inj,who:who,wind:wind,sp:ln&&ln.pts!=null?(ln.fav==='h'?-ln.pts:ln.pts):null,tt:ln&&ln.tt!=null?ln.tt:null};
+}
+function chgHtml357(g,pa,ph){
+  var D=chgLoad357(),L=D[g.id]||(D[g.id]=[]),cur=chgSnap357(g,pa,ph);if(!cur)return '';
+  var now=Date.now(),base=null;
+  for(var i=L.length-1;i>=0;i--){if(L[i].t<=now-30*6e4){base=L[i];break}}
+  var last=L[L.length-1];
+  if(last&&last.t>now-30*6e4){L[L.length-1]=cur}else{L.push(cur)}
+  while(L.length>6)L.shift();
+  chgSave357();
+  if(!base||!cur.S||!base.S)return '';
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm={a:na,h:nh},dec=g.lg==='nhl'?1:0,f0=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var moved=Math.abs(cur.pa-base.pa)>=.6||Math.abs(cur.ph-base.ph)>=.6||Math.round(cur.pa)!==Math.round(base.pa)||Math.round(cur.ph)!==Math.round(base.ph);
+  var whoChg=function(k){var a=(cur.who[k]||[]).filter(function(n){return (base.who[k]||[]).indexOf(n)<0}),r=(base.who[k]||[]).filter(function(n){return (cur.who[k]||[]).indexOf(n)<0});return {a:a,r:r}};
+  var injChg=['a','h'].some(function(k){var c=whoChg(k);return c.a.length||c.r.length});
+  if(!moved&&!injChg)return '';
+  var sc=function(a,h){var w=h>=a?'h':'a';return esc(nm[w])+' '+f0(w==='h'?h:a)+', '+esc(nm[w==='h'?'a':'h'])+' '+f0(w==='h'?a:h)};
+  var sg=function(v){return (v>=0?'+':'−')+Math.abs(v).toFixed(1)};
+  var wc=cur.wm,lc=cur.lw,parts={};
+  ['a','h'].forEach(function(k){
+    var c={};
+    c.st=(1-lc)*(1-wc)*(cur.S[k]-base.S[k]);
+    c.mx=(cur.M&&base.M)?(1-lc)*wc*(cur.M[k]-base.M[k]):0;
+    c.lp=(cur.L&&base.L)?lc*(cur.L[k]-base.L[k]):0;
+    c.inj=(1-lc)*(cur.inj[k]-base.inj[k]);
+    var tot=(k==='a'?cur.pa-base.pa:cur.ph-base.ph);
+    c.rest=tot-c.st-c.mx-c.lp-c.inj;
+    parts[k]=c;
+  });
+  var li=[],row=function(lab,key,extra){
+    var v={a:parts.a[key],h:parts.h[key]};if(Math.abs(v.a)<.2&&Math.abs(v.h)<.2)return;
+    li.push('<li><b>'+lab+'</b>: '+esc(na)+' '+sg(v.a)+', '+esc(nh)+' '+sg(v.h)+(extra?' <span class="src">'+extra+'</span>':'')+'</li>')};
+  var ex=[];['a','h'].forEach(function(k){var c=whoChg(k);if(c.a.length)ex.push(esc(nm[k])+': '+c.a.slice(0,3).map(esc).join(', ')+' now out');if(c.r.length)ex.push(esc(nm[k])+': '+c.r.slice(0,3).map(esc).join(', ')+' back')});
+  row('Players out','inj',ex.length?'('+ex.join('; ')+')':'');
+  row('Scoring averages','st','');
+  row('Matchup model','mx','');
+  row('Learned team ratings','lp','');
+  var rx='';
+  if(cur.wind!=null&&base.wind!=null&&Math.abs(cur.wind-base.wind)>=5)rx='(wind '+base.wind+' to '+cur.wind+' mph)';
+  else if((!!cur.M)!==(!!base.M))rx=cur.M?'(the matchup model’s box scores finished loading)':'(the matchup model’s box scores were not loaded this time)';
+  else if((!!cur.L)!==(!!base.L))rx=cur.L?'(the learned ratings became available)':'(the learned ratings were not available this time)';
+  row('Everything else','rest',rx);
+  var notes=[];Object.keys(CHG357N).forEach(function(v){if(base.b<+v&&cur.b>=+v)notes.push(CHG357N[v])});
+  var h='<div class="src" style="margin:8px 0 2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;line-height:1.5"><b>Since you last looked</b> ('+esc(fmtTime(base.t))+')<div>Then: '+sc(base.pa,base.ph)+' &rarr; now: <b>'+sc(cur.pa,cur.ph)+'</b></div>';
+  if(li.length)h+='<ul class="pts" style="margin:4px 0 0">'+li.join('')+'</ul>';
+  else h+='<div>No single input moved it by much; the change is spread across small differences.</div>';
+  if(notes.length)h+='<div style="margin-top:4px">Hitboard was updated since then: '+esc(notes.join(' '))+'</div>';
+  var mv=[];
+  if(cur.sp!=null&&base.sp!=null&&cur.sp!==base.sp)mv.push('spread '+(base.sp>0?'+':'')+base.sp+' to '+(cur.sp>0?'+':'')+cur.sp+' for '+esc(nh));
+  if(cur.tt!=null&&base.tt!=null&&cur.tt!==base.tt)mv.push('total '+base.tt+' to '+cur.tt);
+  if(mv.length)h+='<div style="margin-top:4px">The line moved ('+mv.join(', ')+'), but the betting line is not part of the score.</div>';
+  return h+'</div>';
+}
+(function(){
+  var p0=pick284;
+  pick284=function(g,d,X,e){
+    var h=p0.apply(this,arguments);
+    try{
+      if(kind(g)!=='up'||typeof h!=='string')return h;
+      var pa=d&&d.pred?d.pred.a:X?X.sa:null,ph=d&&d.pred?d.pred.h:X?X.sh:null;if(pa==null||ph==null)return h;
+      var box=chgHtml357(g,pa,ph);if(!box)return h;
+      var i=h.indexOf('Predicted score</div><div style="font-size:21px;font-weight:800">');if(i<0)return h;
+      var j=h.indexOf('</div>',i+'Predicted score</div>'.length);if(j<0)return h;
+      j+=6;return h.slice(0,j)+box+h.slice(j);
+    }catch(err){return h}
+  };
+})();
 /* v354: when a game ends the app reads its box score and final score by itself (the sports in the open section), adds them to the
    player logs and the Learner's games, and rebuilds the picks from them. Checked every 20 s against the feed; a sport that is
    not open is caught up when it is opened. A second check follows 3 minutes after a game ends, in case ESPN's box score is late. */
