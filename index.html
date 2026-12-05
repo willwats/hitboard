@@ -155,6 +155,7 @@ ul.pts{margin:0;padding-left:18px;display:grid;gap:6px}
 .btn:disabled{opacity:.6;cursor:default}
 .hrpill{font-family:var(--font-data);font-weight:500;font-size:14px;padding:2px 8px;border-radius:4px;display:inline-block}
 .hrpill.hi{background:var(--hit-bg);color:var(--hit)} .hrpill.lo{background:var(--miss-bg);color:var(--miss)} .hrpill.mid{background:var(--surface2)}
+.hrpill.gA{background:var(--hit);color:var(--bg)} .hrpill.gB{background:var(--hit-bg);color:var(--hit)} .hrpill.gC{background:var(--amber-bg);color:var(--amber)} .hrpill.gD{background:var(--miss-bg);color:var(--miss)}
 td.lc{text-align:center} td.lc.hi{background:var(--hit-bg);color:var(--hit)} td.lc.lo{background:var(--miss-bg);color:var(--miss)} td.lc.mid{background:var(--surface2)}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
 .srow:first-child{border-top:0}
@@ -1882,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v352, Dec 4';
+var BUILD='v353, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -12407,7 +12408,7 @@ function grLetter(s){
   for(var i=0;i<T.length;i++)if(s>=T[i][0])return T[i][1];return 'F';
 }
 function grCls(l){return l[0]==='A'||l[0]==='B'?'hi':l[0]==='C'?'mid':'lo'}
-function grPill(l,extra){return '<span class="hrpill '+grCls(l)+'" style="display:inline-block;font-weight:700">'+esc(l)+(extra?' '+esc(extra):'')+'</span>'}
+function grPill(l,extra){return '<span class="hrpill '+grCls(l)+' g'+(l[0]==='A'?'A':l[0]==='B'?'B':l[0]==='C'?'C':'D')+'" style="display:inline-block;font-weight:700;min-width:30px;text-align:center">'+esc(l)+(extra?' '+esc(extra):'')+'</span>'}
 function grBand(l){return l[0]==='A'?'A':l[0]==='B'?'B':l[0]==='C'?'C':'D or F'}
 var _grC={},_grV='';
 function grCache(k,f){var v=S.dlV+'|'+Math.floor(Date.now()/120000);if(_grV!==v){_grC={};_grV=v}return k in _grC?_grC[k]:(_grC[k]=f())}
@@ -19341,7 +19342,7 @@ function pred282Html(g){
   var wx=wxLine282(g);if(wx)h+='<div class="dd-h" style="font-size:15px;margin-top:10px">Weather</div><p style="margin:4px 0 0">'+esc(wx)+'</p>';
   var NW=news282(g,e);if(NW.length)h+='<div class="dd-h" style="font-size:15px;margin-top:10px">News for this game</div><ul class="pts" style="margin:4px 0 0">'+NW.slice(0,8).map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>';
   var R=(e&&(e.watch||e.tr)||[]).slice(0,2);if(R.length)h+='<div class="dd-h" style="font-size:15px;margin-top:10px">What could go wrong</div><ul class="pts" style="margin:4px 0 0">'+R.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>';
-  return h+'<p class="src" style="margin:10px 0 0">The score and chances come from the 10,000-game simulation (team stats blended with the betting line, adjusted for who is out'+(g.lg==='nhl'?' and tonight’s goalies':'')+(g.lg==='nfl'||g.lg==='ncaafb'?' and the weather':'')+'). For reference only.</p></div>';
+  return h+'<p class="src" style="margin:10px 0 0">The score and chances come from the 10,000-game simulation ('+(/^(nfl|ncaafb|nba|nhl)$/.test(g.lg)?'Hitboard’s own team numbers, without the betting line, adjusted for who is out':'team stats blended with the betting line, adjusted for who is out')+(g.lg==='nhl'?' and tonight’s goalies':'')+(g.lg==='nfl'||g.lg==='ncaafb'?' and the weather':'')+'). For reference only.</p></div>';
 }
 (function(){
   var fs282=feedSheet;
@@ -21590,7 +21591,7 @@ feedCalc=function(g){
       parts.push((P.season?'this season’s scoring':'scoring averages')+' '+Math.round(ws*100)+'% ('+esc(sc(P.st))+')');
       if(P.lw>0&&P.lp)parts.push('learned team ratings '+Math.round(P.lw*100)+'% ('+esc(sc(P.lp))+')');
       var line='<div class="src" style="margin:4px 0 6px">Built from: '+parts.join(' · ')+', then players out and weather.'+(P.mx?'':' The matchup model is still loading each team’s recent box scores.')+'</div>';
-      if(P.mx&&P.mx.notes&&P.mx.notes.length)line+='<div class="src" style="margin:0 0 6px">Key matchups: '+P.mx.notes.map(esc).join('; ')+'.</div>';
+      if(P.mx&&P.mx.notes&&P.mx.notes.length)line+='<div class="src" style="margin:0 0 6px">Key matchup: '+esc(P.mx.notes[0])+'.'+(P.mx.notes.length>1?' <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--ink)">+'+(P.mx.notes.length-1)+' more</summary> '+P.mx.notes.slice(1).map(esc).join('; ')+'.</details>':'')+'</div>';
       var i=h.indexOf('<div style="font-size:21px;font-weight:800">');if(i<0)return h;var j=h.indexOf('</div>',i)+6;
       return h.slice(0,j)+line+h.slice(j);
     }catch(x){return h}
@@ -22394,7 +22395,7 @@ function ddPump319(){
         var key='data-pk="'+esc(o.x.pick||o.pick)+'"';var i=h.indexOf(key);if(i<0)return;
         var j=h.indexOf('</button>',i);if(j<0)return;j+=9;
         if(h.slice(j,j+40).indexOf('draftkings')>=0)return;
-        h=h.slice(0,j)+'<div style="margin-top:6px">'+b+'</div>'+h.slice(j);
+        h=h.slice(0,j)+'<span style="display:inline-block;margin-left:6px">'+b+'</span>'+h.slice(j);
       });
     }catch(x){}
     return h;
@@ -22742,6 +22743,19 @@ function hbG326(i){
    The game window folds its long parts (each team's player list, tracked props, more ways to bet, the full simulation,
    how the pick was built) so the pick and the why come first; folds stay open or closed as you left them. */
 var _bb328={n:12};
+/* v353: how Hitboard's graded game picks have done, so the list can be judged against results */
+function bbRec353(){
+  try{
+    var now=Date.now(),B=gradeRank('B-'),w=0,l=0;
+    (S.ddlog||[]).forEach(function(x){
+      if(!x||(x.res!=='W'&&x.res!=='L')||!x.grade||!x.st||x.st<now-30*864e5)return;
+      if(gradeRank(x.grade)<B)return;
+      if(x.res==='W')w++;else l++;
+    });
+    var n=w+l;if(n<5)return '';
+    return '<div class="src" style="margin:0 0 8px">Game picks graded B- or better, last 30 days: <b>'+w+'–'+l+'</b> ('+Math.round(100*w/n)+'%). A bet at −110 needs 52.4% to break even. Props are not counted.</div>';
+  }catch(e){return ''}
+}
 function bbJoin328(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
 function bbCap328(s){s=String(s||'').trim();return s?s.charAt(0).toUpperCase()+s.slice(1):s}
 function bbDot328(s){s=bbCap328(s);return s&&!/[.!?)]$/.test(s)?s+'.':s}
@@ -22884,6 +22898,7 @@ function vBest328(){
   var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||c.sum-a.sum||a.g.start-c.g.start};top.sort(by);close.sort(by);
   var chips=function(k,list,cur){return '<div class="chips" role="group">'+list.map(function(m){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'};
   var h='<h2>Best bets</h2>'+gsChips()+chips('gd',[['today','Today'],['tomorrow','Tomorrow'],['week','This week']],sel)+chips('bbk',[['all','All bets'],['game','Game lines'],['prop','Props'],['parl','Parlays']],only);
+  if(only!=='parl'&&only!=='prop')h+=bbRec353();
   if(only==='parl')h+=bbParlays330(top);
   else h+='<p class="src" style="margin:4px 0 10px">Hitboard’s strongest bets, best first, and why. Only B- or better is listed.</p>';
   if(only==='parl'){}
@@ -24091,6 +24106,22 @@ spRows=function(lg,cat){
   EXP_AT='Dec 4';
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
+/* v353: the app reopens on the section, sport and day you left (not on a first run, which shows the tour) */
+(function(){
+  var KEY='hb.view353',OK={games:1,best:1,props:1,picks:1},LGS=['nfl','ncaafb','nba','ncaamb','nhl','mlb'],t=null;
+  try{
+    var seen=localStorage.getItem('hitboard.tour.v1')==='1',v=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(seen&&v&&OK[v.tab]){
+      S.tab=v.tab;
+      if(LGS.indexOf(v.sport)>=0)S.sport=v.sport;
+      if(v.gs==='all'||LGS.indexOf(v.gs)>=0){S.gs=v.gs;S.pks=v.gs}
+      if(v.gd==='today'||v.gd==='tomorrow'||v.gd==='week')S.gd=v.gd;
+      if(v.bbk==='all'||v.bbk==='game'||v.bbk==='prop'||v.bbk==='parl')S.bbk=v.bbk;
+    }
+  }catch(e){}
+  var save=function(){try{if(!OK[S.tab])return;localStorage.setItem(KEY,JSON.stringify({tab:S.tab,sport:S.sport,gs:S.gs,gd:S.gd,bbk:S.bbk}))}catch(e){}};
+  var r0=render;render=function(){var r=r0.apply(this,arguments);clearTimeout(t);t=setTimeout(save,500);return r};
+})();
 render();
 setTimeout(function(){doRefresh(true)},600);
 if(!(window.claude&&window.claude.use)){setInterval(function(){if(document.visibilityState==='visible')doRefresh(true)},30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')doRefresh(true)})}
