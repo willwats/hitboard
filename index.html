@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v363, Dec 5';
+var BUILD='v364, Dec 5';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22075,17 +22075,17 @@ function wxChip314(g){
   var i=null;try{i=wxInfo(g)}catch(e){}
   if(!i)return '';
   var pill=function(ic,t,cl){return '<span class="wx314'+(cl?' '+cl:'')+'"><span class="wx314i" aria-hidden="true">'+ic+'</span>'+esc(t)+'</span>'};
-  if(i.roof==='dome')return pill('🏟️','Dome');
-  if(i.roof==='retract')return pill('🏟️','Dome · retractable roof');
-  if(i.roof==='cover')return pill('🏟️','Covered stadium');
-  if(i.pending){try{wxLazy(g)}catch(e){}return pill('⏳','Forecast loading','dim')}
+  if(i.roof==='dome')return pill('●','Dome');
+  if(i.roof==='retract')return pill('●','Dome · retractable roof');
+  if(i.roof==='cover')return pill('●','Covered stadium');
+  if(i.pending){try{wxLazy(g)}catch(e){}return pill('●','Forecast loading','dim')}
   var w=null;try{w=wxFor(i.key,g.start)}catch(e){}
   if(w==='load'||!w){
     var c=S.wx&&S.wx[i.key];
-    if(!c){try{wxEnsure(g).then(function(){try{if(S.sheet&&S.sheet.type==='fgame')renderSheet();else render()}catch(x){}})}catch(e){}return pill('⏳','Forecast loading','dim')}
-    if(c.st==='load')return pill('⏳','Forecast loading','dim');
-    if(c.st==='na')return pill('🌤️','Forecast in the phone app','dim');
-    return g.start-Date.now()>15*864e5?pill('📅','Forecast closer to kickoff','dim'):'';
+    if(!c){try{wxEnsure(g).then(function(){try{if(S.sheet&&S.sheet.type==='fgame')renderSheet();else render()}catch(x){}})}catch(e){}return pill('●','Forecast loading','dim')}
+    if(c.st==='load')return pill('●','Forecast loading','dim');
+    if(c.st==='na')return pill('●','Forecast in the phone app','dim');
+    return g.start-Date.now()>15*864e5?pill('●','Forecast closer to kickoff','dim'):'';
   }
   var sky=String(w.sky||''),night=new Date(g.start).getHours()>=17,wind=Math.round(w.wavg||w.wind||0),windy=wind>=15,ic,t;
   if(/thunder/.test(sky)){ic='⛈️';t='Storms'}
@@ -24279,11 +24279,78 @@ setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);s
   };
 })();
 
+
+/* v364: tidier cards. One look for the prop card: header, projection, four numbers, then labelled rows (Defense, Weather, Matchup, Experts) each with a
+   colored dot (green helps the pick, red hurts it, gray is neutral). The 🔥 and ❄️ stay for form; everything else is plain dots and arrows. */
+(function(){
+  var st=document.createElement('style');st.id='ui364';
+  st.textContent=[
+    '.chip{padding:5px 12px;font-size:13.5px}.chips{margin-bottom:8px}.chips+.chips{margin-top:6px}',
+    'h2{font-size:23px;margin:14px 0 4px}',
+    '.card{box-shadow:0 1px 2px rgba(0,0,0,.05)}',
+    '.pc{padding:12px 14px}',
+    '.pc-sub{font-size:12px}',
+    '.pc-tag{font-size:11.5px;font-weight:600;padding:2px 8px}',
+    '.pc-rows{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}',
+    '.pc-row{display:flex;gap:8px;align-items:baseline;font-size:12.5px;line-height:1.4;padding:3px 0}',
+    '.pc-row .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.55;transform:translateY(-1px)}',
+    '.pc-row .dot.good{background:#1a8d5a;opacity:1}.pc-row .dot.bad{background:#c0392b;opacity:1}',
+    '.pc-l{flex:none;width:58px;color:var(--muted);font-weight:600}',
+    '.pc-t{min-width:0;color:var(--ink)}.pc-t i{font-style:normal;color:var(--muted)}',
+    '.pc .btn[data-noopen]{background:none;border:0;padding:6px 0 0!important;color:var(--muted);font-size:12px!important;font-weight:500;box-shadow:none}',
+    '.dot{display:inline-block}'
+  ].join('\n');
+  document.head.appendChild(st);
+  var tx=function(h){return String(h).replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()};
+  var pc=pbCard;
+  pbCard=function(o){
+    var h=pc.apply(this,arguments);
+    try{
+      if(h.indexOf('class="card pc"')<0||h.indexOf('pc-rows')>=0)return h;
+      h=h.replace(/<span class="pc-tag [^"]*">(?:average|Average defense)<\/span>/ig,'')
+         .replace(/<span class="pc-tag [^"]*">Soft defense<\/span>/,'<span class="pc-tag hot">▲ Soft defense</span>')
+         .replace(/<span class="pc-tag [^"]*">Tough defense<\/span>/,'<span class="pc-tag cold">▼ Tough defense</span>')
+         .replace(/(<span class="pc-tag hot">)(Trending up)/,'$1▲ $2').replace(/(<span class="pc-tag cold">)(Trending down)/,'$1▼ $2')
+         .replace(/<div class="pc-tags"><\/div>/,'');
+      var tm=/data-team="([^"]*)"/.exec(h),wh=/data-when="([^"]*)"/.exec(h),sm=/<div class="pc-sub">([^<]*)<\/div>/.exec(h);
+      if(sm&&tm){var ps=sm[1].split(' · '),pos=ps.length>2&&!/[@,]/.test(ps[1])?ps[1]:'';
+        h=h.replace(sm[0],'<div class="pc-sub">'+[tm[1],pos,wh&&wh[1]].filter(Boolean).join(' · ')+'</div>')}
+      var rows=[],row=function(l,cls,t){rows.push('<div class="pc-row"><span class="dot '+cls+'"></span><span class="pc-l">'+l+'</span><span class="pc-t">'+t+'</span></div>')};
+      var def=/data-def="([^"]*)"/.exec(h),soft=/▲ Soft defense/.test(h),tough=/▼ Tough defense/.test(h);
+      if(def&&def[1]&&(soft||tough))row('Defense',soft?'good':'bad',def[1]);
+      var wm=/<div class="pc-why">((?:<div>[\s\S]*?<\/div>)+)<\/div>/.exec(h);
+      if(wm){
+        var kids=[],re=/<div>([\s\S]*?)<\/div>/g,m;while((m=re.exec(wm[1])))kids.push(m[1]);
+        var f=null;try{f=wxFx(o.r.lg,o.r.t,o.cat)}catch(e){}
+        kids.forEach(function(k){
+          var t=tx(k);
+          if(/^Weather:/.test(t)||/^(Dome|Retractable roof|Covered stadium)/.test(t)){
+            var w=t.replace(/^Weather:\s*/,'').replace(/, wind/,' · wind').replace(/, (\d+)% chance of precipitation\.?/,' · $1% precip').replace(/\.$/,'');
+            var cls=f&&f.over<0?'bad':f&&f.over>0?'good':'';
+            var eff=f?' <i>'+(f.over<0?'▼ ':f.over>0?'▲ ':'')+esc(f.txt.split(': ').pop())+'</i>':'';
+            row('Weather',cls,esc(w)+eff)}
+          else if(/^Playstyle:/.test(t)){}
+          else if(/^Matchup:/.test(t))row('Matchup','',esc(t.replace(/^Matchup:\s*/,'')));
+          else if(t)row('Note','',esc(t));
+        });
+        h=h.replace(wm[0],'');
+      }
+      var xm=/<div class="pc-tags" style="margin-top:8px">([\s\S]*?)<\/div>/.exec(h);
+      if(xm){var re2=/<span class="pc-tag (hot|cold|)">([^<]*)<\/span>/g,m2,keep='';
+        while((m2=re2.exec(xm[1]))){if(/^Experts/.test(m2[2]))row('Experts',m2[1]==='hot'?'good':m2[1]==='cold'?'bad':'',esc(m2[2]));else keep+=m2[0]}
+        h=h.replace(xm[0],keep?'<div class="pc-tags" style="margin-top:8px">'+keep+'</div>':'')}
+      if(!rows.length)return h;
+      var blk='<div class="pc-rows">'+rows.join('')+'</div>',k=h.indexOf('<div style="margin-top:8px"><a class="btn"');if(k<0)k=h.lastIndexOf('</div>');
+      return h.slice(0,k)+blk+h.slice(k);
+    }catch(e){return h}
+  };
+})();
+
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
