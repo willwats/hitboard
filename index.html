@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v362, Dec 5';
+var BUILD='v363, Dec 5';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -13919,7 +13919,7 @@ pbCard=function(o){
       var h5=gdir==='Under'?c.l5.h.u:c.l5.h.o;
       stats='<div class="pc-stats"><div>Last 5<b>'+fmt106(c.l5.avg)+'</b></div><div>Last 10<b>'+fmt106(c.l10.avg)+'</b></div><div>Season<b>'+fmt106(c.s.avg)+'</b></div><div>'+(gdir||'Over')+' '+(line!=null?line:'')+'<b>'+h5+' of '+c.l5.n+'</b></div></div>';
     }else stats='<div class="pc-why">'+esc(r.avgTxt||'')+'. No game log loaded yet.</div>';
-    var why='',ws=/<div class="src"[^>]*>(<b>(?:Matchup|Weather)[\s\S]*?)<\/div>/g,wm;
+    var why='',ws=/<div class="src"[^>]*>(<b>(?:Matchup|Playstyle)[\s\S]*?|Weather:[\s\S]*?)<\/div>/g,wm;
     while((wm=ws.exec(old)))why+='<div>'+wm[1]+'</div>';
     var wx=/Weather:[\s\S]*?(?=<\/div>)/.exec(old);
     return open+'<div class="pc-top"><div style="min-width:0"><div class="pc-name">'+esc(r.n)+'</div><div class="pc-sub">'+sub+'</div>'+(tags?'<div class="pc-tags">'+tags+'</div>':'')+'</div>'+
@@ -24196,11 +24196,94 @@ spRows=function(lg,cat){
   EXP_AT='Dec 4';
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
+
+/* v363: signals on prop cards. One place works out four things for a player and shows them two ways: short chips on the card, and a step by step walk
+   through on the player's sheet.
+   1. Form: fire when he is beating the reference line (4 of the last 5, or a hot streak above his season average), snowflake when he keeps going under.
+   2. Matchup: weaker or tougher defense against this stat.
+   3. Experts: whether the hand-entered expert picks back his team, and any expert note that names him.
+   4. Weather: the forecast change the projection already uses.
+   Experts mostly follow the line, so they are shown as context and never change the grade. */
+(function(){
+  function sig363(o){
+    var r=o.r,c=o.c,lg=r.lg,S3={fire:0,steps:[],chips:[]};
+    try{
+      var st=o.st||pbStreak(c),ln=o.ln&&o.ln.v!=null?o.ln.v:null;
+      if(c&&c.l5&&c.l5.n>=3&&c.s&&c.s.avg>0){
+        var n=c.l5.n,ov=c.l5.h.o,un=c.l5.h.u,d=Math.round((c.l5.avg/c.s.avg-1)*100);
+        var hot=(st&&st.k==='hot')||(ln!=null&&n>=4&&ov/n>=.8)||(st&&st.k==='up'&&ln!=null&&n>=4&&ov/n>=.6);
+        var cold=(st&&st.k==='cold')||(ln!=null&&n>=4&&un/n>=.8)||(st&&st.k==='down'&&ln!=null&&n>=4&&un/n>=.6);
+        if(hot&&!cold)S3.fire=1;else if(cold&&!hot)S3.fire=-1;
+        var t='Last 5 average '+fmt106(c.l5.avg)+' vs season '+fmt106(c.s.avg)+' ('+(d>=0?'+':'')+d+'%).';
+        if(st&&(st.k==='hot'||st.k==='cold'))t+=' '+(st.k==='hot'?'Above':'Below')+' his season average in '+st.n+' straight games.';
+        if(ln!=null)t+=' Over '+ln+': '+ov+' of '+n+', under: '+un+' of '+n+'.';
+        S3.steps.push({k:'Form',s:S3.fire,t:t+(S3.fire>0?' Fire: he is beating his number.':S3.fire<0?' Cold: he keeps falling short.':' No clear streak.')});
+        if(S3.fire)S3.chips.push({c:S3.fire>0?'hot':'cold',t:(S3.fire>0?'🔥 ':'❄️ ')+(ln!=null&&n>=4&&(S3.fire>0?ov:un)/n>=.6?(S3.fire>0?'Over ':'Under ')+(S3.fire>0?ov:un)+' of '+n:(S3.fire>0?'Hot streak':'Cold streak')),form:1});
+      }
+    }catch(e){}
+    try{
+      if(r.def&&r.def.tag){
+        var sf=String(r.def.tag[1]).toLowerCase(),txt=r.def.txt||'';
+        if(sf==='soft'){S3.steps.push({k:'Matchup',s:1,t:'Weaker defense against this stat. '+txt});S3.chips.push({c:'hot',t:'Weaker defense'})}
+        else if(sf==='tough'){S3.steps.push({k:'Matchup',s:-1,t:'Tougher defense against this stat. '+txt});S3.chips.push({c:'cold',t:'Tougher defense'})}
+        else S3.steps.push({k:'Matchup',s:0,t:'Average defense against this stat. '+txt});
+      }else S3.steps.push({k:'Matchup',s:0,t:'No defense ranking for this stat yet.'});
+    }catch(e){}
+    try{
+      var gid=feedGidFor(lg,r.t),g=gid?find(gid):null,e=g?expFor(g):null;
+      if(e){
+        var ab=function(x){return lg==='nfl'?nt(String(x||'').toUpperCase()):dlAb(lg,x)},side=ab(g.a)===ab(r.t)?'a':ab(g.h)===ab(r.t)?'h':null;
+        var lines=[].concat(e.why||[],e.watch||[],e.tr||[]),last=String(r.n).split(/\s+/).pop().toLowerCase(),named=last.length>3?lines.filter(function(x){return String(x).toLowerCase().indexOf(last)>=0})[0]:null;
+        var xs=0,xt;
+        if(side&&e.win===side){xs=1;xt='Experts pick his team to win. '+(e.ag||'')}
+        else if(side&&e.win&&e.win!==side){xs=-1;xt='Experts pick the other team. '+(e.ag||'')}
+        else xt='Experts are split on this game. '+(e.ag||'');
+        if(named)xt+=' Expert note: '+named;
+        S3.steps.push({k:'Experts',s:xs,t:xt});
+        S3.chips.push({c:xs>0?'hot':xs<0?'cold':'',t:xs>0?'Experts back his team':xs<0?'Experts pick the other side':'Experts split'});
+      }else S3.steps.push({k:'Experts',s:0,t:'No expert picks entered for this game.'});
+    }catch(e){}
+    try{
+      var f=wxFx(lg,r.t,o.cat);
+      if(f){var ws=f.over<0?-1:f.over>0?1:0;S3.steps.push({k:'Weather',s:ws,t:f.txt+'. The projection already includes this.'});}
+    }catch(e){}
+    return S3;
+  }
+  var pc=pbCard;
+  pbCard=function(o){
+    var h=pc.apply(this,arguments);
+    try{
+      var S3=sig363(o);
+      if(S3.fire)h=h.replace(/(<span class="pc-tag (?:hot|cold)">)(Hot|Trending up|Cold|Trending down)(<\/span>)/,function(m,a,b,z){return a+(S3.fire>0?'🔥 ':'❄️ ')+b+z});
+      var has=/🔥|❄️/.test(h),chips=S3.chips.filter(function(x){return !(x.form&&has)&&!(x.t==='Weaker defense'&&/Soft defense/.test(h))&&!(x.t==='Tougher defense'&&/Tough defense/.test(h))});
+      if(!chips.length)return h;
+      var row='<div class="pc-tags" style="margin-top:8px">'+chips.map(function(x){return '<span class="pc-tag '+x.c+'">'+esc(x.t)+'</span>'}).join('')+'</div>';
+      var k=h.indexOf('<div style="margin-top:8px"><a class="btn"');if(k<0)k=h.lastIndexOf('</div>');
+      return k<0?h:h.slice(0,k)+row+h.slice(k);
+    }catch(e){return h}
+  };
+  var ps=pbSheet;
+  pbSheet=function(s){
+    var h=ps.apply(this,arguments);
+    try{
+      var o=null;try{pbRows(s.lg,s.cat).forEach(function(q){if(!o&&normName(q.r.n)===normName(s.n))o=q})}catch(e){}
+      if(!o)return h;
+      var c=pbCalc(s.lg,s.cat,s.n,s.line,s.opp,false);
+      o={r:o.r,ln:{v:s.line,own:true},c:c,opp:o.opp||s.opp,cat:s.cat,st:pbStreak(c)};
+      var S3=sig363(o);if(!S3.steps.length)return h;
+      var up=S3.steps.filter(function(x){return x.s>0}).length,dn=S3.steps.filter(function(x){return x.s<0}).length;
+      var sec='<h3>Signals, step by step</h3><div class="card" style="padding:12px"><ol class="pts" style="margin:0;padding-left:18px">'+S3.steps.map(function(x){
+        return '<li><b>'+esc(x.k)+(x.s>0?' ▲':x.s<0?' ▼':'')+':</b> '+esc(x.t)+'</li>'}).join('')+'</ol><p class="src" style="margin:8px 0 0"><b>'+up+'</b> signal'+(up===1?'':'s')+' point up, <b>'+dn+'</b> point down. Experts mostly follow the betting line, so they are context and do not change the grade.</p></div>';
+      var i=h.indexOf('<h3');return i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
+    }catch(e){return h}
+  };
+})();
+
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
