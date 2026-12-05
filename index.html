@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v357, Dec 5';
+var BUILD='v358, Dec 5';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -16190,7 +16190,7 @@ function nflStarter189(team,name,grp){
 }
 function injList189(g,side){
   var team=side==='a'?g.a:g.h,L=[],seen={};
-  var add=function(n,pos,st,src){var k=normName(n),m=stMul189(st);if(!m||seen[k])return;seen[k]=1;L.push({n:n,pos:String(pos||'').toUpperCase(),st:st,m:m,src:src})};
+  var add=function(n,pos,st,src){var k=normName(n),bk=/^back$/i.test(String(st||'')),m=bk?1:stMul189(st);if(!m||seen[k])return;seen[k]=1;L.push({n:n,pos:String(pos||'').toUpperCase(),st:st,m:m,src:src,back:bk})};
   if(g.lg==='nfl'){
     try{mergeInact187()}catch(e){}
     try{(S.inj.nfl&&S.inj.nfl.by&&S.inj.nfl.by[nt(team)]||[]).forEach(function(x){add(x.n,x.pos,x.st,'feed')})}catch(e){}
@@ -16205,21 +16205,26 @@ function injList189(g,side){
 }
 function injAdj189(g){
   var W=INJW189[g.lg];if(!W)return null;
-  var res={a:0,h:0,notes:[]};
+  var res={a:0,h:0,notes:[],refl:[]};
   ['a','h'].forEach(function(s){
-    var own=0,opp=0,who=[];
+    var own=0,opp=0,who=[],refl=[];
     injList189(g,s).forEach(function(x){
       var grp=posGrp189(x.pos);if(!grp)return;
       if(g.lg==='nfl'&&(grp==='DB'||grp==='FR'))return; /* NFL defense is handled by the secondary and front ratings */
       var st=g.lg==='nfl'?nflStarter189(s==='a'?g.a:g.h,x.n,grp):(grp==='QB'||grp==='OL'||grp==='DB'||grp==='FR'||x.src==='report');
       if(!st)return;
-      var w=W[grp]||0;if(!w)return;var v=w*x.m;
+      var w=W[grp]||0;if(!w)return;var v=w*x.m,pf=null;
+      if(grp!=='OL'){try{pf=plMiss358(g,s,x.n)}catch(e){pf=null}}
+      if(x.back){if(!pf||pf.miss<=0)return;v=-w*(pf.miss/pf.n)}
+      else if(pf){var f=1-pf.miss/pf.n;if(f<.5)refl.push(x.pos+' '+x.n);v*=f}
+      if(Math.abs(v)<.03)return;
       if(grp==='DB'||grp==='FR')opp+=v;else own+=v;
-      who.push(x.pos+' '+x.n+(x.m<1?' ('+String(x.st).toLowerCase()+')':''));
+      who.push(x.pos+' '+x.n+(x.back?' (back)':x.m<1?' ('+String(x.st).toLowerCase()+')':''));
     });
     own=Math.min(W.cap,own);opp=Math.min(3,opp);
     res[s]-=own;res[s==='a'?'h':'a']+=opp;
-    if(own+opp>=.5)res.notes.push({s:s,pts:own+opp,who:who});
+    if(Math.abs(own+opp)>=.5)res.notes.push({s:s,pts:own+opp,who:who});
+    if(refl.length)res.refl.push({s:s,who:refl});
   });
   return res;
 }
@@ -16236,8 +16241,8 @@ var report189=report187;
 report187=function(g){
   var h=report189.apply(this,arguments)||'';
   try{
-    var J=injAdj189(g);if(!J||!J.notes.length)return h;
-    var li=J.notes.map(function(n){return '<li><b>'+esc(shortNm(g,n.s))+' injuries in Hitboard’s pick</b>: '+esc(n.who.slice(0,5).join(', '))+'. About '+n.pts.toFixed(1)+' points '+(n.pts>0?'against them':'')+' in the projected score.</li>'}).join('');
+    var J=injAdj189(g);if(!J||(!J.notes.length&&!(J.refl||[]).length))return h;
+    var li=J.notes.map(function(n){return '<li><b>'+esc(shortNm(g,n.s))+(n.pts<0?' players back':' injuries')+' in Hitboard’s pick</b>: '+esc(n.who.slice(0,5).join(', '))+'. About '+Math.abs(n.pts).toFixed(1)+' points '+(n.pts>0?'against them':'in their favour')+' in the projected score.</li>'}).join('')+(J.refl||[]).map(function(n){return '<li><b>'+esc(shortNm(g,n.s))+'</b>: '+esc(n.who.slice(0,5).join(', '))+' already missed most of the team’s last 10 games, so most of that is already in its recent numbers and is only partly subtracted.</li>'}).join('');
     if(h)return h.replace('<ul class="pts" style="margin:0">','<ul class="pts" style="margin:0">'+li);
     return '<h3>Lineup report and tendencies</h3><div class="card" style="padding:10px 12px"><ul class="pts" style="margin:0">'+li+'</ul></div>';
   }catch(e){return h}
@@ -20234,7 +20239,8 @@ function statAdj295(g,sa,sh){
         var team=s==='a'?g.a:g.h,L=[],adj=0,who=[];
         try{L=(S.inj[lg]&&S.inj[lg].by&&S.inj[lg].by[team])||[]}catch(e){}
         L.forEach(function(x){var m=stMul189(x.st);if(m<.75)return;var v=null;try{v=injValue(lg,team,x.n)}catch(e){}if(!v)return;
-          adj+=(lg==='nhl'?-.15:-3.5)*m;who.push((x.pos?x.pos+' ':'')+x.n+(m<1?' (doubtful)':''))});
+          var pf=null;try{pf=plMiss358(g,s,x.n)}catch(e){pf=null}var f=pf?1-pf.miss/pf.n:1;if(f<.05)return;
+          adj+=(lg==='nhl'?-.15:-3.5)*m*f;who.push((x.pos?x.pos+' ':'')+x.n+(m<1?' (doubtful)':''))});
         adj=Math.max(lg==='nhl'?-.35:-7,adj);
         if(s==='a')a+=adj;else h+=adj;
         if(who.length)notes.push({s:s,who:who,pts:adj,kind:'out'});
@@ -21635,20 +21641,44 @@ feedCalc=function(g){
      points allowed minus the opponent's offensive rating), in all five sports.
    An opponent with few games behind its rating is trusted less (shrunk toward average); if the ratings have not loaded yet,
    nothing is adjusted. Team profiles saved before this build are reloaded so each game's opponent is known. */
-function mxFresh(k){var p=MX.p[k];return p&&p.v===2&&Date.now()-p.t<10*36e5}
+/* v358: who played in each of a team's last box scores, so an injury that is already in those games is not subtracted a second time.
+   Football: anyone with a passing, rushing, receiving or defensive line. Basketball: 5+ minutes. Hockey: 1+ minute on ice.
+   Stored as ",last|f," keys (same keys as nameKeys). Offensive linemen are not in box scores, so they are never scaled. */
+function mxPlay358(lg,j,id){
+  try{
+    var T=(j&&j.boxscore&&j.boxscore.players)||[],me=null;
+    T.forEach(function(t){if(String(t.team&&t.team.id)===String(id))me=t});if(!me)return null;
+    var seen={},out=[],add=function(a){var n=a&&a.athlete&&a.athlete.displayName;if(!n)return;var k=nameKeys(n)[1];if(k&&!seen[k]){seen[k]=1;out.push(k)}};
+    (me.statistics||[]).forEach(function(cat){
+      var nm=String(cat.name||'').toLowerCase(),A=cat.athletes||[],lab=cat.labels||[];
+      if(lg==='nfl'||lg==='ncaafb'){if(/^(passing|rushing|receiving|defensive)$/.test(nm))A.forEach(add)}
+      else if(lg==='nba'||lg==='ncaamb'){var li=lab.indexOf('MIN');A.forEach(function(a){var st=a.stats||[];if(!st.length||a.didNotPlay)return;if(li>=0&&!(parseFloat(st[li])>=5))return;add(a)})}
+      else if(lg==='nhl'){var ti=lab.indexOf('TOI');A.forEach(function(a){var st=a.stats||[];if(!st.length)return;if(ti>=0&&!(parseInt(String(st[ti]),10)>=1))return;add(a)})}
+    });
+    return out.length>=5?','+out.join(',')+',':null;
+  }catch(e){return null}
+}
+/* how many of the team's last box scores (with player data) the named player was not in; null when there is too little to say */
+function plMiss358(g,s,name){
+  var id=mxIds(g)[s];if(!id)return null;var P=MX.p[g.lg+'|'+id];if(!P||!P.gm)return null;
+  var k=nameKeys(name)[1],n=0,miss=0;
+  P.gm.forEach(function(b){if(!b.pl)return;n++;if(b.pl.indexOf(','+k+',')<0)miss++});
+  return n>=6?{n:n,miss:miss}:null;
+}
+function mxFresh(k){var p=MX.p[k];return p&&p.v===3&&Date.now()-p.t<10*36e5}
 function mxLoadTeam(lg,id){
   var key=lg+'|'+id;
   return tmSched(lg,id).then(function(v){
     var last=v.slice(-10),base='https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg]+'/summary?event=';
     var oid=function(e){var o=e.opp||{};return o.id!=null?String(o.id):''};
-    var P={v:2,t:Date.now(),lg:lg,id:String(id),G:v.length,pf:0,pa:0,n:0,s:{},sch:v.map(function(e){return [oid(e),e.pf,e.pa,e.home?1:0]}),gm:[]};
+    var P={v:3,t:Date.now(),lg:lg,id:String(id),G:v.length,pf:0,pa:0,n:0,s:{},sch:v.map(function(e){return [oid(e),e.pf,e.pa,e.home?1:0]}),gm:[]};
     v.forEach(function(e){P.pf+=e.pf;P.pa+=e.pa});if(P.G){P.pf/=P.G;P.pa/=P.G}
     var i=0;
     var step=function(){
       if(i>=last.length)return Promise.resolve();
       var e=last[i++],cj=S.tbox&&S.tbox[e.id];
       var pr=cj!==undefined&&cj!==null?Promise.resolve(cj):fetch(base+encodeURIComponent(e.id)).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
-      return pr.then(function(j){var b=null;try{b=mxBox(lg,j,id)}catch(x){}if(b)P.gm.push({op:oid(e),pf:e.pf,pa:e.pa,o:b.o,d:b.d})}).then(step);
+      return pr.then(function(j){var b=null;try{b=mxBox(lg,j,id)}catch(x){}if(b)P.gm.push({op:oid(e),pf:e.pf,pa:e.pa,o:b.o,d:b.d,pl:mxPlay358(lg,j,id)})}).then(step);
     };
     return step().then(function(){
       var s=P.s,add=function(k,x){s[k]=(s[k]||0)+(x||0)};
@@ -24025,7 +24055,7 @@ spRows=function(lg,cat){
   e.preview=['The decisive matchup is Wake Forest’s passing game against a Miami secondary that ranks 97th in efficiency per pass and 104th in passing yards allowed. Gio Lopez threw for 312 yards and three touchdowns against Miami in September, and Wake Forest leads the country in offensive efficiency, so the Demon Deacons should stay within a field goal.','Miami gets its best receiver back: Malachi Toney, cleared after ankle surgery, gives Darian Mensah (34 touchdown passes and the nation’s best QBR) his top target again, and Miami averages 42.8 points and 332 passing yards a game.','Miami’s other strength is its run defense (68.6 yards a game allowed), and Wake Forest is without lead back Ty Clark for the season, so Lopez has to carry the offense with his arm and legs.','The case for Miami covering is the first meeting: it won 33-20 while being outgained by only 44 yards, and it is unbeaten in conference play.'];
   e.form=['Wake Forest (11-1) has won nine straight, most recently 31-7 over Duke, and has allowed about nine points a game since the start of October.','Miami (11-1, 9-0 ACC) beat Boston College 45-11; its only loss came at Notre Dame in a game Toney missed.','Gio Lopez has posted a QBR above 83 in eight straight games for Wake Forest.'];
   e.sub=[{out:'Ty Clark',next:'Deuce Lawrence',note:'Lawrence ran for 82 yards in the 31-7 win over Duke; Clark had 591 yards and 11 touchdowns before his season-ending injury'}];
-  e.out=[{kw:['demon deacons'],pos:'RB',n:'Ty Clark',st:'Out'},{kw:['miami hurricanes'],pos:'RB',n:'Marty Brown',st:'Out'},{kw:['miami hurricanes'],pos:'WR',n:'Joshua Moore',st:'Out'}];
+  e.out=[{kw:['demon deacons'],pos:'RB',n:'Ty Clark',st:'Out'},{kw:['miami hurricanes'],pos:'RB',n:'Marty Brown',st:'Out'},{kw:['miami hurricanes'],pos:'WR',n:'Joshua Moore',st:'Out'},{kw:['miami hurricanes'],pos:'WR',n:'Malachi Toney',st:'Back'}];
   C.push(e);
 
   e=XC(['longhorns'],['georgia bulldogs'],'h','h','Georgia -7.5 to -9.5, total 43.5 to 44.5',
@@ -24139,7 +24169,7 @@ setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);s
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
@@ -24186,7 +24216,7 @@ function chgHtml357(g,pa,ph){
   var li=[],row=function(lab,key,extra){
     var v={a:parts.a[key],h:parts.h[key]};if(Math.abs(v.a)<.2&&Math.abs(v.h)<.2)return;
     li.push('<li><b>'+lab+'</b>: '+esc(na)+' '+sg(v.a)+', '+esc(nh)+' '+sg(v.h)+(extra?' <span class="src">'+extra+'</span>':'')+'</li>')};
-  var ex=[];['a','h'].forEach(function(k){var c=whoChg(k);if(c.a.length)ex.push(esc(nm[k])+': '+c.a.slice(0,3).map(esc).join(', ')+' now out');if(c.r.length)ex.push(esc(nm[k])+': '+c.r.slice(0,3).map(esc).join(', ')+' back')});
+  var ex=[];['a','h'].forEach(function(k){var c=whoChg(k);var bo=c.a.filter(function(n){return /\(back\)$/.test(n)}),ou=c.a.filter(function(n){return !/\(back\)$/.test(n)});if(ou.length)ex.push(esc(nm[k])+': '+ou.slice(0,3).map(esc).join(', ')+' now out');if(bo.length)ex.push(esc(nm[k])+': '+bo.slice(0,3).map(function(n){return esc(n.replace(/ \(back\)$/,''))}).join(', ')+' returning');if(c.r.length)ex.push(esc(nm[k])+': '+c.r.slice(0,3).map(esc).join(', ')+' back')});
   row('Players out','inj',ex.length?'('+ex.join('; ')+')':'');
   row('Scoring averages','st','');
   row('Matchup model','mx','');
