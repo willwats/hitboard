@@ -1882,7 +1882,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v349, Dec 4';
+var BUILD='v350, Dec 4';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22091,7 +22091,7 @@ function card316(g,d,budget){
 }
 vGames=function(){
   RC293={};
-  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},sort=S.gsort==='best'?'best':'time';
+  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},sort='time';
   var k0=dayKey(now);
   var lgs=LG.filter(function(l){return !S.gs||S.gs==='all'||S.gs===l[0]});
   var all=[];lgs.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){all.push(g)})});
@@ -22101,20 +22101,14 @@ vGames=function(){
   var fin=sel==='today'?all.filter(function(g){return kind(g)==='final'&&dayKey(g.start)===k0}).sort(function(a,b){return b.start-a.start}):[];
   /* picks: from cache first, then a few new ones per pass, soonest games first */
   var D={};up.forEach(function(g){var d=ddCached(g);if(d===undefined&&budget.n>0){budget.n--;try{d=ddFor(g)}catch(e){d=null}}if(d===undefined)budget.pend++;D[g.id]=d});
-  if(sort==='best'){
-    var gap=function(g){var d=D[g.id];if(!d||!d.pred)return -1;var ln=null;try{ln=lineFor(g)}catch(e){}if(!ln||ln.pts==null)return -.5;var Lm=ln.fav==='h'?ln.pts:-ln.pts;return Math.abs((d.pred.h-d.pred.a)-Lm)};
-    up.sort(function(a,b){return gap(b)-gap(a)||a.start-b.start});
-  }
   var chips='<div class="chips" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'+
-    '<div class="chips" role="group" aria-label="Sort"><button class="chip" data-act="set" data-k="gsort" data-v="time" aria-pressed="'+(sort==='time')+'">By time</button><button class="chip" data-act="set" data-k="gsort" data-v="best" aria-pressed="'+(sort==='best')+'">Best picks</button>'+
-    '<button class="chip" data-act="tab" data-t="scores">Earlier scores</button><button class="chip" data-act="tab" data-t="div">Standings</button></div>';
+    '<div class="chips" role="group" aria-label="More"><button class="chip" data-act="tab" data-t="scores">Earlier scores</button><button class="chip" data-act="tab" data-t="div">Standings</button></div>';
   var h='<h2>Games</h2>'+gsChips()+chips;
   var sec=function(t,n){return '<h3 style="margin:16px 0 8px">'+t+' <span class="src" style="font-weight:400">('+n+')</span></h3>'};
   if(live.length)h+=sec('Live now',live.length)+live.map(function(g){return card316(g)}).join('');
   if(up.length){
     h+=sec(sel==='today'?'Upcoming today':sel==='tomorrow'?'Tomorrow':'Upcoming this week',up.length);
     if(budget.pend)h+='<p class="src" style="margin:-4px 0 8px">Building Hitboard’s picks for '+budget.pend+' more game'+(budget.pend>1?'s':'')+'…</p>';
-    if(sort==='best')h+='<p class="src" style="margin:-4px 0 8px">Biggest gap between Hitboard’s predicted margin (built without the line) and the line first.</p>';
     var show=S.gAll?up:up.slice(0,30),curDay='';
     show.forEach(function(g){
       if(sel==='week'&&sort==='time'){var dk=new Date(g.start).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});if(dk!==curDay){curDay=dk;h+='<div class="dayh256">'+esc(dk)+'</div>'}}
