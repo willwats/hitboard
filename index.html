@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v361, Dec 5';
+var BUILD='v362, Dec 5';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -4417,6 +4417,8 @@ document.addEventListener('click',function(e){
   else if(act==='phk'){S.phk[el.dataset.key]=el.dataset.v;renderSheet()}
   else if(act==='thin'){S.thin=el.dataset.v==='true';render()}
   else if(act==='phcopy'){var tx=phCard();try{navigator.clipboard.writeText(tx).then(function(){el.textContent='Copied'},function(){hbCopyOld(tx);el.textContent='Copied'})}catch(e2){hbCopyOld(tx);el.textContent='Copied'}}
+  else if(act==='phimg'){try{var tl=phCard().split('\n');cardImg362(tl[0],tl[1],tl.slice(2,-1),'hitboard-research-card')}catch(e2){}}
+  else if(act==='pcimg'){try{var cd=el.closest('.card'),ls=(cd?cd.innerText:'').split('\n').map(function(x){return x.trim()}).filter(function(x){return x&&x!=='Share pick as image'}),gg=find(el.dataset.id);cardImg362(gg?gg.an+' at '+gg.hn:'Hitboard pick',gg?fmtTime(gg.start):'',ls.slice(0,16),'hitboard-pick-card')}catch(e2){}}
   else if(act==='hbgo'){S.hbs=el.dataset.lg;S.hbm=el.dataset.m;S.tab='hb';render();scTop()}
   else if(act==='dldeep'){dlogSync(true);render()}
   else if(act==='team'){S.sheet={type:'team',lg:el.dataset.lg,n:el.dataset.n};renderSheet()}
@@ -6322,7 +6324,7 @@ function phPanel(sh){
     var lv=k?defLearn(sh.lg,k,d.op.opp):0;
     h+='<p class="src" style="margin:6px 0 0"><b>Next: '+(sameTm(d.op.g.a,sh.team)?'at':'vs')+' '+esc(d.op.opp)+'</b>, '+esc(gTime(d.op.g))+(dr?'. '+esc(dr.txt):'')+(lv?'. From box scores the app has read, '+esc(d.op.opp)+' has run '+Math.abs(lv).toFixed(1)+'% '+(lv>0?'softer':'tougher')+' than average against this stat':'')+'.</p>';
   }
-  h+='<div class="actions" style="margin-top:6px"><button class="btn" data-act="phcopy">Copy research card</button></div>';
+  h+='<div class="actions" style="margin-top:6px"><button class="btn" data-act="phcopy">Copy research card</button> <button class="btn" data-act="phimg">Share as image</button></div>';
   return h+'<p class="src">Hit rate counts games where he went over or under the line (a tie counts as neither). Under 5 games is marked thin. A past hit rate does not make a future hit.</p></div>';
 }
 var profBody1=profBody;
@@ -6342,6 +6344,28 @@ function phCard(){
 document.addEventListener('change',function(e){
   var t=e.target;if(!t||t.id!=='ph_line')return;var v=parseFloat(t.value);if(isNaN(v))return;S.phLine[t.getAttribute('data-lk')]=v;renderSheet();
 });
+/* v362: share a card as an image. Draws the text on a canvas, then hands it to the phone's share sheet (or downloads it). Nothing is uploaded. */
+function cardImg362(title,sub,lines,name){
+  try{
+    var W=1080,pad=64,fs=40,lh=56,cv=document.createElement('canvas'),cx=cv.getContext('2d');
+    var wrap=function(t,max,font){cx.font=font;var w=String(t).split(/\s+/),o=[],c='';w.forEach(function(x){var tt=c?c+' '+x:x;if(cx.measureText(tt).width>max&&c){o.push(c);c=x}else c=tt});if(c)o.push(c);return o};
+    cv.width=W;cv.height=200;
+    var rows=[];(lines||[]).slice(0,26).forEach(function(l){wrap(l,W-pad*2,'500 '+fs+'px -apple-system,Helvetica,Arial,sans-serif').forEach(function(r,i){rows.push({t:r,i:i})})});
+    var H=pad+60+(sub?lh:0)+24+rows.length*lh+pad+70;cv.width=W;cv.height=H;cx=cv.getContext('2d');
+    cx.fillStyle='#0f1620';cx.fillRect(0,0,W,H);cx.fillStyle='#1e2a3a';cx.fillRect(0,0,W,12);
+    var y=pad+44;cx.fillStyle='#ffffff';cx.font='700 52px -apple-system,Helvetica,Arial,sans-serif';
+    wrap(title,W-pad*2,'700 52px -apple-system,Helvetica,Arial,sans-serif').forEach(function(r){cx.fillStyle='#ffffff';cx.font='700 52px -apple-system,Helvetica,Arial,sans-serif';cx.fillText(r,pad,y);y+=lh});
+    if(sub){cx.fillStyle='#8fa3ba';cx.font='400 34px -apple-system,Helvetica,Arial,sans-serif';cx.fillText(sub,pad,y);y+=lh}
+    y+=16;cx.fillStyle='#e6edf5';cx.font='500 '+fs+'px -apple-system,Helvetica,Arial,sans-serif';
+    rows.forEach(function(r){cx.fillText(r.t,pad+(r.i?24:0),y);y+=lh});
+    cx.fillStyle='#8fa3ba';cx.font='400 30px -apple-system,Helvetica,Arial,sans-serif';cx.fillText('Hitboard · estimates, not advice · picks are made without the betting line',pad,H-pad+8);
+    cv.toBlob(function(b){
+      if(!b)return;var f=null;try{f=new File([b],(name||'hitboard-card')+'.png',{type:'image/png'})}catch(e){}
+      if(f&&navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){navigator.share({files:[f],title:title}).catch(function(){})}
+      else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(name||'hitboard-card')+'.png';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
+    },'image/png');
+  }catch(e){}
+}
 /* small-sample filter on prop lists */
 var pxList0=pxList;
 pxList=function(lg,kd){var r=pxList0(lg,kd);return S.thin?r.filter(function(p){return p.g==null||p.g>=5}):r};
@@ -11750,6 +11774,13 @@ function pbCalc(lg,cat,name,line,opp,full){
   var TG=I.T[R.team]||[],aw=[],al=[];
   all.forEach(function(x){var k=TG.indexOf(x.ent);if(k<1)return;var pv=TG[k-1];if(pv.w==null||x.at-pv.at>14*864e5)return;(pv.w?aw:al).push(x)});
   add('After a team win',aw);add('After a team loss',al);
+  /* v362: rest split. Basketball and hockey: second night of a back-to-back vs 2+ days off. Football: short week (6 days or fewer) vs a normal week or longer. */
+  try{
+    var short362=[],long362=[],hoops362=(lg==='nba'||lg==='nhl'||lg==='ncaamb');
+    all.forEach(function(x){var k=TG.indexOf(x.ent);if(k<1)return;var gp=(x.at-TG[k-1].at)/864e5;if(!(gp>0&&gp<40))return;
+      if(hoops362){(gp<1.6?short362:long362).push(x)}else{(gp<6.5?short362:long362).push(x)}});
+    add(hoops362?'Back-to-back':'Short week',short362);add(hoops362?'At least a day off':'Normal rest or a bye',long362);
+  }catch(e362){}
   R.sp=sp;
   /* teammates: the biggest producers on this team. Missing from the box score = did not play (or had no stat) */
   var tm={},nT=TG.length;
@@ -24169,7 +24200,7 @@ setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);s
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
@@ -24244,7 +24275,7 @@ function chgHtml357(g,pa,ph){
     try{
       if(kind(g)!=='up'||typeof h!=='string')return h;
       var pa=d&&d.pred?d.pred.a:X?X.sa:null,ph=d&&d.pred?d.pred.h:X?X.sh:null;if(pa==null||ph==null)return h;
-      var box=chgHtml357(g,pa,ph);if(!box)return h;
+      var box=chgHtml357(g,pa,ph)+'<div style="margin-top:8px"><button class="btn" data-act="pcimg" data-id="'+esc(g.id)+'">Share pick as image</button></div>';
       var i=h.indexOf('Predicted score</div><div style="font-size:21px;font-weight:800">');if(i<0)return h;
       var j=h.indexOf('</div>',i+'Predicted score</div>'.length);if(j<0)return h;
       j+=6;return h.slice(0,j)+box+h.slice(j);
