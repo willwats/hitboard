@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v369, Dec 6';
+var BUILD='v370, Dec 6';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -3231,7 +3231,7 @@ function renderSheet(){
   else inner=propSheet(propById(s.id));
   var mk='<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true">'+inner+'</div></div>',key=s.type+'|'+(s.id||s.n||s.name||''),old=root.querySelector('.sheet'),st=old?old.scrollTop:0,same=root.__k===key&&!!old;
   if(root.__h===mk&&same)return;
-  root.innerHTML=mk;root.__h=mk;root.__k=key;
+  var _ok=false;try{_ok=same&&patch370(root,mk)}catch(e){_ok=false}if(!_ok)root.innerHTML=mk;root.__h=mk;root.__k=key;
   if(same&&st){var nw=root.querySelector('.sheet');if(nw)nw.scrollTop=st}
   if(s.type==='prop')propOut();
 }
@@ -4210,9 +4210,32 @@ function renderNav(){
 function scY(){return window.pageYOffset||0}
 function scSet(y){window.scrollTo(0,y)}
 function scTop(){scSet(0)}
+/* v370: a redraw changes only the pieces that changed. The rest of the screen (scroll positions, open items, the card you are reading) stays where it is. */
+function morphNode370(p,x,y){
+  if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){p.replaceChild(document.importNode(y,true),x);return}
+  if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;return}
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(x.nodeName)||x.querySelector('input,select,textarea')){p.replaceChild(document.importNode(y,true),x);return}
+  if(x.isEqualNode(y))return;
+  var i,n,aa=x.attributes,ab=y.attributes;
+  var dt=x.nodeName==='DETAILS';
+  for(i=aa.length-1;i>=0;i--){n=aa[i].name;if(dt&&n==='open')continue;if(!y.hasAttribute(n))x.removeAttribute(n)}
+  for(i=0;i<ab.length;i++){n=ab[i].name;if(x.getAttribute(n)!==ab[i].value)x.setAttribute(n,ab[i].value)}
+  morphKids370(x,y);
+}
+function morphKids370(a,b){
+  var ka=a.childNodes,kb=b.childNodes,m=Math.min(ka.length,kb.length),i;
+  for(i=0;i<m;i++)morphNode370(a,ka[i],kb[i]);
+  while(a.childNodes.length>kb.length)a.removeChild(a.lastChild);
+  for(i=m;i<kb.length;i++)a.appendChild(document.importNode(kb[i],true));
+}
+function patch370(root,html){
+  var t=document.createElement('template');t.innerHTML=html;
+  morphKids370(root,t.content);
+  return true;
+}
 function render(){
   var _y=scY(),_h={home:vHome,picks2:vPicks2,players:vPlayers,injuries:vInjuries,results:vResults,games:vGames,scores:vScores,div:vDiv,record:vRecord,props:vProps,parlay:vParlay,picks:vPicks,about:vAbout,more:vMore,builder:vBuilder,hb:vHb,today:vToday}[S.tab](),_v=$('#view');
-  if(_v.__h!==_h){_v.innerHTML=_h;_v.__h=_h}
+  if(_v.__h!==_h){var _ok=false;try{_ok=_v.__tk===S.tab&&patch370(_v,_h)}catch(e){_ok=false}if(!_ok)_v.innerHTML=_h;_v.__h=_h;_v.__tk=S.tab}
   $('#stamp').innerHTML='Feed '+esc(fmtClock(S.feedAt))+'<br>'+(S.live?'live':'snapshot');
   renderNav();updateSlipBar();
   if(_y&&Math.abs(scY()-_y)>2)scSet(_y);
@@ -24545,11 +24568,104 @@ function trkCard365(){
   };
 })();
 
+
+/* v370: Hitboard's suggested props are saved before kickoff, so they stay on the game window while the game is played and after it ends.
+   Before this the list was rebuilt from the upcoming-games slate and DraftKings lines kept only in memory, so it emptied at kickoff or when the app reopened. */
+var PP370={};try{PP370=JSON.parse(localStorage.getItem('hb.pp370')||'{}')||{}}catch(e){PP370={}}
+function pp370Save(){try{var now=Date.now();Object.keys(PP370).forEach(function(k){if(now-PP370[k].at>14*864e5)delete PP370[k]});localStorage.setItem('hb.pp370',JSON.stringify(PP370))}catch(e){}}
+var CAP370=null;
+(function(){
+  var pw0=propWhy185;
+  propWhy185=function(g,o,dir){var W=pw0.apply(this,arguments);try{if(CAP370&&o&&o.r&&o.ln)CAP370.push({o:o,dir:dir,W:W})}catch(e){}return W};
+  var p0=props185;
+  props185=function(g){
+    var q=PP370[g.lg+'|'+g.id],has=q&&q.items&&q.items.length,sd=started370(g);
+    if(sd&&has)return '';
+    var cap=[],prev=CAP370,h;CAP370=cap;
+    try{h=p0.apply(this,arguments)}finally{CAP370=prev}
+    if(cap.length&&(!sd||!has)){try{freeze370(g,cap,sd)}catch(e){}}
+    return h;
+  };
+  var gp0=gameProps307;
+  gameProps307=function(g){
+    var q=PP370[g.lg+'|'+g.id];
+    if(started370(g)&&q&&q.items&&q.items.length)return frzBoard370(g,q);
+    return gp0.apply(this,arguments);
+  };
+  var dl0=dkLoad186;
+  dkLoad186=function(g){var r=dl0.apply(this,arguments);try{Promise.resolve(r).then(function(){setTimeout(frzSweep370,1500)})}catch(e){}return r};
+})();
+/* a game's real state: the live game window builds its pre-game half by pretending the game has not started, so look at the status and not at kind() */
+function rk370(g){var st=g.status;if(st==='closed'||st==='complete'||st==='final')return 'final';if(st==='scheduled'||st==='created')return g.start&&g.start<Date.now()-5*36e5?'final':'up';return g.start&&g.start<Date.now()-7*36e5?'final':'live'}
+function started370(g){var st=g.status;return !!st&&st!=='scheduled'&&st!=='created'}
+function freeze370(g,cap,late){
+  var items=cap.map(function(c){var o=c.o,r=o.r;return {n:r.n,t:r.t,cat:o.cat,ln:o.ln.v,dir:c.dir,ov:o.ln.o==null?null:o.ln.o,un:o.ln.u==null?null:o.ln.u,proj:r.proj,ptx:String(r.projTxt||fmt106(r.proj)),unit:r.unit||'',l:o.gr&&o.gr.letter||'',hit:(c.W.hit||[]).slice(0,4),miss:(c.W.miss||[]).slice(0,3)}});
+  PP370[g.lg+'|'+g.id]={late:late?1:0,at:Date.now(),gid:g.id,lg:g.lg,start:g.start,game:g.a+' @ '+g.h,items:items};
+  pp370Save();
+}
+var FQ370=[],FT370=0;
+function frzSweep370(){
+  try{
+    ['nfl','nba','ncaafb','ncaamb'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
+      if(kind(g)!=='up'||g.start-Date.now()>40*3600e3)return;
+      if(!(S.dk186&&S.dk186[lg+'|'+g.sid]))return;
+      var q=PP370[lg+'|'+g.id];if(q&&Date.now()-q.at<10*60000)return;
+      if(FQ370.indexOf(g)<0)FQ370.push(g);
+    })});
+    if(FQ370.length&&!FT370)FT370=setTimeout(frzStep370,600);
+  }catch(e){}
+}
+function frzStep370(){
+  FT370=0;
+  var g=FQ370.shift();if(!g)return;
+  try{
+    if(Date.now()-HB_LAST_TOUCH<1500){FQ370.unshift(g);FT370=setTimeout(frzStep370,2000);return}
+    if(kind(g)==='up')props185(g);
+  }catch(e){}
+  if(FQ370.length)FT370=setTimeout(frzStep370,500);
+}
+setTimeout(frzSweep370,15000);setInterval(frzSweep370,5*60000);
+function frzStat370(g,t){
+  var v=null;try{v=trkVal185(g,t)}catch(e){}
+  var fin=rk370(g)==='final';
+  if(v==='void')return '<span class="src">Did not play</span>';
+  if(v==null)return '<span class="src">'+(fin?'Final stat not read yet':'Waiting for stats')+'</span>';
+  var ok=t.dir==='Over'?v>t.ln:v<t.ln;
+  if(fin)return '<span class="hrpill '+(ok?'hi':'lo')+'" style="display:inline-block">'+(ok?'Hit':'Missed')+'</span> <span class="src">finished with '+fmt106(v)+'</span>';
+  return '<b>'+fmt106(v)+'</b> <span class="src">so far · '+(t.dir==='Over'?(ok?'already over '+t.ln:'needs '+fmt106(Math.max(0,t.ln-v)+.5)+' more'):(ok?'under '+t.ln+' so far':'already over '+t.ln))+'</span>';
+}
+function frzBoard370(g,q){
+  var kk=kind;kind=function(x){return x&&String(x.id)===String(g.id)?rk370(x):kk(x)};
+  try{return frzBoardIn370(g,q)}finally{kind=kk}
+}
+function frzBoardIn370(g,q){
+  var all=false,lg=g.lg,cats=[];try{cats=pbCats(lg)||[]}catch(e){}
+  var has={};q.items.forEach(function(x){has[x.cat]=1});
+  var cl=cats.filter(function(c){return has[c[0]]});
+  var cur=S.gpc&&S.gpc[lg];if(!has[cur])cur=cl.length?cl[0][0]:q.items[0].cat;
+  var label=function(c){var x=cats.filter(function(y){return y[0]===c})[0];return x?x[1]:c};
+  if(rk370(g)==='live'){try{gbxEnsure(g)}catch(e){}}
+  var L=(all?q.items:q.items.filter(function(x){return x.cat===cur})).map(function(x){var id=lg+'|'+g.id+'|'+normName(x.n)+'|'+x.cat;return {x:x,id:id,t:TRK185[id]}});
+  L.sort(function(a,b){return (b.t?1:0)-(a.t?1:0)});
+  var h='';
+  if(!all)h+='<div class="dd-h" style="font-size:15px;margin-top:4px">Props for this game</div><div class="chips" role="group" aria-label="Stat" style="margin:6px 0 8px">'+cl.map(function(c){return '<button class="chip" data-act="gpc307" data-lg="'+lg+'" data-v="'+esc(c[0])+'" aria-pressed="'+(c[0]===cur)+'">'+esc(c[1])+'</button>'}).join('')+'</div>';
+  h+='<p class="src" style="margin:0 0 6px">'+(q.late?'Props Hitboard suggested for this game, saved after kickoff, so a line may have moved.':'Props Hitboard suggested before kickoff, at DraftKings’ lines.')+(rk370(g)==='final'?' The result is beside each one.':' The live number is beside each one.')+' Tap one for why, and Track it to follow it here and in My bets.</p>';
+  h+='<div class="card" style="padding:4px 12px">'+L.map(function(z){
+    var x=z.x,t=z.t,tt=t||{id:z.id,gid:g.id,lg:lg,n:x.n,t:x.t,cat:x.cat,ln:x.ln,dir:x.dir};
+    var st=t&&t.res?trkStatus185(g,t):frzStat370(g,tt);
+    var od=x.dir==='Over'&&x.ov!=null?' '+(x.ov>0?'+':'')+x.ov:x.dir==='Under'&&x.un!=null?' '+(x.un>0?'+':'')+x.un:'';
+    return '<details data-p185="'+esc(z.id)+'"'+(S.p185o&&S.p185o[z.id]?' open':'')+' style="border-top:1px solid var(--line)"><summary style="cursor:pointer;padding:8px 0;list-style:none"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><b>'+(t?'★ ':'')+esc(x.n)+'</b> <span class="src">'+esc(x.t)+' · '+esc(label(x.cat))+'</span><div style="margin-top:2px"><b>'+x.dir+' '+x.ln+'</b> <span class="src">DraftKings'+od+' · projected '+esc(x.ptx)+' '+esc(x.unit)+'</span></div><div style="margin-top:3px">'+st+'</div></div>'+(x.l?'<span style="flex:none">'+grPill(x.l)+'</span>':'')+'</div></summary>'+
+      '<div style="padding:0 0 10px"><div class="src"><b>Why it can hit</b></div><ul class="pts" style="margin:2px 0 6px">'+(x.hit&&x.hit.length?x.hit.map(function(a){return '<li>'+esc(a)+'</li>'}).join(''):'<li>No strong reason beyond the projection.</li>')+'</ul><div class="src"><b>Why it can miss</b></div><ul class="pts" style="margin:2px 0 6px">'+(x.miss&&x.miss.length?x.miss.map(function(a){return '<li>'+esc(a)+'</li>'}).join(''):'<li>Nothing stands out against it.</li>')+'</ul>'+
+      '<div class="actions" style="margin-top:6px"><button class="btn'+(t?' primary':'')+'" data-act="trk185" data-id="'+esc(z.id)+'" data-n="'+esc(x.n)+'" data-t="'+esc(x.t)+'" data-cat="'+esc(x.cat)+'" data-ln="'+x.ln+'" data-dir="'+x.dir+'" data-gid="'+esc(g.id)+'" data-proj="'+(typeof x.proj==='number'?x.proj:'')+'" data-ptx="'+esc(x.ptx)+'" data-unit="'+esc(x.unit)+'" data-l="'+esc(x.l)+'" style="padding:6px 10px;font-size:13px">'+(t?'★ Tracking · tap to stop':'☆ Track this prop')+'</button><button class="btn" data-act="pfopen" data-n="'+esc(x.n)+'" data-lg="'+lg+'" data-team="'+esc(x.t)+'" style="padding:6px 10px;font-size:13px">Game log</button></div></div></details>';
+  }).join('')+'</div>';
+  return h;
+}
+
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={369:'You can now Track any recommended prop without adding it to the slip. Look for the Track button on prop cards and the player sheet. Tracked props show your projection next to the live number and are listed under My bets.',367:'Tapping a prop in Best bets or in a parlay now opens that player’s sheet at that line instead of the whole game.',365:'Best bets, Parlays now has a picker: best prop parlays, best spread parlays, or the best 3 mixes. Hot, Cold and Trending tags use one set of symbols on every screen.',364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={370:'Your suggested props now stay on the game window after kickoff and after the game, with the live number beside each one, and tapping a card opens it so you can Track it. Screens also redraw in place, so a background load no longer scrolls or resets what you are looking at.',369:'You can now Track any recommended prop without adding it to the slip. Look for the Track button on prop cards and the player sheet. Tracked props show your projection next to the live number and are listed under My bets.',367:'Tapping a prop in Best bets or in a parlay now opens that player’s sheet at that line instead of the whole game.',365:'Best bets, Parlays now has a picker: best prop parlays, best spread parlays, or the best 3 mixes. Hot, Cold and Trending tags use one set of symbols on every screen.',364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
