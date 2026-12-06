@@ -11910,6 +11910,7 @@ var propSheet124=propSheet;
 propSheet=function(p){return S.sheet&&S.sheet.type==='pbk'?pbSheet(S.sheet):propSheet124(p)};
 document.addEventListener('click',function(e){
   var el=e.target&&e.target.closest?e.target.closest('[data-act="pbk"],[data-act="pbstep"]'):null;if(!el)return;
+  if(e.target.closest('[data-act="trk185"]'))return; /* the Track button inside a prop card is its own tap */
   e.stopImmediatePropagation();e.preventDefault();
   var d=el.dataset;
   if(d.act==='pbk'){
@@ -15740,7 +15741,7 @@ document.addEventListener('click',function(e){
   var d=el.dataset,id=d.id;
   if(TRK185[id])delete TRK185[id];
   else{var g=null;Object.keys(S.feed).forEach(function(lg){(S.feed[lg]||[]).forEach(function(x){if(String(x.id)===String(d.gid))g=x})});
-    TRK185[id]={id:id,gid:d.gid,lg:g?g.lg:id.split('|')[0],n:d.n,t:d.t,cat:d.cat,ln:parseFloat(d.ln),dir:d.dir,start:g?g.start:Date.now(),game:g?(g.a+' @ '+g.h):'',at:Date.now()}}
+    TRK185[id]={id:id,gid:d.gid,lg:g?g.lg:id.split('|')[0],n:d.n,t:d.t,cat:d.cat,ln:parseFloat(d.ln),dir:d.dir,start:g?g.start:Date.now(),game:g?(g.a+' @ '+g.h):'',at:Date.now(),proj:d.proj!==undefined&&d.proj!==''&&isFinite(+d.proj)?+d.proj:null,ptx:d.ptx||'',unit:d.unit||'',l:d.l||''}}
   trk185Save();try{_usrAt=Date.now()}catch(x){}if(S.sheet)renderSheet();else render();
 },true);
 /* tracked props in Results, beside the app's own record */
@@ -24426,11 +24427,129 @@ function pqHtml365(kind){
     }catch(e){return h}
   };
 })();
+
+/* v368: any prop Hitboard recommends can be tracked without adding it to the slip. A Track button sits on the Best bets prop card, the Props board card
+   and the player sheet. The tracked prop keeps Hitboard's projection and grade, and every place that lists tracked props (the game window's
+   "Your bets on this game", My bets > "Props you are tracking") now shows the projection next to the live number. */
+function trkBtn365(lg,o,cat,dir,big){
+  try{
+    if(!o||!o.r||!o.ln||!(o.ln.v>0))return '';
+    var gid=feedGidFor(lg,o.r.t);if(!gid)return '';var g=find(gid);if(!g||kind(g)==='final')return '';
+    var G=o.gr;if(!G){try{G=gradeBest(lg,cat||o.cat,o.r,o)}catch(e){G=null}}
+    var d=dir||(G&&G.dir)||(typeof o.r.proj==='number'?(o.r.proj>=o.ln.v?'Over':'Under'):'Over');
+    var oo={r:o.r,cat:cat||o.cat},id=trkId185(g,oo),t=TRK185[id];
+    return '<button class="btn'+(t?' primary':'')+'" style="flex:none;padding:'+(big?'9px 14px':'6px 10px')+';font-size:'+(big?'14':'12.5')+'px" data-act="trk185" data-id="'+esc(id)+'" data-n="'+esc(o.r.n)+'" data-t="'+esc(o.r.t)+'" data-cat="'+esc(oo.cat)+'" data-ln="'+o.ln.v+'" data-dir="'+d+'" data-gid="'+esc(g.id)+'" data-proj="'+(typeof o.r.proj==='number'?o.r.proj:'')+'" data-ptx="'+esc(o.r.projTxt||'')+'" data-unit="'+esc(o.r.unit||'')+'" data-l="'+esc(G&&G.letter||'')+'">'+(t?'★ Tracking · tap to stop':'☆ Track this prop')+'</button>';
+  }catch(e){return ''}
+}
+(function(){
+  /* projection and grade for props that were tracked by adding them to the slip */
+  var tf0=trkFromProp298;
+  trkFromProp298=function(x){
+    var id=tf0.apply(this,arguments);
+    try{var t=TRK185[id];if(t&&t.proj==null&&x.o&&x.o.r&&typeof x.o.r.proj==='number'){t.proj=x.o.r.proj;t.ptx=x.o.r.projTxt||'';t.unit=x.o.r.unit||'';t.l=x.l||''}}catch(e){}
+    return id;
+  };
+  /* Best bets prop card: Track beside Add */
+  var bp0=bbProp328;
+  bbProp328=function(x){
+    var it=bp0.apply(this,arguments);
+    try{var b0=it.btn,tb=trkBtn365(x.lg,x.o,x.cat,x.dir);if(tb)it.btn=function(){return tb+b0()}}catch(e){}
+    return it;
+  };
+  /* projection beside the live number */
+  var ts0=trkStatus185,tsIn=false;
+  trkStatus185=function(g,t){
+    if(tsIn)return ts0.apply(this,arguments);
+    var h;tsIn=true;try{h=ts0.apply(this,arguments)}finally{tsIn=false}
+    try{
+      if(t&&t.proj!=null&&isFinite(t.proj))
+        h+='<div class="src" style="margin-top:2px">Hitboard projected <b>'+esc(t.ptx||fmt106(t.proj))+'</b>'+(t.unit&&!/[a-z]/i.test(String(t.ptx||''))?' '+esc(t.unit):'')+(t.l?' · '+esc(t.l):'')+'</div>';
+    }catch(e){}
+    return h;
+  };
+  /* Props board card: Track beside the DraftKings link */
+  var pc1=pbCard;
+  pbCard=function(o){
+    var h=pc1.apply(this,arguments);
+    try{
+      var tb=trkBtn365(o.r.lg||o.lg||S.sport,o,o.cat||(S.bc),null,false);
+      if(!tb)return h;
+      var a='<div style="margin-top:8px"><a class="btn"',i=h.lastIndexOf(a);
+      if(i>=0)return h.slice(0,i)+'<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+tb+'<a class="btn"'+h.slice(i+a.length);
+      var k=h.lastIndexOf('</div>');return k<0?h:h.slice(0,k)+'<div style="margin-top:8px">'+tb+'</div>'+h.slice(k);
+    }catch(e){return h}
+  };
+  /* player sheet: a Track button under the signals */
+  var ps1=pbSheet;
+  pbSheet=function(s){
+    var h=ps1.apply(this,arguments);
+    try{
+      var o=null;pbRows(s.lg,s.cat).forEach(function(q){if(!o&&normName(q.r.n)===normName(s.n))o=q});
+      if(!o)return h;
+      var oo={r:o.r,gr:o.gr,cat:s.cat,ln:{v:s.line,base:o.ln&&o.ln.base}};
+      var tb=trkBtn365(s.lg,oo,s.cat,o.gr&&o.gr.dir||null,true);if(!tb)return h;
+      var sec='<div class="card" style="padding:12px;margin:10px 0"><b>Follow this prop</b><p class="src" style="margin:4px 0 8px">Track it without adding it to your slip. It is listed on this game and under My bets with your projection beside the live number, then marked hit or missed.</p>'+tb+'</div>';
+      var i=h.indexOf('<h3');return i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
+    }catch(e){return h}
+  };
+  /* My bets: load the box score for tracked games that are underway or just finished, and refresh live ones */
+  var tb1=trackBody;
+  function trkGames365(){
+    var out=[];Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t.res)return;var g=find(t.gid);if(g&&kind(g)!=='up'&&out.indexOf(g)<0)out.push(g)});
+    return out;
+  }
+  trackBody=function(){
+    try{trkGames365().forEach(function(g){gbxEnsure(g)})}catch(e){}
+    return tb1.apply(this,arguments);
+  };
+  setInterval(function(){try{
+    if(document.hidden||S.sheet)return;
+    var L=trkGames365().filter(function(g){return kind(g)==='live'});if(!L.length)return;
+    L.forEach(function(g){gbxEnsure(g,true)});
+    setTimeout(function(){try{if(!S.sheet&&!document.hidden&&S.tab==='picks'&&S.mbv!=='rec')render()}catch(e){}},4000);
+  }catch(e){}},45000);
+})();
+
+
+/* v368: My bets > My slip and bets opens with the props you are tracking: your projection, the line, the live number, then hit or missed. */
+function trkCard365(){
+  var ts=Object.keys(TRK185).map(function(k){return TRK185[k]});
+  if(!ts.length)return '';
+  var open=ts.filter(function(t){return !t.res}).sort(function(a,b){return a.start-b.start}),done=ts.filter(function(t){return t.res&&t.res!=='void'}).sort(function(a,b){return b.start-a.start}).slice(0,6);
+  var hit=ts.filter(function(t){return t.res==='hit'}).length,miss=ts.filter(function(t){return t.res==='miss'}).length,loading=false;
+  var row=function(t){
+    var g=find(t.gid);if(!g)return '';
+    if(!t.res&&kind(g)!=='up'){try{gbxEnsure(g);var b=S.gbx[g.id];if(!b||b.st==='load')loading=true}catch(e){}}
+    var st='';try{st=trkStatus185(g,t)}catch(e){}
+    var cat=SIM_LAB276&&SIM_LAB276[t.cat]||t.cat;
+    return '<div style="border-top:1px solid var(--line);padding:9px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div data-act="fgame" data-id="'+esc(g.id)+'" style="min-width:0;cursor:pointer"><b>'+esc(t.n)+'</b> <span class="src">'+esc(t.t||'')+' · '+esc(String(cat).toLowerCase())+'</span><div><b>'+esc(t.dir)+' '+esc(t.ln)+'</b> <span class="src">'+esc(t.game||'')+' · '+esc(gTime(g))+'</span></div></div>'+
+      (t.l?'<span style="flex:none">'+grPill(t.l)+'</span>':'')+'</div><div style="margin-top:3px">'+st+'</div>'+
+      (t.res?'':'<div style="margin-top:4px"><button class="btn" style="padding:3px 8px;font-size:12px" data-act="trk185" data-id="'+esc(t.id)+'" data-gid="'+esc(t.gid)+'">Stop tracking</button></div>')+'</div>';
+  };
+  var h='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Props you are tracking</b><span class="src">'+open.length+' open · '+hit+' hit · '+miss+' missed</span></div>';
+  if(open.length)h+=open.map(row).join('');
+  if(done.length)h+='<div class="src" style="margin-top:10px"><b>Finished</b></div>'+done.map(row).join('');
+  if(loading&&!trkCard365._t){trkCard365._t=setTimeout(function(){trkCard365._t=0;try{if(!S.sheet&&S.tab==='picks'&&S.mbv!=='rec')render()}catch(e){}},3500)}
+  return h+'<div class="src" style="margin-top:8px">Track any prop from its card or sheet. Live numbers refresh about every 45 seconds while this screen is open.</div></div>';
+}
+(function(){
+  var vp1=vPicks;
+  vPicks=function(){
+    var h=vp1.apply(this,arguments);
+    try{
+      if(S.mbv==='rec')return h;
+      var c=trkCard365();if(!c)return h;
+      var m=h.indexOf('</div>',h.indexOf('aria-label="View"'));
+      return m>=0?h.slice(0,m+6)+c+h.slice(m+6):h+c;
+    }catch(e){return h}
+  };
+})();
+
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={367:'Tapping a prop in Best bets or in a parlay now opens that player’s sheet at that line instead of the whole game.',365:'Best bets, Parlays now has a picker: best prop parlays, best spread parlays, or the best 3 mixes. Hot, Cold and Trending tags use one set of symbols on every screen.',364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={368:'You can now Track any recommended prop without adding it to the slip. Look for the Track button on prop cards and the player sheet. Tracked props show your projection next to the live number and are listed under My bets.',367:'Tapping a prop in Best bets or in a parlay now opens that player’s sheet at that line instead of the whole game.',365:'Best bets, Parlays now has a picker: best prop parlays, best spread parlays, or the best 3 mixes. Hot, Cold and Trending tags use one set of symbols on every screen.',364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
