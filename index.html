@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v372, Dec 6';
+var BUILD='v373, Dec 6';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22985,7 +22985,7 @@ function bbParlays330(top){
 }
 function vBest328(){
   RC293={};_simWait293=false;
-  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},k0=dayKey(now),only=S.bbk||'all',B=gradeRank('B-'),C=gradeRank('C+');
+  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},k0=dayKey(now),only=S.bbk||'all',B=gradeRank('B-'),C=gradeRank('C+'),pass373=0;
   var lgs=LG.filter(function(l){return !S.gs||S.gs==='all'||S.gs===l[0]});
   var up=[];lgs.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){if(kind(g)==='up')up.push(g)})});
   up=up.filter(function(g){return sel==='today'?dayKey(g.start)===k0:sel==='tomorrow'?dayKey(g.start)===dayKey(now+864e5):g.start<now+7*864e5}).sort(function(a,b){return a.start-b.start});
@@ -22995,7 +22995,7 @@ function vBest328(){
     if(d===undefined){budget.pend++;return}
     var b=d&&d.best;if(!b||b.score==null)return;
     var it;try{it=bbGame328(g,d,b)}catch(e){return}
-    var r=gradeRank(it.l);if(r>=B)top.push(it);else if(r>=C)close.push(it);
+    var r=gradeRank(it.l);if(r>=B)top.push(it);else if(r>=C)close.push(it);else pass373++;
   });
   if(only!=='game'){
     var P=[],pl={},pg={};try{P=propBets293(T)||[]}catch(e){}
@@ -23010,24 +23010,25 @@ function vBest328(){
     });
   }
   var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||c.sum-a.sum||a.g.start-c.g.start};top.sort(by);close.sort(by);
+  var PB373=gradeRank('B'),plays=top.filter(function(x){return gradeRank(x.l)>=PB373}),leans=top.filter(function(x){return gradeRank(x.l)<PB373}).concat(close);leans.sort(by);
   var chips=function(k,list,cur){return '<div class="chips" role="group">'+list.map(function(m){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'};
   var h='<h2>Best bets</h2>'+gsChips()+chips('gd',[['today','Today'],['tomorrow','Tomorrow'],['week','This week']],sel)+chips('bbk',[['all','All bets'],['game','Game lines'],['prop','Props'],['parl','Parlays']],only);
   if(only!=='parl'&&only!=='prop')h+=bbRec353();
   if(only==='parl')h+=bbParlays330(top);
-  else h+='<p class="src" style="margin:4px 0 10px">Hitboard’s strongest bets, best first, and why. Only B- or better is listed.</p>';
+  else h+='<p class="src" style="margin:4px 0 10px">Plays are bets graded B or better, best first, with why. B- and C+ are leans, folded below. Anything lower is a pass.</p>'+(only!=='prop'||plays.length||leans.length?'<div class="facts"><span>Plays <b>'+plays.length+'</b></span><span>Leans <b>'+leans.length+'</b></span>'+(only!=='prop'?'<span>Games passed <b>'+pass373+'</b></span>':'')+'</div>':'');
   if(only==='parl'){}
-  else if(top.length){
-    var n=S.bbAll?top.length:Math.min(top.length,_bb328.n);
-    h+=top.slice(0,n).map(bbCard328).join('');
-    if(top.length>_bb328.n)h+='<div style="margin:6px 0 12px"><button class="btn" data-act="set" data-k="bbAll" data-v="'+(S.bbAll?'':'1')+'">'+(S.bbAll?'Show the top '+_bb328.n:'Show all '+top.length)+'</button></div>';
-  }else if(!budget.pend)h+='<div class="card empty">'+(up.length?'Nothing graded B- or better for this selection yet. Try This week, another sport, or tap Refresh on Games.':'No upcoming games for this selection. Try another day or sport.')+'</div>';
+  else if(plays.length){
+    var n=S.bbAll?plays.length:Math.min(plays.length,_bb328.n);
+    h+=plays.slice(0,n).map(bbCard328).join('');
+    if(plays.length>_bb328.n)h+='<div style="margin:6px 0 12px"><button class="btn" data-act="set" data-k="bbAll" data-v="'+(S.bbAll?'':'1')+'">'+(S.bbAll?'Show the top '+_bb328.n:'Show all '+plays.length)+'</button></div>';
+  }else if(!budget.pend)h+='<div class="card empty">'+(up.length?'No plays right now: nothing here is graded B or better, so passing is the play. '+(leans.length?'The leans below are close, but not strong enough. ':'')+'Try This week or another sport.':'No upcoming games for this selection. Try another day or sport.')+'</div>';
   if(budget.pend||_simWait293)h+='<p class="src" style="margin:4px 0 8px">Grading '+(budget.pend?budget.pend+' more game'+(budget.pend>1?'s':''):'more props')+'…</p>';
-  if(close.length&&only!=='parl')h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Close calls, graded C+ ('+close.length+')</summary><div style="margin-top:8px">'+close.slice(0,15).map(bbCard328).join('')+'</div></details>';
+  if(leans.length&&only!=='parl')h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Leans, graded B- or C+ ('+leans.length+')</summary><div style="margin-top:8px">'+leans.slice(0,15).map(bbCard328).join('')+'</div></details>';
   h+='<p class="src" style="margin:10px 0 0">'+(only==='parl'?'To build your own, tap + Add on any bets in All bets':'For ready-made 3-leg parlays, tap Parlays above. To build your own, tap + Add on any bets')+'; the slip sends them all to DraftKings at once.</p>';
   h+='<details style="margin-top:14px"><summary class="src" style="cursor:pointer">How Hitboard picks these</summary><ul class="pts" style="margin:6px 0 0">'+
     '<li>Game lines: Hitboard predicts the score on its own (the matchup, who is playing, weather, what it has learned this season), never from the betting line. The grade is how far that score is from DraftKings’ line, adjusted for the price.</li>'+
     '<li>Props: each player is simulated 10,000 times against tonight’s defense and lineups. A prop is listed only when DraftKings has posted the line, with at most one per player and two per game.</li>'+
-    '<li>Grades run A+ to F; B- and up is a bet worth considering. “Needs” is the win rate the price requires to break even.</li>'+
+    '<li>Grades run A+ to F. B or better is a play, B- and C+ are leans, anything lower is a pass. “Needs” is the win rate the price requires to break even.</li>'+
     '<li>No bet is guaranteed. Edges against the line are usually smaller than they look.</li></ul></details>';
   retry293('best',budget.pend);
   return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
@@ -24812,6 +24813,39 @@ function ddGame370(g){
   vBest328=function(){var h=vbb0.apply(this,arguments);try{var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+ddSw370()+h.slice(i+5):ddSw370()+h}catch(e){return h}};
 })();
 
+/* v373: Plays / Leans / Pass, and a check in Results that the grades really sort picks. B or better = play, B- and C+ = lean, lower = pass. */
+function tier373(l){var r=gradeRank(l);return r>=gradeRank('B')?'play':r>=gradeRank('C+')?'lean':'pass'}
+function calib373(){
+  var A=[],L=[];
+  try{A=ANG.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')}).concat((S.auto||[]).filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')}))}catch(e){}
+  try{L=(S.log||[]).filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')})}catch(e){}
+  var all=A.concat(L),live=all.filter(function(x){return !x.grb}),past=all.length-live.length;
+  var T={play:{n:0,w:0},lean:{n:0,w:0},pass:{n:0,w:0}};
+  live.forEach(function(x){var t=T[tier373(x.gr)];t.n++;if(x.res==='W')t.w++});
+  return {T:T,past:past,live:live.length};
+}
+function calibHtml373(){
+  var c=calib373(),T=c.T,BE=.524,MIN=20;
+  var rd=function(t){if(t.n<MIN)return 'Too few';var h=t.w/t.n;return h>=BE+.03?'Above':h<BE-.03?'Below':'Even'};
+  var row=function(nm,t){return '<tr><td>'+nm+'</td><td>'+t.n+'</td><td>'+(t.n?pct1(t.w/t.n):'—')+'</td><td>'+rd(t)+'</td></tr>'};
+  var p=T.play,l=T.lean,v='';
+  if(p.n>=MIN&&l.n>=MIN)v=p.w/p.n>l.w/l.n?'Plays are hitting more often than leans, so the grades are sorting picks the right way.':'Plays are not hitting more often than leans yet, so the grades are not separating picks. Treat grades as a guide, not a promise.';
+  else v='Not enough graded picks yet. Once Plays and Leans each have about '+MIN+', this says whether a higher grade really hits more.';
+  return '<h3>Do the grades work?</h3><div class="tblwrap"><table><thead><tr><th>Grade</th><th>Graded</th><th>Hit</th><th>vs '+pct1(BE)+'</th></tr></thead><tbody>'+
+    row('Plays (B or better)',T.play)+row('Leans (B-, C+)',T.lean)+row('Pass (C or lower)',T.pass)+'</tbody></table></div><p class="src" style="margin:6px 0 10px">'+v+' Props and game picks together, graded when they were made. Break-even at a standard price is '+pct1(BE)+'; a group needs about '+MIN+' graded picks before “Above” or “Below” means much.'+(c.past?' '+c.past+' older pick'+(c.past>1?'s were':' was')+' graded after the fact and are left out here; they are in the tables below.':'')+'</p>';
+}
+(function(){
+  var vr=vResults;
+  vResults=function(){
+    var h=vr.apply(this,arguments);
+    try{
+      if(h.indexOf('Do the grades work?')>=0)return h;
+      var t=calibHtml373(),i=h.indexOf('<h2>Results</h2>');
+      if(i>=0)h=h.slice(0,i+16)+t+h.slice(i+16);else h=t+h;
+    }catch(e){}
+    return h;
+  };
+})();
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
