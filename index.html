@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v371, Dec 6';
+var BUILD='v372, Dec 6';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -11933,7 +11933,7 @@ var propSheet124=propSheet;
 propSheet=function(p){return S.sheet&&S.sheet.type==='pbk'?pbSheet(S.sheet):propSheet124(p)};
 document.addEventListener('click',function(e){
   var el=e.target&&e.target.closest?e.target.closest('[data-act="pbk"],[data-act="pbstep"]'):null;if(!el)return;
-  if(e.target.closest('[data-act="trk185"]'))return; /* the Track button inside a prop card is its own tap */
+  if(e.target.closest('[data-act="trk185"],[data-act="dd370t"],[data-act="dd370set"]'))return; /* the Track button and the Show more link inside a prop card are their own taps */
   e.stopImmediatePropagation();e.preventDefault();
   var d=el.dataset;
   if(d.act==='pbk'){
@@ -24662,11 +24662,161 @@ function frzBoardIn370(g,q){
   return h;
 }
 
+
+/* v372: Quick and Deep. Quick shows the pick, the line, the grade and the one reason that matters. Deep adds the analysis behind it: the last
+   five games against the line, the range of his results, splits, teammates in or out, and why it can hit or miss. The choice is saved on the
+   phone, and any single card can be opened or closed on its own. */
+var DD370=(function(){try{return localStorage.getItem('hb.dd370')==='deep'?'deep':'quick'}catch(e){return 'quick'}})();
+var DDC370={};
+function ddOpen370(id){return DDC370[id]!=null?DDC370[id]:DD370==='deep'}
+function ddSw370(){return '<div class="chips dd370-sw" role="group" aria-label="Detail"><span>Detail</span><button class="chip" data-act="dd370set" data-v="quick" aria-pressed="'+(DD370==='quick')+'">Quick</button><button class="chip" data-act="dd370set" data-v="deep" aria-pressed="'+(DD370==='deep')+'">Deep</button></div>'}
+function ddTg370(id,open){return '<div class="dd370-tg"><button data-act="dd370t" data-id="'+esc(id)+'">'+(open?'Show less ▴':'Show more ▾')+'</button></div>'}
+(function(){
+  try{var st=document.createElement('style');st.textContent=[
+    '.dd370-sw{align-items:center;margin:6px 0 8px}.dd370-sw>span{font-size:12px;color:var(--muted);margin-right:2px}',
+    '.dd370-x{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px;line-height:1.45}',
+    '.dd370-h{font-weight:700;font-size:12.5px;margin:10px 0 4px}',
+    '.dd370-bars{position:relative;display:flex;align-items:flex-end;gap:6px;height:56px;margin:6px 0 18px}',
+    '.dd370-bars div{flex:1;background:var(--muted);opacity:.5;border-radius:3px 3px 0 0;position:relative;min-height:6px}',
+    '.dd370-bars div.hit{background:#1a8d5a;opacity:1}',
+    '.dd370-bars div span{position:absolute;top:100%;left:0;right:0;text-align:center;font-size:10.5px;color:var(--muted);margin-top:2px}',
+    '.dd370-bars i{position:absolute;left:0;right:0;border-top:1px dashed var(--ink);opacity:.7;pointer-events:none}',
+    '.dd370-r{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.dd370-r span:first-child{color:var(--muted)}.dd370-r span:last-child{text-align:right}',
+    '.dd370-tg{text-align:right;margin-top:2px}.dd370-tg button{background:none;border:0;color:var(--muted);font-size:12.5px;padding:6px 0 0;cursor:pointer}',
+    '.dd370-x ul{margin:2px 0 4px;padding-left:18px}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+  document.addEventListener('click',function(e){
+    var el=e.target&&e.target.closest?e.target.closest('[data-act="dd370set"],[data-act="dd370t"]'):null;if(!el)return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(el.dataset.act==='dd370set'){DD370=el.dataset.v==='deep'?'deep':'quick';DDC370={};try{localStorage.setItem('hb.dd370',DD370)}catch(e2){}}
+    else{var id=el.dataset.id;DDC370[id]=!ddOpen370(id)}
+    try{if(S.sheet)renderSheet();else render()}catch(e3){}
+  },true);
+})();
+var DDP370={},DDK370='';
+function ddGameFor370(lg,team){
+  var L=(S.feed[lg]||[]).filter(function(g){return (g.a===team||g.h===team)&&kind(g)==='up'}).sort(function(a,b){return a.start-b.start});
+  return L[0]||null;
+}
+function ddProp370(o){
+  var r=o.r,lg=r.lg,cat=o.cat,line=o.ln&&o.ln.v,dir=(o.gr&&o.gr.dir)||'Over';
+  var key=lg+'|'+cat+'|'+normName(r.n)+'|'+line+'|'+dir,sig=(S.dlV||0)+'|'+S.feedAt;
+  if(DDK370!==sig){DDP370={};DDK370=sig}
+  if(DDP370[key]!==undefined)return DDP370[key];
+  var h='',R=null;
+  try{R=pbCalc(lg,cat,r.n,line,o.opp,true)}catch(e){}
+  var under=dir==='Under',ok=function(a){return under?a<line:a>line};
+  if(R&&R.all&&R.all.length&&line!=null){
+    var v=R.all.slice(0,5).map(function(x){return x.v[R.i]}).reverse(),mx=Math.max.apply(null,v.concat([line]))||1;
+    h+='<div class="dd370-h">Last '+v.length+' games against the line of '+line+'</div><div class="dd370-bars">'+v.map(function(a){return '<div class="'+(ok(a)?'hit':'')+'" style="height:'+Math.max(8,Math.round(a/mx*100))+'%"><span>'+fmt106(a)+'</span></div>'}).join('')+'<i style="bottom:'+Math.round(line/mx*100)+'%"></i></div>';
+    var all=R.all.map(function(x){return x.v[R.i]}).sort(function(a,b){return a-b}),n=all.length,hits=all.filter(ok).length;
+    if(n>=6){var q=function(p){return all[Math.min(n-1,Math.max(0,Math.round((n-1)*p)))]};
+      h+='<div class="dd370-h">How steady he is</div><div>Most games land between <b>'+fmt106(q(.1))+'</b> and <b>'+fmt106(q(.9))+'</b>, with a middle of <b>'+fmt106(q(.5))+'</b>. '+(under?'Under':'Over')+' '+line+' in <b>'+hits+' of '+n+'</b> games this season.</div>'}
+    if(R.sp&&R.sp.length){
+      h+='<div class="dd370-h">Splits</div>'+R.sp.slice(0,5).map(function(x){var c=under?x.h.u:x.h.o;return '<div class="dd370-r"><span>'+esc(x.label)+' <span class="src">('+x.n+')</span></span><span>'+fmt106(x.avg)+' avg · '+(under?'under':'over')+' '+c+' of '+x.n+'</span></div>'}).join('');
+    }
+    if(R.tm&&R.tm.length){
+      h+='<div class="dd370-h">With and without teammates</div>'+R.tm.slice(0,3).map(function(t){return '<div class="dd370-r"><span>'+esc(t.n)+(t.out?' <span class="tag warn" style="font-size:10px;padding:1px 6px">out now</span>':'')+'</span><span>without: '+fmt106(t.wo.avg)+' ('+t.wo.n+' g) · with: '+fmt106(t.wi.avg)+' ('+t.wi.n+' g)</span></div>'}).join('');
+    }
+  }
+  try{
+    var gm=ddGameFor370(lg,r.t);
+    if(gm){var W=propWhy185(gm,o,dir);
+      if(W&&W.hit&&W.hit.length)h+='<div class="dd370-h">Why it can hit</div><ul>'+W.hit.slice(0,4).map(function(a){return '<li>'+esc(a)+'</li>'}).join('')+'</ul>';
+      if(W&&W.miss&&W.miss.length)h+='<div class="dd370-h">Why it can miss</div><ul>'+W.miss.slice(0,3).map(function(a){return '<li>'+esc(a)+'</li>'}).join('')+'</ul>';
+    }
+  }catch(e){}
+  if(!h)h='<div class="src">Not enough finished games read yet for the deeper numbers.</div>';
+  if(Object.keys(DDP370).length>300)DDP370={};
+  return DDP370[key]='<div class="dd370-x">'+h+'</div>';
+}
+function ddGame370(g){
+  var d=null;try{d=ddCached(g)}catch(e){}
+  if(!d)return '<div class="dd370-x"><div class="src">Deep dive still building…</div></div>';
+  var h='';
+  try{if(d.pred){var ph=d.pred.h,pa=d.pred.a;h+='<div class="dd370-h">How Hitboard sees it</div><div>Projected <b>'+esc(ph>=pa?d.nh+' '+Math.round(ph)+', '+d.na+' '+Math.round(pa):d.na+' '+Math.round(pa)+', '+d.nh+' '+Math.round(ph))+'</b> · a margin of '+Math.abs(Math.round(ph-pa))+'.</div>'}}catch(e){}
+  try{var b=d.best;if(b){
+    if(b.plus&&b.plus.length)h+='<div class="dd370-h">Why it can hit</div><ul>'+b.plus.slice(0,4).map(function(a){return '<li>'+esc(a)+'</li>'}).join('')+'</ul>';
+    var mi=[].concat(b.minus||[],d.risk||[]).slice(0,3);
+    if(mi.length)h+='<div class="dd370-h">Why it can miss</div><ul>'+mi.map(function(a){return '<li>'+esc(typeof a==='string'?a:(a&&a.t)||'')+'</li>'}).join('')+'</ul>';
+  }}catch(e){}
+  try{var fm=['a','h'].map(function(sd){return ddForm(g,sd)}).filter(Boolean);
+    if(fm.length)h+='<div class="dd370-h">Recent form</div>'+fm.map(function(f){return '<div style="margin-bottom:4px"><b>'+esc(f.nm)+'</b>'+(f.rec?' <span class="src">'+esc(f.rec)+'</span>':'')+(f.ats?' <span class="src">· against the spread '+esc(f.ats)+'</span>':'')+(f.lines&&f.lines[0]?'<div class="src">'+esc(f.lines[0])+'</div>':'')+'</div>'}).join('')}catch(e){}
+  try{if(d.e&&(d.e.ln||d.e.ag))h+='<div class="dd370-h">Experts</div><div>'+esc(String(d.e.ln||''))+(d.e.ag?' <span class="src">'+esc(String(d.e.ag).slice(0,160))+'</span>':'')+'</div>'}catch(e){}
+  return '<div class="dd370-x">'+(h||'<div class="src">No deeper numbers for this game yet.</div>')+'</div>';
+}
+(function(){
+  /* prop cards (Props board, game window lists that use pbCard) */
+  var pc0=pbCard;
+  pbCard=function(o){
+    var h=pc0.apply(this,arguments);
+    try{
+      if(h.indexOf('class="card pc"')<0||h.indexOf('pc-rows')<0)return h;
+      var r=o.r,id='p|'+r.lg+'|'+o.cat+'|'+normName(r.n),open=ddOpen370(id);
+      var ai=h.indexOf('<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">');
+      if(ai<0)ai=h.lastIndexOf('</div>');
+      if(open){
+        var x='';try{x=ddProp370(o)}catch(e){}
+        return h.slice(0,ai)+x+h.slice(ai,h.length-6)+ddTg370(id,true)+'</div>';
+      }
+      var si=h.indexOf('<div class="pc-stats">'),ri=h.indexOf('<div class="pc-rows">');
+      if(si<0||ri<0||ri>ai)return h.slice(0,h.length-6)+ddTg370(id,false)+'</div>';
+      var stats=h.slice(si,ri),rows=h.slice(ri,ai);
+      var tile=/<div>(Over|Under) ([^<]*)<b>([^<]*)<\/b><\/div>/.exec(stats),line1=tile?'<div class="src" style="margin-top:3px">'+tile[1]+' '+tile[2]+': <b>'+tile[3]+'</b> recently</div>':'';
+      var parts=rows.replace('<div class="pc-rows">','').split('<div class="pc-row">').filter(function(z){return z.trim()}),keep=null;
+      parts.forEach(function(z){if(!keep&&/dot (good|bad)/.test(z))keep=z});
+      if(!keep)keep=parts.filter(function(z){return /Matchup/.test(z)})[0]||parts[0];
+      var rowHtml=keep?'<div class="pc-rows"><div class="pc-row">'+keep.replace(/<\/div>$/,'').replace(/(<\/span>)$/,'$1')+'</div></div>':'';
+      /* parts keep their own closing tags apart from the container's, so rebuild the row from its pieces */
+      if(keep){var m=/(<span class="dot[^"]*"><\/span><span class="pc-l">[\s\S]*?<\/span><span class="pc-t">[\s\S]*?<\/span>)/.exec(keep);rowHtml=m?'<div class="pc-rows"><div class="pc-row">'+m[1]+'</div></div>':''}
+      var pi=h.indexOf('<div class="pc-proj">'),pe=pi>=0?h.indexOf('</div>',pi)+6:si;
+      return h.slice(0,pe)+line1+rowHtml+h.slice(ai,h.length-6)+ddTg370(id,false)+'</div>';
+    }catch(e){return h}
+  };
+  /* game cards on the Games list */
+  var gc0=gameCard256;
+  gameCard256=function(g,budget){
+    var h=gc0.apply(this,arguments);
+    try{
+      if(kind(g)!=='up'||h.indexOf('gc-pick')<0)return h;
+      var id='g|'+g.id,open=ddOpen370(id),x=open?ddGame370(g):'';
+      return h.slice(0,h.length-6)+x+ddTg370(id,open)+'</div>';
+    }catch(e){return h}
+  };
+  /* Best bets cards */
+  var bp0=bbProp328;
+  bbProp328=function(x){var it=bp0.apply(this,arguments);it.px=x;return it};
+  var bc0=bbCard328;
+  bbCard328=function(it){
+    var id='b|'+(it.g&&it.g.id)+'|'+(it.pick||'')+'|'+(it.mk||''),open=ddOpen370(id),it2=it;
+    if(!open){it2={};for(var k in it)it2[k]=it[k];it2.why=(it.why||[]).slice(0,1);it2.watch='';it2.ex=null}
+    var h=bc0.call(this,it2);
+    try{
+      var x='';
+      if(open){
+        if(it.type==='prop'&&it.px&&it.px.o){var xo=it.px.o,oo={};for(var k2 in xo)oo[k2]=xo[k2];oo.cat=it.px.cat||xo.cat;oo.gr={dir:it.px.dir};oo.opp=xo.opp||it.px.opp;x=ddProp370(oo)}
+        else x=ddGame370(it.g);
+      }
+      var bi=h.lastIndexOf('<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">');
+      var tg=ddTg370(id,open);
+      if(bi>=0)return h.slice(0,bi)+x+tg+h.slice(bi);
+      return h.slice(0,h.length-6)+x+tg+'</div>';
+    }catch(e){return h}
+  };
+  /* the switch on the three main screens */
+  var sh0=schHtml;
+  schHtml=function(){var h=sh0.apply(this,arguments);return h?ddSw370()+h:h};
+  var vb0=vBoard;
+  vBoard=function(){var h=vb0.apply(this,arguments);try{var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+ddSw370()+h.slice(i+5):h}catch(e){return h}};
+  var vbb0=vBest328;
+  vBest328=function(){var h=vbb0.apply(this,arguments);try{var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+ddSw370()+h.slice(i+5):ddSw370()+h}catch(e){return h}};
+})();
+
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
    Add a line to CHG357N whenever a build changes how the score is made, so the card can say so. */
-var CHG357N={370:'Your suggested props now stay on the game window after kickoff and after the game, with the live number beside each one, and tapping a card opens it so you can Track it. Screens also redraw in place, so a background load no longer scrolls or resets what you are looking at.',369:'You can now Track any recommended prop without adding it to the slip. Look for the Track button on prop cards and the player sheet. Tracked props show your projection next to the live number and are listed under My bets.',367:'Tapping a prop in Best bets or in a parlay now opens that player’s sheet at that line instead of the whole game.',365:'Best bets, Parlays now has a picker: best prop parlays, best spread parlays, or the best 3 mixes. Hot, Cold and Trending tags use one set of symbols on every screen.',364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
+var CHG357N={372:'Quick and Deep: a switch on Games, Props and Best bets. Quick shows the pick, grade and the one reason that matters. Deep adds the last 5 games against the line, how steady the player is, splits, teammates in or out, and why it can hit or miss. Game cards add the projected score, reasons for and against, recent form and the experts.',370:'Your suggested props now stay on the game window after kickoff and after the game, with the live number beside each one, and tapping a card opens it so you can Track it. Screens also redraw in place, so a background load no longer scrolls or resets what you are looking at.',369:'You can now Track any recommended prop without adding it to the slip. Look for the Track button on prop cards and the player sheet. Tracked props show your projection next to the live number and are listed under My bets.',367:'Tapping a prop in Best bets or in a parlay now opens that player’s sheet at that line instead of the whole game.',365:'Best bets, Parlays now has a picker: best prop parlays, best spread parlays, or the best 3 mixes. Hot, Cold and Trending tags use one set of symbols on every screen.',364:'Tidier prop cards: labelled rows for defense, weather, matchup and experts with colored dots, plain arrows, cleaner header, smaller filter chips.',363:'Prop cards now show the weather again (the card redesign had been dropping it). Added fire and snowflake form markers, weaker or tougher defense, expert context, and a step by step Signals section on the player sheet.',362:'Added a rest split (back-to-back or short week) to player breakdowns and a Share as image button on research cards and upcoming pick cards.',361:'Players marked as returning (Back) are no longer shown as out on the game card or removed from prop suggestions.',360:'College basketball games now list players who are out (from the daily injury check). It does not change a score, because college basketball has no predicted score yet.',359:'Injury lists were refreshed from the latest availability reports, and combined positions such as OT/G/C now count.',358:'Injury deductions now skip games a player has already missed in the team’s last 10 box scores (they are in the stats already), and a returning starter is credited.',352:'Hitboard’s learned team ratings now use this season only. They also set the opponent-strength adjustment inside the scoring and matchup parts, so every team’s numbers were refit.'};
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
