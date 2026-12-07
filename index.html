@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v373, Dec 6';
+var BUILD='v374, Dec 6';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23009,7 +23009,7 @@ function vBest328(){
       }catch(e){}
     });
   }
-  var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||c.sum-a.sum||a.g.start-c.g.start};top.sort(by);close.sort(by);
+  var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||conf374(c)-conf374(a)||c.sum-a.sum||a.g.start-c.g.start};top.sort(by);close.sort(by);
   var PB373=gradeRank('B'),plays=top.filter(function(x){return gradeRank(x.l)>=PB373}),leans=top.filter(function(x){return gradeRank(x.l)<PB373}).concat(close);leans.sort(by);
   var chips=function(k,list,cur){return '<div class="chips" role="group">'+list.map(function(m){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'};
   var h='<h2>Best bets</h2>'+gsChips()+chips('gd',[['today','Today'],['tomorrow','Tomorrow'],['week','This week']],sel)+chips('bbk',[['all','All bets'],['game','Game lines'],['prop','Props'],['parl','Parlays']],only);
@@ -24842,6 +24842,74 @@ function calibHtml373(){
       if(h.indexOf('Do the grades work?')>=0)return h;
       var t=calibHtml373(),i=h.indexOf('<h2>Results</h2>');
       if(i>=0)h=h.slice(0,i+16)+t+h.slice(i+16);else h=t+h;
+    }catch(e){}
+    return h;
+  };
+})();
+/* v374: lineup status on picks. NFL: once the teams post inactives (about 90 minutes before kickoff) a pick says so, and shows "Starting" when the
+   player is on the posted starter list. A player listed questionable says so. Within 3 hours of an NFL kickoff with no list yet, "Inactives pending".
+   Nothing is shown further out than that, so every card does not carry the same note. Best bets breaks ties inside one grade toward confirmed lineups. */
+var LQ374=/question|game.?time|^q$/i,LC374={ok:'hot',q:'warn',wait:''};
+function lineup374(lg,team,name,g){
+  try{
+    if(!g||!(g.start>Date.now())||started370(g))return null;
+    var now=Date.now(),dt=g.start-now,it=null;
+    try{it=injIt108({lg:lg,t:team,n:name})}catch(e){}
+    if(lg==='nfl'){
+      var X=S.inact&&S.inact[nt(team)];
+      if(X&&X.at&&X.gid===g.id&&now-X.at<8*36e5){
+        var k=normName(name),st=(X.start||[]).some(function(q){return normName(q.n)===k});
+        return {k:'ok',t:st?'Starting · inactives posted':'Active · inactives posted'};
+      }
+    }
+    if(it&&LQ374.test(it.st||''))return {k:'q',t:'Questionable'+(lg==='nfl'?' · inactives pending':'')};
+    if(lg==='nfl'&&dt<3*36e5)return {k:'wait',t:'Inactives pending'};
+  }catch(e){}
+  return null;
+}
+function gameLineup374(g){
+  try{
+    if(!g||g.lg!=='nfl'||!(g.start>Date.now())||started370(g))return null;
+    var now=Date.now(),ok=['a','h'].every(function(s){var X=S.inact&&S.inact[nt(s==='a'?g.a:g.h)];return X&&X.at&&X.gid===g.id&&now-X.at<8*36e5});
+    if(ok)return {k:'ok',t:'Inactives posted'};
+    if(g.start-now<3*36e5)return {k:'wait',t:'Inactives pending'};
+  }catch(e){}
+  return null;
+}
+function itemLineup374(it){
+  try{
+    if(it&&it.px&&it.px.o&&it.px.o.r)return lineup374(it.px.lg||it.g.lg,it.px.o.r.t,it.px.o.r.n,it.g);
+    if(it&&it.g)return gameLineup374(it.g);
+  }catch(e){}
+  return null;
+}
+function conf374(it){var L=itemLineup374(it);return !L?.5:L.k==='ok'?1:0}
+function tag374(L,solo){return '<span class="pc-tag '+LC374[L.k]+'">'+esc((L.k==='ok'?'✓ ':'')+L.t)+'</span>'}
+(function(){
+  var p0=pbCard;
+  pbCard=function(o){
+    var h=p0.apply(this,arguments);
+    try{
+      var r=o&&o.r,L=null;
+      if(r){var gid=feedGidFor(r.lg,r.t),g=gid&&find(gid);L=g&&lineup374(r.lg,r.t,r.n,g)}
+      if(L){
+        var qt='<span class="pc-tag warn">Questionable</span>';
+        if(L.k==='q'&&h.indexOf(qt)>=0)h=h.replace(qt,tag374(L));
+        else if(h.indexOf('<div class="pc-tags">')>=0)h=h.replace('<div class="pc-tags">','<div class="pc-tags">'+tag374(L));
+        else h=h.replace(/(<div class="pc-sub">[\s\S]*?<\/div>)/,'$1<div class="pc-tags">'+tag374(L)+'</div>');
+      }
+    }catch(e){}
+    return h;
+  };
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      var L=itemLineup374(it);
+      if(L){
+        var i=h.indexOf('<div class="src" style="margin-top:2px">');
+        if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+'<div class="pc-tags" style="margin-top:4px">'+tag374(L)+'</div>'+h.slice(e)}
+      }
     }catch(e){}
     return h;
   };
