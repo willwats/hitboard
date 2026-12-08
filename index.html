@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v376, Dec 7';
+var BUILD='v377, Dec 7';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23010,25 +23010,25 @@ function vBest328(){
     });
   }
   var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||conf374(c)-conf374(a)||c.sum-a.sum||a.g.start-c.g.start};top.sort(by);close.sort(by);
-  var PB373=gradeRank('B'),plays=top.filter(function(x){return gradeRank(x.l)>=PB373}),leans=top.filter(function(x){return gradeRank(x.l)<PB373}).concat(close);leans.sort(by);
+  var K377=pick377(top,close,by),plays=K377.card,leans=K377.rest;
   var chips=function(k,list,cur){return '<div class="chips" role="group">'+list.map(function(m){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'};
   var h='<h2>Best bets</h2>'+gsChips()+chips('gd',[['today','Today'],['tomorrow','Tomorrow'],['week','This week']],sel)+chips('bbk',[['all','All bets'],['game','Game lines'],['prop','Props'],['parl','Parlays']],only);
   if(only!=='parl'&&only!=='prop')h+=bbRec353();
   if(only==='parl')h+=bbParlays330(top);
-  else h+='<p class="src" style="margin:4px 0 10px">Plays are bets graded B or better, best first, with why. B- and C+ are leans, folded below. Anything lower is a pass.</p>'+(only!=='prop'||plays.length||leans.length?'<div class="facts"><span>Plays <b>'+plays.length+'</b></span><span>Leans <b>'+leans.length+'</b></span>'+(only!=='prop'?'<span>Games passed <b>'+pass373+'</b></span>':'')+'</div>':'');
+  else h+='<h3 style="margin:8px 0 4px">'+(sel==='today'?'Today’s card':'The card')+'</h3><p class="src" style="margin:0 0 8px">The few bets worth making: graded '+K377.bar.l+' or better, no player in doubt, experts not on the other side, no “Check why” flag. One bet per game, '+CAP377+' at most. Everything else is a lean or a pass.</p>'+(only!=='prop'||plays.length||leans.length?'<div class="facts"><span>On the card <b>'+plays.length+'</b></span><span>Leans <b>'+leans.length+'</b></span><span>Bar <b>'+K377.bar.l+'</b></span>'+(only!=='prop'?'<span>Games passed <b>'+pass373+'</b></span>':'')+'</div><p class="src" style="margin:6px 0 10px">'+esc(K377.bar.note)+'</p>':'');
   if(only==='parl'){}
   else if(plays.length){
     var n=S.bbAll?plays.length:Math.min(plays.length,_bb328.n);
     h+=plays.slice(0,n).map(bbCard328).join('');
     if(plays.length>_bb328.n)h+='<div style="margin:6px 0 12px"><button class="btn" data-act="set" data-k="bbAll" data-v="'+(S.bbAll?'':'1')+'">'+(S.bbAll?'Show the top '+_bb328.n:'Show all '+plays.length)+'</button></div>';
-  }else if(!budget.pend)h+='<div class="card empty">'+(up.length?'No plays right now: nothing here is graded B or better, so passing is the play. '+(leans.length?'The leans below are close, but not strong enough. ':'')+'Try This week or another sport.':'No upcoming games for this selection. Try another day or sport.')+'</div>';
+  }else if(!budget.pend)h+='<div class="card empty">'+(up.length?'Nothing on the card: no bet clears the bar with the lineups and experts in line, so passing is the play. '+(leans.length?'The leans below show what fell short and why. ':'')+'Try This week or another sport.':'No upcoming games for this selection. Try another day or sport.')+'</div>';
   if(budget.pend||_simWait293)h+='<p class="src" style="margin:4px 0 8px">Grading '+(budget.pend?budget.pend+' more game'+(budget.pend>1?'s':''):'more props')+'…</p>';
-  if(leans.length&&only!=='parl')h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Leans, graded B- or C+ ('+leans.length+')</summary><div style="margin-top:8px">'+leans.slice(0,15).map(bbCard328).join('')+'</div></details>';
+  if(leans.length&&only!=='parl')h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Leans, not on the card ('+leans.length+')</summary><div style="margin-top:8px">'+leans.slice(0,15).map(bbCard328).join('')+'</div></details>';
   h+='<p class="src" style="margin:10px 0 0">'+(only==='parl'?'To build your own, tap + Add on any bets in All bets':'For ready-made 3-leg parlays, tap Parlays above. To build your own, tap + Add on any bets')+'; the slip sends them all to DraftKings at once.</p>';
   h+='<details style="margin-top:14px"><summary class="src" style="cursor:pointer">How Hitboard picks these</summary><ul class="pts" style="margin:6px 0 0">'+
     '<li>Game lines: Hitboard predicts the score on its own (the matchup, who is playing, weather, what it has learned this season), never from the betting line. The grade is how far that score is from DraftKings’ line, adjusted for the price.</li>'+
     '<li>Props: each player is simulated 10,000 times against tonight’s defense and lineups. A prop is listed only when DraftKings has posted the line, with at most one per player and two per game.</li>'+
-    '<li>Grades run A+ to F. B or better is a play, B- and C+ are leans, anything lower is a pass. “Needs” is the win rate the price requires to break even.</li>'+
+    '<li>Grades run A+ to F. The card is the best few bets at or above the bar, one per game. Leans are close calls or bets that failed a check, with the reason shown. Anything below C+ is a pass. “Needs” is the win rate the price requires to break even.</li>'+
     '<li>No bet is guaranteed. Edges against the line are usually smaller than they look.</li></ul></details>';
   retry293('best',budget.pend);
   return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
@@ -24995,6 +24995,71 @@ function rows376(o,h){
         var t='<span class="pc-tag warn">Check why</span>',a='<div class="pc-tags" style="margin-top:4px">';
         if(h.indexOf(a)>=0)h=h.replace(a,a+t);
         else{var i=h.indexOf('<div class="src" style="margin-top:2px">');if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+a+t+'</div>'+h.slice(e)}}
+      }
+    }catch(e){}
+    return h;
+  };
+})();
+/* v377: the card. Best bets used to list every bet graded B or better. It now picks the few worth making:
+   - the bar: B+ to start; a lower grade (B) is allowed once that grade and better has hit 55% or better over at least 30 picks graded when they were made;
+     if B+ and better has hit under 50% over 30 or more, the bar goes up to A-. Rebuilt past picks do not count.
+   - a bet is kept off the card when a player is questionable, when the projection is 30% or more from the line (Check why), or when the experts hand-entered
+     for that game are on the other side (spread, winner or total). No expert entry for a game is not held against it.
+   - one bet per game, one per player, five at most. Everything else is a lean, with the reason shown. */
+var CAP377=5,NC377={};
+function liveGraded377(){
+  var A=[];
+  try{A=ANG.concat(S.auto||[]).concat(S.log||[]).filter(function(x){return x&&x.gr&&(x.res==='W'||x.res==='L')&&!x.grb})}catch(e){}
+  return A;
+}
+function bar377(){
+  var live=liveGraded377(),st=function(R){var a=live.filter(function(x){return gradeRank(x.gr)>=gradeRank(R)}),w=a.filter(function(x){return x.res==='W'}).length;return {n:a.length,w:w,h:a.length?w/a.length:0}};
+  var ord=['B','B+'],i,t;
+  for(i=0;i<ord.length;i++){t=st(ord[i]);if(t.n>=30&&t.h>=.55)return {l:ord[i],note:ord[i]+' and better has hit '+Math.round(t.h*100)+'% over '+t.n+' picks graded when they were made, so that is the bar.'}}
+  t=st('B+');
+  if(t.n>=30&&t.h<.5)return {l:'A-',note:'B+ and better has hit only '+Math.round(t.h*100)+'% over '+t.n+' picks, so the bar is up to A-.'};
+  return {l:'B+',note:'Starting bar. It moves once 30 picks graded when they were made show another grade hits 55% or better.'};
+}
+function agree377(it){
+  try{
+    var L=itemLineup374(it);if(L&&L.k==='q')return 'a player is questionable';
+    if(it.type==='prop'){if(it.px&&it.px.o&&gap376(it.px.o))return 'Check why: the projection is far from the line';return ''}
+    var e=expFor(it.g),b=it.b;
+    if(e&&b){
+      if(b.t==='sp'&&e.cov&&b.side&&e.cov!==b.side)return 'experts take the other side';
+      if(b.t==='ml'&&e.win&&b.side&&e.win!==b.side)return 'experts pick the other team';
+      if(b.t==='tot'){var m=/Lean:\s*(Over|Under)/i.exec((e.tr||[]).join(' '));if(m&&typeof b.over==='boolean'&&(m[1].toLowerCase()==='over')!==b.over)return 'experts lean the other way on the total'}
+    }
+  }catch(x){}
+  return '';
+}
+function pick377(top,close,by){
+  var BAR=bar377(),R=gradeRank(BAR.l),card=[],usedG={},usedP={},seen=[],rest=[];NC377={};
+  top.concat(close).slice().sort(by).forEach(function(x){
+    var key=x.gid+'|'+x.pick,why='';
+    if(gradeRank(x.l)<R)why='below the '+BAR.l+' bar';
+    else{
+      why=agree377(x);
+      if(!why){
+        if(usedG[x.gid])why='another bet from this game ranks higher';
+        else if(x.pn&&usedP[x.pn])why='he is already on the card';
+        else if(card.length>=CAP377)why='over the limit of '+CAP377;
+      }
+    }
+    if(!why){card.push(x);usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1}
+    else{NC377[key]=why;rest.push(x)}
+  });
+  return {card:card,rest:rest,bar:BAR};
+}
+(function(){
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      var w=it&&NC377[it.gid+'|'+it.pick];
+      if(w){
+        var i=h.indexOf('<div class="src" style="margin-top:2px">');
+        if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+'<div class="src" style="margin-top:4px">Not on the card: '+esc(w)+'.</div>'+h.slice(e)}
       }
     }catch(e){}
     return h;
