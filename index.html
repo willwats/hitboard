@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v377, Dec 7';
+var BUILD='v378, Dec 7';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25061,6 +25061,78 @@ function pick377(top,close,by){
         var i=h.indexOf('<div class="src" style="margin-top:2px">');
         if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+'<div class="src" style="margin-top:4px">Not on the card: '+esc(w)+'.</div>'+h.slice(e)}
       }
+    }catch(e){}
+    return h;
+  };
+})();
+/* v378: tracking the experts. Every game pick in the log (spread, winner, total) is stamped with what the hand-entered experts said about that game:
+   ex = 'agree' | 'disagree' | 'none' (no entry for the game, or the entry says nothing about that market). New picks are stamped while the game is still
+   ahead (exb unset); older graded picks are stamped once, from the same entries, and marked exb=1. Results then shows the hit rate for each group, so the
+   data says whether the experts' side is worth listening to. Props have no per-prop expert data and are not stamped. */
+function exStatus378(x,g){
+  try{
+    var e=expFor(g);if(!e)return 'none';
+    if(x.t==='sp'){if(!e.cov||!x.side)return 'none';return e.cov===x.side?'agree':'disagree'}
+    if(x.t==='ml'){if(!e.win||!x.side)return 'none';return e.win===x.side?'agree':'disagree'}
+    if(x.t==='tot'){var m=/Lean:\s*(Over|Under)/i.exec((e.tr||[]).join(' '));if(!m||typeof x.over!=='boolean')return 'none';return (m[1].toLowerCase()==='over')===x.over?'agree':'disagree'}
+  }catch(err){}
+  return 'none';
+}
+function exOfItem378(it){
+  try{
+    if(!it||it.type!=='game'||!it.b)return null;
+    var b=it.b,x={t:b.t,side:b.side,over:b.over};
+    return exStatus378(x,it.g);
+  }catch(e){return null}
+}
+function stamp378(){
+  var ch=false;
+  try{
+    S.log.forEach(function(x){
+      if(x.ex||(x.t!=='sp'&&x.t!=='ml'&&x.t!=='tot'))return;
+      var g=null;try{g=find(x.gid)}catch(e){}
+      if(!g){if(x.lg==='nfl')g={lg:'nfl',a:x.a,h:x.h};else return}
+      x.ex=exStatus378(x,g);if(x.res)x.exb=1;ch=true;
+    });
+    if(ch)saveLog();
+  }catch(e){}
+}
+(function(){
+  var t0=trackPicks;
+  trackPicks=function(){var r=t0.apply(this,arguments);try{stamp378()}catch(e){}return r};
+  setTimeout(function(){try{stamp378()}catch(e){}},9000);
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      var ex=exOfItem378(it);
+      if(ex){
+        var tag='<span class="pc-tag'+(ex==='agree'?' hot':ex==='disagree'?' warn':'')+'">'+(ex==='agree'?'✓ Experts agree':ex==='disagree'?'Experts disagree':'No expert read')+'</span>',a='<div class="pc-tags" style="margin-top:4px">';
+        if(h.indexOf(a)>=0)h=h.replace(a,a+tag);
+        else{var i=h.indexOf('<div class="src" style="margin-top:2px">');if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+a+tag+'</div>'+h.slice(e)}}
+      }
+    }catch(e){}
+    return h;
+  };
+})();
+function expHtml378(){
+  var G={agree:{n:0,w:0},disagree:{n:0,w:0},none:{n:0,w:0}},bf=0,MIN=20;
+  (S.log||[]).forEach(function(x){if(!x.ex||(x.res!=='W'&&x.res!=='L'))return;var t=G[x.ex];if(!t)return;t.n++;if(x.res==='W')t.w++;if(x.exb)bf++});
+  var row=function(nm,t){return '<tr><td>'+nm+'</td><td>'+t.n+'</td><td>'+(t.n?pct1(t.w/t.n):'—')+'</td></tr>'};
+  var a=G.agree,d=G.disagree,v;
+  if(a.n>=MIN&&d.n>=MIN){var ha=a.w/a.n,hd=d.w/d.n;v=hd<ha-.05?'Picks the experts disagreed with hit less often, so the expert check is earning its place.':hd>=ha?'Picks the experts disagreed with hit as often as the rest, so the expert check is not helping yet.':'The two groups are close, so there is not a clear answer yet.'}
+  else v='Not enough yet. This needs about '+MIN+' graded picks in both Agreed and Other side.';
+  return '<h3>Do the experts help?</h3><div class="tblwrap"><table><thead><tr><th>Experts</th><th>Graded</th><th>Hit</th></tr></thead><tbody>'+row('Agreed with the pick',a)+row('Other side',d)+row('No expert read',G.none)+'</tbody></table></div><p class="src" style="margin:6px 0 10px">'+v+' Game picks only (spread, winner, total); props have no expert data.'+(bf?' '+bf+' older pick'+(bf>1?'s were':' was')+' stamped after the fact from the same entries.':'')+'</p>';
+}
+(function(){
+  var vr=vResults;
+  vResults=function(){
+    var h=vr.apply(this,arguments);
+    try{
+      if(h.indexOf('Do the experts help?')>=0)return h;
+      var t=expHtml378(),i=h.indexOf('Do the grades work?'),j=i>=0?h.indexOf('</p>',i):-1;
+      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
+      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
     }catch(e){}
     return h;
   };
