@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v379, Dec 7';
+var BUILD='v380, Dec 7';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -11749,15 +11749,16 @@ dlExtract=function(lg,j){
 function dlBackfill(){
   if(S.dlBusy||typeof fetch!=='function'||window.claude)return;
   if(Date.now()-HB_LAST_TOUCH<20000||document.hidden){setTimeout(function(){try{dlBackfill()}catch(e){}},45000);return}
-  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&g.at>=plSt354(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2)||(s0.pbv===undefined&&(g.b3||0)<2&&g.lg==='nfl'&&g.at>=Date.now()-28*864e5))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
+  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&g.at>=plSt354(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2)||(s0.pbv===undefined&&(g.b3||0)<2&&(g.lg==='nfl'||g.lg==='ncaafb')))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
+  var pbO=0;todo=todo.filter(function(k){var s0=S.dlog[k].s[0];if(s0.h!==undefined&&s0.xv!==undefined&&s0.pbv===undefined){pbO++;return pbO<=10}return true});
   if(!todo.length)return;
   S.dlBusy=true;var got=0;
   Promise.all(todo.map(function(k){
-    var g=S.dlog[k],id=k.split('|')[1];if(g.s[0].h===undefined)g.bt=(g.bt||0)+1;if(g.s[0].xv===undefined)g.b2=(g.b2||0)+1;if(g.s[0].pbv===undefined&&g.lg==='nfl')g.b3=(g.b3||0)+1;
+    var g=S.dlog[k],id=k.split('|')[1];if(g.s[0].h===undefined)g.bt=(g.bt||0)+1;if(g.s[0].xv===undefined)g.b2=(g.b2||0)+1;if(g.s[0].pbv===undefined&&(g.lg==='nfl'||g.lg==='ncaafb'))g.b3=(g.b3||0)+1;
     return fetch('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[g.lg]+'/summary?event='+encodeURIComponent(id)).then(function(r){return r.ok?r.json():null}).then(function(j){
       if(!j)return;var s=dlExtract(g.lg,j);if(s){g.s=s;got++}
     }).catch(function(){});
-  })).then(function(){S.dlBusy=false;if(got){try{dlSave()}catch(e){}S.dlV++;_dlE=null}if(todo.length>=24&&(S.dbR=(S.dbR||0)+1)<=30)setTimeout(function(){try{dlBackfill()}catch(e){}},60000)});
+  })).then(function(){S.dlBusy=false;if(got){try{dlSave()}catch(e){}S.dlV++;_dlE=null}if(todo.length>=10&&(S.dbR=(S.dbR||0)+1)<=60)setTimeout(function(){try{dlBackfill()}catch(e){}},60000)});
 }
 setTimeout(function(){try{dlBackfill()}catch(e){}},15000);
 setInterval(function(){try{if(!document.hidden)dlBackfill()}catch(e){}},4*60000);
@@ -25216,7 +25217,7 @@ function mvHtml378(g){
     return '<div class="dd370-h">How they are moving the ball (last '+(a||h).n+' games)</div>'+line+
       '<div class="tblwrap"><table><thead><tr><th></th><th>Pts/drive</th><th>Yds/play</th><th>Success</th><th>Big plays</th></tr></thead><tbody>'+
       r(na,'offense',a&&a.o)+r(na,'defense (allowed)',a&&a.d)+r(nh,'offense',h&&h.o)+r(nh,'defense (allowed)',h&&h.d)+'</tbody></table></div>'+
-      mu+'<div class="src">From ESPN’s play-by-play. Success means a play gains 40% of the yards needed on 1st down, 60% on 2nd, or all of it on 3rd or 4th. Big plays are passes of 20+ and runs of 10+. Shown for information; it is not part of the predicted score yet.</div>';
+      mu+dfHtml378(g)+'<div class="src">From ESPN’s play-by-play. Success means a play gains 40% of the yards needed on 1st down, 60% on 2nd, or all of it on 3rd or 4th. Big plays are passes of 20+ and runs of 10+. The last-4 table is for information. The whole-season drive rating is part of the predicted score.</div>';
   }catch(e){return ''}
 }
 function mvDiff378(x){
@@ -25285,6 +25286,73 @@ function mvResHtml378(){
     return h;
   };
 })();
+/* v380: season drive form goes into the predicted score (football).
+   Every finished game in the game log (S.dlog, the same log as the box scores) carries each team's drive record pb from v379.
+   Each team gets an opponent-adjusted points-per-drive rating on offense and on defense over the whole season, recent games counting more (each game back
+   counts 0.9 of the one after it), pulled toward the league average by 3 games' worth so a team with a few games is not trusted too much. Each game's number is
+   first corrected for who it was against (the opponent's season average allowed or scored, minus the league average). Drives per game is the pace.
+   For a game: edge for a team = drives x ((its offense rating - league) + (the other defense rating - league)). The predicted score takes 35% of that
+   edge (less until both teams have 8 games with data), at most 3.5 points per team. It is added where injuries and weather are added (statAdj295), so the score,
+   the grade, the learned ratings and the simulation all see it. Finished games are not adjusted, so past predictions are not rewritten with their own result. */
+var DF378={W:.35,CAP:3.5,K:3,DEC:.9};
+var _dfK='',_dfR={};
+function dfRates378(lg){
+  var key=S.dlV+'|'+dlN();if(_dfK!==key){_dfK=key;_dfR={}}
+  if(_dfR[lg]!==undefined)return _dfR[lg];
+  var st=0;try{st=plSt354(lg)}catch(e){}
+  var G=[],P=0,D=0,GN=0;
+  Object.keys(S.dlog).forEach(function(k){
+    var g=S.dlog[k];if(g.lg!==lg||!g.s||g.at<st)return;
+    var a=g.s[0],b=g.s[1];if(!a||!b||!a.pb||!b.pb||a.t===b.t||!(a.pb[0]>0)||!(b.pb[0]>0))return;
+    G.push({t:[a.t,b.t],pb:[a.pb,b.pb],at:g.at});P+=a.pb[1]+b.pb[1];D+=a.pb[0]+b.pb[0];GN++;
+  });
+  if(GN<6||!D){_dfR[lg]=null;return null}
+  var lgP=P/D,lgD=D/(2*GN),by={},T={};
+  G.forEach(function(x){for(var i=0;i<2;i++){(by[x.t[i]]=by[x.t[i]]||[]).push({at:x.at,op:x.t[1-i],o:x.pb[i],d:x.pb[1-i]})}});
+  var tms=Object.keys(by);
+  tms.forEach(function(t){
+    var L=by[t].sort(function(a,b){return b.at-a.at}),sw=0,so=0,sd=0,sv=0;
+    L.forEach(function(e,i){var w=Math.pow(DF378.DEC,i);e.w=w;sw+=w;so+=w*e.o[1]/e.o[0];sd+=w*e.d[1]/e.d[0];sv+=w*e.o[0]});
+    T[t]={L:L,sw:sw,o0:so/sw,d0:sd/sw,dv:sv/sw,n:L.length};
+  });
+  tms.forEach(function(t){
+    var x=T[t],ao=0,ad=0,K=DF378.K;
+    x.L.forEach(function(e){var op=T[e.op],oD=op?op.d0:lgP,oO=op?op.o0:lgP;ao+=e.w*(e.o[1]/e.o[0]-(oD-lgP));ad+=e.w*(e.d[1]/e.d[0]-(oO-lgP))});
+    x.o=(ao+K*lgP)/(x.sw+K);x.d=(ad+K*lgP)/(x.sw+K);
+  });
+  var out={lgP:lgP,lgD:lgD,T:T,N:GN};_dfR[lg]=out;return out;
+}
+function dfAdj378(g){
+  if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb'))return null;
+  try{if(kind(g)==='final')return null}catch(e){}
+  var R=dfRates378(g.lg);if(!R)return null;
+  var A=dlAb(g.lg,g.a),H=dlAb(g.lg,g.h),ra=R.T[A],rh=R.T[H];
+  if(!ra||!rh||ra.n<3||rh.n<3)return null;
+  var D=(ra.dv+rh.dv)/2,w=DF378.W*Math.min(1,Math.min(ra.n,rh.n)/8);
+  var fa=D*((ra.o-R.lgP)+(rh.d-R.lgP)),fh=D*((rh.o-R.lgP)+(ra.d-R.lgP));
+  var cl=function(v){return Math.max(-DF378.CAP,Math.min(DF378.CAP,v))};
+  return {a:cl(w*fa),h:cl(w*fh),fa:fa,fh:fh,D:D,w:w,ra:ra,rh:rh,R:R};
+}
+(function(){
+  var s0=statAdj295;
+  statAdj295=function(g,sa,sh){
+    var r=s0.apply(this,arguments);
+    try{
+      if(!r||!(+sa>0||+sh>0))return r;
+      var F=dfAdj378(g);if(!F)return r;
+      return Object.assign({},r,{sa:Math.max(0,r.sa+F.a),sh:Math.max(0,r.sh+F.h),form:{a:F.a,h:F.h}});
+    }catch(e){return r}
+  };
+})();
+function dfHtml378(g){
+  try{
+    var F=dfAdj378(g);if(!F)return '';
+    var na=shortNm(g,'a'),nh=shortNm(g,'h'),f2=function(v){return v.toFixed(2)},sg=function(v){return (v>=0?'+':'−')+Math.abs(v).toFixed(1)};
+    var r=function(nm,x){return '<tr><td>'+esc(nm)+'</td><td>'+x.n+'</td><td>'+f2(x.o)+'</td><td>'+f2(x.d)+'</td><td>'+x.dv.toFixed(1)+'</td></tr>'};
+    return '<div class="dd370-h">Whole season, adjusted for who they played</div><div class="tblwrap"><table><thead><tr><th></th><th>Games</th><th>Pts/drive</th><th>Allowed</th><th>Drives</th></tr></thead><tbody>'+r(na,F.ra)+r(nh,F.rh)+'<tr><td>League</td><td>'+F.R.N+'</td><td>'+f2(F.R.lgP)+'</td><td>'+f2(F.R.lgP)+'</td><td>'+F.R.lgD.toFixed(1)+'</td></tr></tbody></table></div>'+
+      '<div style="margin:6px 0 2px">Drive form moves the predicted score <b>'+esc(na)+' '+sg(F.a)+'</b> and <b>'+esc(nh)+' '+sg(F.h)+'</b> points. Over about '+Math.round(F.D)+' drives each, the drive numbers say '+esc(na)+' '+sg(F.fa)+' and '+esc(nh)+' '+sg(F.fh)+' against an average game; the score takes '+Math.round(F.w*100)+'% of that.</div>';
+  }catch(e){return ''}
+}
 /* v357: "Since you last looked" on the pick card. Each time the pick card for an upcoming game is drawn, the score and what it is made of are
    saved on the phone (hb.chg357). The next time the card is drawn at least 30 minutes later, the score is compared with the saved one and the
    change is split into: players out, scoring averages, matchup model, learned ratings, everything else. The parts add up to the real change.
