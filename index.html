@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v375, Dec 7';
+var BUILD='v376, Dec 7';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -13276,7 +13276,7 @@ function pbLev(lg,cat,r,o,dir){
       var nm=(DL_LG[lg].names[i]||'').toLowerCase(),L=[],over=0,label={soft:'soft',tough:'tough',average:'average'}[cur]||'';
       if(defF!=null&&cur!=='average')L.push(opp+' '+(cur==='soft'?'gives up':'holds players to')+' about '+Math.round(b.s/b.n)+' '+nm+' a game, '+(cur==='soft'?'more':'less')+' than the typical '+Math.round(lgAvg)+'.');
       if(same!=null&&overall>0){L.push('Against '+cur+' defenses he averages '+fmt106(same)+' ('+by[cur].length+' game'+(by[cur].length>1?'s':'')+') vs '+fmt106(overall)+' overall.');over+=Math.max(-1,Math.min(1,(same/overall-1)/.3))*10}
-      if(usage!=null&&usage>=.2)L.push('He accounts for about '+Math.round(usage*100)+'% of '+me+'’s '+nm+' from its top players, so a good matchup runs through him.');
+      if(usage!=null&&usage>=.2&&usage<.9)L.push('He accounts for about '+Math.round(usage*100)+'% of '+me+'’s '+nm+' from its top players, so a good matchup runs through him.');
       if(lg==='nfl'||lg==='ncaafb'){
         var ip=C.ix[lg==='nfl'?'pass':'cpass'],ir=C.ix[lg==='nfl'?'rush':'crush'];
         var tp=atdTeamAvg(lg,me,ip),tr=atdTeamAvg(lg,me,ir),lp=atdLeague(lg,ip),lr=atdLeague(lg,ir),bp=cAllow(lg,ip).by[opp],br=cAllow(lg,ir).by[opp];
@@ -24358,7 +24358,7 @@ setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);s
             var w=t.replace(/^Weather:\s*/,'').replace(/, wind/,' · wind').replace(/, (\d+)% chance of precipitation\.?/,' · $1% precip').replace(/\.$/,'');
             var cls=f&&f.over<0?'bad':f&&f.over>0?'good':'';
             var eff=f?' <i>'+(f.over<0?'▼ ':f.over>0?'▲ ':'')+esc(f.txt.split(': ').pop())+'</i>':'';
-            row('Weather',cls,esc(w)+eff)}
+            if(!/loading the forecast|could not|not known|not loaded|has not loaded|finding the stadium|no forecast|outside the \d+-day|try again/i.test(w))row('Weather',cls,esc(w)+eff)}
           else if(/^Playstyle:/.test(t)){}
           else if(/^Matchup:/.test(t))row('Matchup','',esc(t.replace(/^Matchup:\s*/,'')));
           else if(t)row('Note','',esc(t));
@@ -24390,7 +24390,7 @@ function legOpen365(x){
 
 /* v365: Best bets > Parlays opens with a picker: Props, Spreads, or Best 3 mixes (the older view).
    Props: every prop graded B- or better. Spreads: every spread graded B- or better. For each, one leg per game, no player twice, the top 8 legs are
-   combined into 2-, 3- and 4-leg parlays. Each parlay is graded from its legs' grades (it leans on the weakest leg, and each extra leg costs a little),
+   combined into 2- and 3-leg parlays (v376 dropped 4 legs: each extra leg cuts the chance a lot). Each parlay is graded from its legs' grades (it leans on the weakest leg, and each extra leg costs a little),
    and the chance all hit is the legs' chances multiplied (simulation first, then hit rate, then the grade). No prices are used, so no payout is shown. */
 function pqLegs365(kind){
   var T=gdTest(),budget={n:16,pend:0},L=[];
@@ -24411,10 +24411,10 @@ function pqBuild365(top){
     var score=Math.max(1,Math.min(99,Math.round(.6*avg+.4*mn-2*(legs.length-2))));
     out.push({legs:legs,score:score,p:legs.reduce(function(a,x){return a*x.p},1),n:legs.length});
   };
-  for(var a=0;a<n;a++)for(var b=a+1;b<n;b++){add([a,b]);for(var c=b+1;c<n;c++){add([a,b,c]);for(var d=c+1;d<n;d++)add([a,b,c,d])}}
+  for(var a=0;a<n;a++)for(var b=a+1;b<n;b++){add([a,b]);for(var c=b+1;c<n;c++)add([a,b,c])}
   out.sort(function(x,y){return y.score-x.score||y.p-x.p});
   var pick=[],used={};
-  [2,3,4].forEach(function(sz){var k=-1;out.some(function(o,i){if(o.n===sz){k=i;return true}});if(k>=0){pick.push(out[k]);used[k]=1}});
+  [2,3].forEach(function(sz){var k=-1;out.some(function(o,i){if(o.n===sz){k=i;return true}});if(k>=0){pick.push(out[k]);used[k]=1}});
   out.forEach(function(o,i){if(pick.length<6&&!used[i]){pick.push(o);used[i]=1}});
   return pick.sort(function(x,y){return y.score-x.score||y.p-x.p});
 }
@@ -24753,7 +24753,7 @@ function ddGame370(g){
   pbCard=function(o){
     var h=pc0.apply(this,arguments);
     try{
-      if(h.indexOf('class="card pc"')<0||h.indexOf('pc-rows')<0)return h;
+      if(h.indexOf('class="card pc"')<0)return h;
       var r=o.r,id='p|'+r.lg+'|'+o.cat+'|'+normName(r.n),open=ddOpen370(id);
       var ai=h.indexOf('<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">');
       if(ai<0)ai=h.lastIndexOf('</div>');
@@ -24761,7 +24761,7 @@ function ddGame370(g){
         var x='';try{x=ddProp370(o)}catch(e){}
         return h.slice(0,ai)+x+h.slice(ai,h.length-6)+ddTg370(id,true)+'</div>';
       }
-      var si=h.indexOf('<div class="pc-stats">'),ri=h.indexOf('<div class="pc-rows">');
+      var si=h.indexOf('<div class="pc-stats">'),ri=h.indexOf('<div class="pc-rows">');if(ri<0)ri=ai;
       if(si<0||ri<0||ri>ai)return h.slice(0,h.length-6)+ddTg370(id,false)+'</div>';
       var stats=h.slice(si,ri),rows=h.slice(ri,ai);
       var tile=/<div>(Over|Under) ([^<]*)<b>([^<]*)<\/b><\/div>/.exec(stats),line1=tile?'<div class="src" style="margin-top:3px">'+tile[1]+' '+tile[2]+': <b>'+tile[3]+'</b> recently</div>':'';
@@ -24910,6 +24910,91 @@ function tag374(L,solo){return '<span class="pc-tag '+LC374[L.k]+'">'+esc((L.k==
       if(L){
         var i=h.indexOf('<div class="src" style="margin-top:2px">');
         if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+'<div class="pc-tags" style="margin-top:4px">'+tag374(L)+'</div>'+h.slice(e)}
+      }
+    }catch(e){}
+    return h;
+  };
+})();
+/* v376: volume and a "check why" flag on prop cards.
+   Volume: how much work he gets, from the box scores already saved: pass attempts, carries or targets for football, minutes for basketball and hockey.
+   Last 5 games against the season, with what he does per touch. It is more stable than the yardage itself.
+   Check why: when my number is 30% or more away from the DraftKings line, the card says so. A gap that big more often means the line knows something
+   (role, game script, an injury) than that the line is wrong, so the card asks you to read the reasons. The grade is not changed. */
+var _vol376={},_vol376K='';
+function vol376(lg,cat,name){
+  try{
+    var C=plC345(lg);if(!C||C.ix[cat]==null)return null;
+    var key=S.dlV+'|'+lg+'|'+cat+'|'+name;if(_vol376K!==String(S.dlV)){_vol376={};_vol376K=String(S.dlV)}
+    if(_vol376[key]!==undefined)return _vol376[key];
+    var i=C.ix[cat],st=plSt354(lg),fb=lg==='nfl'||lg==='ncaafb';
+    var L=(dlIdx(lg)[normName(name)]||[]).filter(function(x){return x.at>=st&&x.v&&x.v[i]!=null});
+    var vol=function(x){var q=fb?(x.q&&x.q[i]):x.m;return q==null||isNaN(q)?null:+q};
+    var W=L.filter(function(x){return vol(x)!=null});
+    var out=null;
+    if(W.length>=3){
+      var rec=W.slice(0,5),avg=function(a){return a.reduce(function(t,x){return t+vol(x)},0)/a.length},ra=avg(rec),sa=W.length>=rec.length+2?avg(W):null;
+      if(ra>0){
+        var u=fb?['pass attempts','carries','targets'][i]:'minutes';
+        var eff=null;
+        if(fb){var yd=rec.reduce(function(t,x){return t+x.v[i]},0),vt=rec.reduce(function(t,x){return t+vol(x)},0);if(vt>0)eff=(yd/vt).toFixed(1)+' yards '+['per attempt','per carry','per target'][i]}
+        var f=function(v){return fb?String(Math.round(v)):(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'')};
+        out={ra:ra,sa:sa,ratio:sa?ra/sa:null,txt:f(ra)+' '+u+' a game over his last '+rec.length+(sa!=null?' ('+f(sa)+' on the season)':'')+(eff?' · '+eff:'')};
+      }
+    }
+    return (_vol376[key]=out);
+  }catch(e){return null}
+}
+function gap376(o){
+  try{
+    var ln=o&&o.ln,r=o&&o.r;if(!ln||ln.base!=='dk'||!r||typeof r.proj!=='number'||!(ln.v>=4))return null;
+    var d=(r.proj-ln.v)/ln.v;if(Math.abs(d)<.3)return null;
+    return {pct:Math.round(Math.abs(d)*100),up:d>0,proj:r.projTxt||String(Math.round(r.proj)),line:ln.v};
+  }catch(e){return null}
+}
+function rows376(o,h){
+  var rows='',tag='',V=null,G=gap376(o),dir=(/<small>(Over|Under)<\/small>/.exec(h)||[])[1]||'';
+  try{var r=o.r;V=vol376(o.lg||r.lg,o.cat,r.n)}catch(e){}
+  if(V){
+    var dot='';if(V.ratio&&dir&&Math.abs(V.ratio-1)>=.1){var up=V.ratio>1;dot=(up===(dir==='Over'))?'good':'bad'}
+    rows+='<div class="pc-row"><span class="dot '+dot+'"></span><span class="pc-l">Volume</span><span class="pc-t">'+esc(V.txt)+'</span></div>';
+  }
+  if(G){
+    tag='<span class="pc-tag warn">Check why</span>';
+    rows+='<div class="pc-row"><span class="dot bad"></span><span class="pc-l">Gap</span><span class="pc-t">My number ('+esc(G.proj)+') is '+G.pct+'% '+(G.up?'above':'below')+' the line ('+esc(String(G.line))+'). A gap this big usually means the line knows something, like a role change, the game script or an injury, so read the reasons before trusting it.</span></div>';
+  }
+  return {rows:rows,tag:tag};
+}
+(function(){
+  var p0=pbCard;
+  pbCard=function(o){
+    var h=p0.apply(this,arguments);
+    try{
+      var X=rows376(o,h);
+      if(X.tag){
+        if(h.indexOf('<div class="pc-tags">')>=0)h=h.replace('<div class="pc-tags">','<div class="pc-tags">'+X.tag);
+        else h=h.replace(/(<div class="pc-sub">[\s\S]*?<\/div>)/,'$1<div class="pc-tags">'+X.tag+'</div>');
+      }
+      if(X.rows){
+        if(h.indexOf('<div class="pc-rows">')>=0)h=h.replace('<div class="pc-rows">','<div class="pc-rows">'+X.rows);
+        else{
+          var blk='<div class="pc-rows">'+X.rows+'</div>',ov=/<div class="src" style="margin-top:3px">(?:Over|Under)[\s\S]*?<\/div>/.exec(h),j=-1;
+          if(ov){j=ov.index+ov[0].length}
+          else{j=h.indexOf('<div class="dd370-x');if(j<0)j=h.indexOf('<div class="dd370-h');if(j<0)j=h.indexOf('<div style="margin-top:8px;display:flex;gap:8px')}
+          if(j>=0)h=h.slice(0,j)+blk+h.slice(j);
+        }
+      }
+    }catch(e){}
+    return h;
+  };
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      var o=it&&it.px&&it.px.o,G=o&&gap376(o);
+      if(G){
+        var t='<span class="pc-tag warn">Check why</span>',a='<div class="pc-tags" style="margin-top:4px">';
+        if(h.indexOf(a)>=0)h=h.replace(a,a+t);
+        else{var i=h.indexOf('<div class="src" style="margin-top:2px">');if(i>=0){var e=h.indexOf('</div>',i)+6;h=h.slice(0,e)+a+t+'</div>'+h.slice(e)}}
       }
     }catch(e){}
     return h;
