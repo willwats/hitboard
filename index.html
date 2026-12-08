@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v378, Dec 7';
+var BUILD='v379, Dec 7';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -11749,11 +11749,11 @@ dlExtract=function(lg,j){
 function dlBackfill(){
   if(S.dlBusy||typeof fetch!=='function'||window.claude)return;
   if(Date.now()-HB_LAST_TOUCH<20000||document.hidden){setTimeout(function(){try{dlBackfill()}catch(e){}},45000);return}
-  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&g.at>=plSt354(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
+  var todo=Object.keys(S.dlog).filter(function(k){var g=S.dlog[k];var s0=g.s&&g.s[0];return s0&&hbFocus345(g.lg)&&g.at>=plSt354(g.lg)&&((s0.h===undefined&&(g.bt||0)<2)||(s0.xv===undefined&&(g.b2||0)<2)||(s0.pbv===undefined&&(g.b3||0)<2&&g.lg==='nfl'&&g.at>=Date.now()-28*864e5))}).sort(function(a,b){return S.dlog[b].at-S.dlog[a].at}).slice(0,24);
   if(!todo.length)return;
   S.dlBusy=true;var got=0;
   Promise.all(todo.map(function(k){
-    var g=S.dlog[k],id=k.split('|')[1];if(g.s[0].h===undefined)g.bt=(g.bt||0)+1;if(g.s[0].xv===undefined)g.b2=(g.b2||0)+1;
+    var g=S.dlog[k],id=k.split('|')[1];if(g.s[0].h===undefined)g.bt=(g.bt||0)+1;if(g.s[0].xv===undefined)g.b2=(g.b2||0)+1;if(g.s[0].pbv===undefined&&g.lg==='nfl')g.b3=(g.b3||0)+1;
     return fetch('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[g.lg]+'/summary?event='+encodeURIComponent(id)).then(function(r){return r.ok?r.json():null}).then(function(j){
       if(!j)return;var s=dlExtract(g.lg,j);if(s){g.s=s;got++}
     }).catch(function(){});
@@ -25131,6 +25131,154 @@ function expHtml378(){
     try{
       if(h.indexOf('Do the experts help?')>=0)return h;
       var t=expHtml378(),i=h.indexOf('Do the grades work?'),j=i>=0?h.indexOf('</p>',i):-1;
+      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
+      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
+    }catch(e){}
+    return h;
+  };
+})();
+/* v379: how teams are moving the ball, from ESPN's play-by-play (football).
+   ESPN's game summary lists every drive (drives.previous[]: team, result) and every play (type, start down and distance, statYardage, scoringPlay,
+   isPenalty, isTurnover). When a game is read, each team's offense is summed into pb = [drives, points, plays, yards, successful plays, big plays,
+   early-down plays, early-down passes]. Plays counted: passes, sacks and runs on downs 1 to 4, penalties left out. Success: 40% of the yards needed on 1st
+   down, 60% on 2nd, all of it on 3rd or 4th, or a score; a turnover is never a success. Big play: a pass of 20 or more yards or a run of 10 or more.
+   A team's defense is the other team's pb in the same game. Form is the last 4 games with data (3 needed). It is shown, not part of the score yet:
+   each game pick is stamped with how much better the picked side's form was (net success rate, offense minus defense allowed), and Results tests whether it helps.
+   Catch-up: NFL games from the last 28 days are re-read once or twice in the background (each summary is about 650 KB). College games get it as they are read. */
+function pbpExtract378(lg,j,t){
+  var D=j&&j.drives&&j.drives.previous;if(!D||!D.length)return;
+  var acc={};
+  D.forEach(function(d){
+    var ab=dlAb(lg,d.team&&d.team.abbreviation);if(!ab)return;
+    var res=String(d.result||'').toUpperCase(),n=d.offensivePlays||0;
+    if(/END OF (HALF|GAME)/.test(res)&&n<=4)return;
+    var a=acc[ab]=acc[ab]||[0,0,0,0,0,0,0,0];
+    a[0]++;a[1]+=res==='TD'?7:res==='FG'?3:0;
+    (d.plays||[]).forEach(function(p){
+      var tx=p.type&&p.type.text,st=p.start;if(!tx||!st||p.isPenalty)return;
+      var pass=/^pass|^sack/i.test(tx),rush=/^rush|^run/i.test(tx);if(!pass&&!rush)return;
+      var dn=st.down,di=st.distance;if(!(dn>=1&&dn<=4)||!(di>0))return;
+      var y=+p.statYardage;if(isNaN(y))y=0;
+      a[2]++;a[3]+=y;
+      var ok=p.scoringPlay?true:p.isTurnover?false:dn===1?y>=.4*di:dn===2?y>=.6*di:y>=di;
+      if(ok)a[4]++;
+      if(!p.isTurnover&&((pass&&!/^sack/i.test(tx)&&y>=20)||(rush&&y>=10)))a[5]++;
+      if(dn<=2){a[6]++;if(pass)a[7]++}
+    });
+  });
+  t.forEach(function(x){var a=acc[x.t];if(a&&a[2]>=20)x.pb=a});
+}
+var dlExtract379=dlExtract;
+dlExtract=function(lg,j){
+  var t=dlExtract379(lg,j);if(!t)return t;
+  try{if(lg==='nfl'||lg==='ncaafb'){pbpExtract378(lg,j,t);t.forEach(function(x){x.pbv=1})}}catch(e){}
+  return t;
+};
+function mvTeam378(lg,team,before){
+  var G=[];
+  Object.keys(S.dlog).forEach(function(k){
+    var g=S.dlog[k];if(g.lg!==lg||!g.s||(before&&g.at>=before))return;
+    var me=null,op=null;g.s.forEach(function(sd){if(sd.t===team)me=sd;else op=sd});
+    if(me&&me.pb)G.push({at:g.at,o:me.pb,d:op&&op.pb||null});
+  });
+  G.sort(function(a,b){return b.at-a.at});G=G.slice(0,4);if(G.length<3)return null;
+  var sum=function(key){var r=[0,0,0,0,0,0,0,0],n=0;G.forEach(function(x){var a=x[key];if(!a)return;n++;for(var i=0;i<8;i++)r[i]+=a[i]});return n>=3?r:null};
+  var o=sum('o'),d=sum('d');if(!o)return null;
+  var m=function(r){return r?{ppd:r[1]/r[0],ypp:r[3]/r[2],succ:r[4]/r[2],expl:r[5]/r[2],edp:r[6]?r[7]/r[6]:null}:null};
+  var mo=m(o),md=m(d);
+  return {n:G.length,o:mo,d:md,net:md?mo.succ-md.succ:null};
+}
+function mvHtml378(g){
+  try{
+    if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb'))return '';
+    var A=dlAb(g.lg,g.a),H=dlAb(g.lg,g.h),a=mvTeam378(g.lg,A),h=mvTeam378(g.lg,H);if(!a&&!h)return '';
+    var pc=function(v){return v==null?'—':Math.round(v*100)+'%'},f1=function(v){return v==null?'—':v.toFixed(1)};
+    var na=shortNm(g,'a'),nh=shortNm(g,'h');
+    var r=function(nm,lab,m){return m?'<tr><td>'+esc(nm)+' '+lab+'</td><td>'+f1(m.ppd)+'</td><td>'+f1(m.ypp)+'</td><td>'+pc(m.succ)+'</td><td>'+pc(m.expl)+'</td></tr>':''};
+    var line='';
+    if(a&&h&&a.net!=null&&h.net!=null){
+      var sg=function(v){var p=Math.round(v*100);return (p>0?'+':'')+p},bet=a.net>=h.net?[na,a,nh,h]:[nh,h,na,a];
+      line='<div style="margin:6px 0 2px">Over their last '+Math.min(a.n,h.n)+' games, <b>'+esc(bet[0])+'</b> have been moving the ball better: net success rate '+sg(bet[1].net)+' points, against '+sg(bet[3].net)+' for '+esc(bet[2])+'.</div>';
+    }
+    var mu='';
+    var side=function(nmO,o,nmD,d){
+      if(!o||!d||!o.o||!d.d)return '';
+      var os=o.o.succ,ds=d.d.succ,x=[];
+      x.push(esc(nmO)+' have been succeeding on '+pc(os)+' of plays; '+esc(nmD)+' have been allowing '+pc(ds)+'.');
+      if(ds>=os+.03)x.push('That is a soft spot for '+esc(nmD)+', so an edge for the offense.');
+      else if(ds<=os-.03)x.push(esc(nmD)+' have been holding teams below what '+esc(nmO)+' usually get, so an edge for the defense.');
+      if(o.o.expl>=.10&&d.d.expl>=.10)x.push('Both sides trade big plays ('+pc(o.o.expl)+' of '+esc(nmO)+' plays, '+pc(d.d.expl)+' allowed), so a few long gains could decide it.');
+      if(o.o.edp!=null&&o.o.edp>=.6)x.push(esc(nmO)+' throw on '+pc(o.o.edp)+' of early downs, so they lean on the pass.');
+      return '<li>'+x.join(' ')+'</li>';
+    };
+    mu=side(na,a,nh,h)+side(nh,h,na,a);
+    if(mu)mu='<div class="dd370-h">Matchup read</div><ul>'+mu+'</ul>';
+    return '<div class="dd370-h">How they are moving the ball (last '+(a||h).n+' games)</div>'+line+
+      '<div class="tblwrap"><table><thead><tr><th></th><th>Pts/drive</th><th>Yds/play</th><th>Success</th><th>Big plays</th></tr></thead><tbody>'+
+      r(na,'offense',a&&a.o)+r(na,'defense (allowed)',a&&a.d)+r(nh,'offense',h&&h.o)+r(nh,'defense (allowed)',h&&h.d)+'</tbody></table></div>'+
+      mu+'<div class="src">From ESPN’s play-by-play. Success means a play gains 40% of the yards needed on 1st down, 60% on 2nd, or all of it on 3rd or 4th. Big plays are passes of 20+ and runs of 10+. Shown for information; it is not part of the predicted score yet.</div>';
+  }catch(e){return ''}
+}
+function mvDiff378(x){
+  if((x.t!=='sp'&&x.t!=='ml')||!x.side||(x.lg!=='nfl'&&x.lg!=='ncaafb'))return null;
+  var A=dlAb(x.lg,x.a),H=dlAb(x.lg,x.h),before=x.st||x.at;if(!A||!H)return null;
+  var a=mvTeam378(x.lg,A,before),h=mvTeam378(x.lg,H,before);if(!a||!h||a.net==null||h.net==null)return null;
+  return Math.round((x.side==='h'?h.net-a.net:a.net-h.net)*1000)/10;
+}
+var _mvK378='';
+function stampMv378(){
+  var key=S.dlV+'|'+S.log.length;if(key===_mvK378)return;_mvK378=key;
+  var ch=false;
+  try{
+    S.log.forEach(function(x){
+      if(x.mv!==undefined||(x.t!=='sp'&&x.t!=='ml'))return;
+      var d=mvDiff378(x);if(d==null)return;
+      x.mv=d;if(x.res)x.mvb=1;ch=true;
+    });
+    if(ch)saveLog();
+  }catch(e){}
+}
+function mvResHtml378(){
+  var G={better:{n:0,w:0},even:{n:0,w:0},worse:{n:0,w:0}},bf=0,MIN=20;
+  (S.log||[]).forEach(function(x){
+    if(x.mv==null||(x.res!=='W'&&x.res!=='L'))return;
+    var t=G[x.mv>=3?'better':x.mv<=-3?'worse':'even'];t.n++;if(x.res==='W')t.w++;if(x.mvb)bf++;
+  });
+  var row=function(nm,t){return '<tr><td>'+nm+'</td><td>'+t.n+'</td><td>'+(t.n?pct1(t.w/t.n):'—')+'</td></tr>'};
+  var b=G.better,w=G.worse,v;
+  if(b.n>=MIN&&w.n>=MIN){var hb=b.w/b.n,hw=w.w/w.n;v=hb>hw+.05?'Picks on the side that has been moving the ball better hit more often, so this is worth building into the score.':hb<=hw?'Picks on the side moving the ball better did not hit more often, so it is not helping yet.':'The two groups are close, so there is not a clear answer yet.'}
+  else v='Not enough yet. This needs about '+MIN+' graded picks in both Better and Worse.';
+  return '<h3>Does how they move the ball help?</h3><div class="tblwrap"><table><thead><tr><th>Picked side’s recent form</th><th>Graded</th><th>Hit</th></tr></thead><tbody>'+row('Better (3+ points)',b)+row('About even',G.even)+row('Worse (3+ points)',w)+'</tbody></table></div><p class="src" style="margin:6px 0 10px">'+v+' Football spread and winner picks; form is the last 4 games before kickoff (net success rate, offense minus defense allowed).'+(bf?' '+bf+' older pick'+(bf>1?'s were':' was')+' stamped after the fact from games before kickoff.':'')+'</p>';
+}
+(function(){
+  var t0=trackPicks;
+  trackPicks=function(){var r=t0.apply(this,arguments);try{stampMv378()}catch(e){}return r};
+  setTimeout(function(){try{stampMv378()}catch(e){}},12000);
+  var d0=ddGame370;
+  ddGame370=function(g){
+    var h=d0.apply(this,arguments);
+    try{var m=mvHtml378(g);if(m&&h.slice(-6)==='</div>')h=h.slice(0,-6)+m+'</div>'}catch(e){}
+    return h;
+  };
+  var f0=feedSheet;
+  feedSheet=function(g){
+    var h=f0.apply(this,arguments);
+    try{
+      var m=mvHtml378(g);
+      if(m&&h.indexOf('How they are moving the ball')<0){
+        var i=h.indexOf('<h3>Expert locks</h3>');if(i<0)i=h.indexOf('<h3>Players and props');
+        var blk='<h3>How they are moving the ball</h3><div class="card" style="padding:12px">'+m.replace(/^<div class="dd370-h">[\s\S]*?<\/div>/,'')+'</div>';
+        h=i>=0?h.slice(0,i)+blk+h.slice(i):h+blk;
+      }
+    }catch(e){}
+    return h;
+  };
+  var vr=vResults;
+  vResults=function(){
+    var h=vr.apply(this,arguments);
+    try{
+      if(h.indexOf('Does how they move the ball help?')>=0)return h;
+      var t=mvResHtml378(),i=h.indexOf('Do the experts help?'),j=i>=0?h.indexOf('</p>',i):-1;
       if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
       else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
     }catch(e){}
