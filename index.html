@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v382, Dec 9';
+var BUILD='v383, Dec 9';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24497,6 +24497,257 @@ function awLoadPending(gk,city,state){
     /* a viewer without the connector sees the old "loads in the phone app" note; with it, the forecast fills in on the next draw */
     Object.keys(S.wx).forEach(function(k){if(S.wx[k]&&S.wx[k].st==='na')delete S.wx[k]});
   }
+})();
+/* v383 (user picked 1, 2, 4, 6, 7, 8, 9 and asked that no personal data be exposed):
+   - downloads: in the claude.ai copy, files the app makes (backup, pick-card image) go through claude.ai's download prompt
+   - private cloud storage: in the claude.ai copy, your bets, slip, tracked props, bankroll and learning logs are kept in a
+     store under your own claude.ai account (data/users/<your id>/), which nobody else can read, the artifact owner included
+   - weather rule check: every outdoor football game where weather trimmed the total is recorded, then graded against the
+     market total when it ends; Results shows the Under/Over record
+   - line movement chip on game cards: opening line to now, and whether the move agrees with the expert picks
+   - Ask Claude in the game window: answers from this game's data only; your bets and bankroll are not sent
+   (Weather on player props already existed in wxPropF317; the AccuWeather forecast from v382 now feeds it in claude.ai.) */
+var HB383_CL=!!(window.claude&&window.claude.use);
+
+/* ---- downloads ---- */
+(function(){
+  if(!HB383_CL)return;
+  var blobs={};
+  try{var oURL=URL.createObjectURL.bind(URL);URL.createObjectURL=function(b){var u=oURL(b);try{if(b instanceof Blob){blobs[u]=b;setTimeout(function(){delete blobs[u]},60000)}}catch(e){}return u}}catch(e){}
+  try{Object.defineProperty(navigator,'canShare',{value:function(){return false},configurable:true})}catch(e){}
+  var oClick=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){
+    var a=this;
+    if(!a.hasAttribute('download')||!/^blob:/.test(a.href||''))return oClick.apply(this,arguments);
+    var name=a.getAttribute('download')||'hitboard-file.json',b=blobs[a.href];
+    var get=b?Promise.resolve(b):fetch(a.href).then(function(r){return r.blob()});
+    get.then(function(blob){return window.claude.use('downloads').then(function(d){if(!d)throw {code:'unavailable'};return d.save({filename:name,data:blob})})})
+      .catch(function(e){var c=e&&e.code||'';if(c==='declined')return;if(c==='rate_limited'){alert('A save is already waiting for your answer.');return}alert('Saving files is not available in this view.')});
+  };
+})();
+
+/* ---- private cloud storage ---- */
+var CL383_KEYS=(function(){var o=[],add=function(k){if(o.indexOf(k)<0)o.push(k)};(typeof BAK262!=='undefined'?BAK262:[]).forEach(add);['hitboard.picks.v2','hitboard.bank.v1','hitboard.auto.v1','hitboard.alerts.v1','hb.trk.v1','hb.wx383.v1'].forEach(add);return o})();
+var CL383_STATE={'hitboard.slip.v1':1,'hitboard.picks.v2':1,'hitboard.bank.v1':1,'hitboard.alerts.v1':1,'hb.trk.v1':1,'hb.trk185':1};
+var CL383={st:HB383_CL?'start':'off',at:0,err:'',db:null,base:null,meta:null,busy:false,next:0};
+function cl383H(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)+'.'+s.length}
+function cl383E(k){return String(k).replace(/\./g,'~')}
+function cl383Book(){try{var b=JSON.parse(localStorage.getItem('hb.cloud383')||'null');if(b&&b.h)return b}catch(e){}return {h:{},t:{}}}
+function cl383BookSave(b){try{localStorage.setItem('hb.cloud383',JSON.stringify(b))}catch(e){}}
+var CL383_CH=100000;
+function cl383Pull(){
+  var db=CL383.db,base=CL383.base,book=cl383Book(),changed=false;
+  return db.doc(base+'/meta').get().then(function(s){
+    var meta=s.exists?(s.data()||{}):{};meta={v:1,keys:Object.assign({},meta.keys||{})};CL383.meta=meta;
+    var seq=Promise.resolve();
+    CL383_KEYS.forEach(function(k){seq=seq.then(function(){
+      var m=meta.keys[cl383E(k)];if(!m||!m.n)return;
+      var loc=null;try{loc=localStorage.getItem(k)}catch(e){}
+      var lh=loc==null?null:cl383H(loc);
+      if(lh===m.h){book.h[k]=m.h;return}
+      var ps=[];for(var i=0;i<m.n;i++)ps.push(db.doc(base+'/c~'+cl383E(k)+'~'+i).get());
+      return Promise.all(ps).then(function(parts){
+        var val=parts.map(function(p){var d=p.exists?p.data():null;return d&&typeof d.s==='string'?d.s:''}).join('');
+        if(cl383H(val)!==m.h)return;
+        var dirty=loc!=null&&lh!==book.h[k],nv;
+        if(loc==null||!dirty)nv=val;
+        else if(CL383_STATE[k])nv=(m.t||0)>(book.t[k]||0)?val:loc;
+        else nv=bakMerge262(k,loc,val);
+        if(nv!==loc){try{localStorage.setItem(k,nv);changed=true}catch(e){return}}
+        book.h[k]=nv===val?m.h:null;if(nv===val)book.t[k]=m.t||Date.now();
+      });
+    })});
+    return seq;
+  }).then(function(){cl383BookSave(book);return changed});
+}
+function cl383Push(){
+  if(CL383.busy||!CL383.db||CL383.st==='na'||Date.now()<CL383.next)return Promise.resolve();
+  var db=CL383.db,base=CL383.base,book=cl383Book(),meta=CL383.meta||{v:1,keys:{}},any=false;
+  var todo=CL383_KEYS.filter(function(k){var v=null;try{v=localStorage.getItem(k)}catch(e){}return v!=null&&cl383H(v)!==book.h[k]});
+  if(!todo.length)return Promise.resolve();
+  CL383.busy=true;
+  var seq=Promise.resolve();
+  todo.forEach(function(k){seq=seq.then(function(){
+    var v=localStorage.getItem(k);if(v==null)return;var h=cl383H(v),n=Math.max(1,Math.ceil(v.length/CL383_CH)),old=meta.keys[cl383E(k)],w=Promise.resolve();
+    for(var i=0;i<n;i++)(function(i){w=w.then(function(){return db.doc(base+'/c~'+cl383E(k)+'~'+i).set({s:v.slice(i*CL383_CH,(i+1)*CL383_CH)})})})(i);
+    if(old&&old.n>n)for(var j=n;j<old.n;j++)(function(j){w=w.then(function(){return db.doc(base+'/c~'+cl383E(k)+'~'+j).delete()})})(j);
+    return w.then(function(){var t=Date.now();meta.keys[cl383E(k)]={h:h,n:n,t:t};book.h[k]=h;book.t[k]=t;any=true});
+  })});
+  return seq.then(function(){if(any)return db.doc(base+'/meta').set(meta)}).then(function(){
+    CL383.meta=meta;cl383BookSave(book);CL383.st='ok';CL383.at=Date.now();CL383.err='';
+  }).catch(function(e){
+    var c=e&&e.code||'';cl383BookSave(book);
+    if(c==='quota_exceeded'){CL383.st='err';CL383.err='Your private storage is full, so new changes stay on this device only.'}
+    else if(/not_granted|capability_|revoked/.test(c)){CL383.st='na'}
+    else{CL383.st='err';CL383.err='Could not save just now; it will try again in a few minutes.'}
+    CL383.next=Date.now()+5*60000;
+  }).then(function(){CL383.busy=false});
+}
+function cl383Start(){
+  if(!HB383_CL)return;
+  Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+    var db=r[0],u=r[1];if(!db||!u){CL383.st='na';return null}
+    return Promise.resolve(u.id()).then(function(id){
+      if(!id){CL383.st='na';return null}
+      CL383.db=db;CL383.base='data/users/'+id;
+      return cl383Pull().then(function(changed){
+        var flag=null;try{flag=sessionStorage.getItem('hb.cl383r')}catch(e){}
+        if(changed&&!flag){try{sessionStorage.setItem('hb.cl383r','1')}catch(e){}location.reload();return}
+        CL383.st='ok';CL383.at=Date.now();return cl383Push();
+      });
+    });
+  }).catch(function(e){var c=e&&e.code||'';CL383.st=/not_granted|capability_|revoked/.test(c)?'na':'err';CL383.err=CL383.st==='err'?'Could not reach your private storage; your data is still on this device.':''});
+  setInterval(function(){if(CL383.db)cl383Push()},60000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&CL383.db){CL383.next=0;cl383Push()}});
+}
+setTimeout(cl383Start,1200);
+function cl383Card(){
+  var s;
+  if(!HB383_CL)s='Your bets, picks and learning logs are stored only on this device. Use Save backup to keep a copy.';
+  else if(CL383.st==='ok')s='Saved to your private claude.ai storage'+(CL383.at?' (last checked '+fmtClock(CL383.at)+')':'')+'. Only your signed-in account can read it, not the artifact owner or anyone it is shared with.';
+  else if(CL383.st==='na')s='Private storage is not available in this view, so your data is kept on this device only.';
+  else if(CL383.st==='err')s=CL383.err||'Private storage had a problem; your data is still on this device.';
+  else s='Connecting to your private storage…';
+  return '<div class="card" style="padding:10px 12px;margin:10px 0"><b>Where your data is kept</b><p class="src" style="margin:4px 0 0">'+esc(s)+' The phone app and this copy keep separate data; Save backup and Restore move it between them.</p></div>';
+}
+
+/* ---- weather rule check ---- */
+var WX383={};try{var _w383=JSON.parse(localStorage.getItem('hb.wx383.v1')||'null');if(_w383&&typeof _w383==='object')WX383=_w383}catch(e){}
+function wx383Save(){try{var ks=Object.keys(WX383);if(ks.length>250)ks.sort(function(a,b){return (WX383[a].st||0)-(WX383[b].st||0)}).slice(0,ks.length-220).forEach(function(k){delete WX383[k]});localStorage.setItem('hb.wx383.v1',JSON.stringify(WX383))}catch(e){}}
+function wx383Tick(){
+  var now=Date.now(),ch=false;
+  ['nfl','ncaafb'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
+    try{
+      var k=kind(g),e=WX383[g.id];
+      if(k==='up'&&g.start>now&&g.start-now<8*36e5){
+        var x=wx317(g);if(!x||x.roof)return;
+        if(!(x.adj<0)){if(e&&!e.res){delete WX383[g.id];ch=true}return}
+        var ln=null;try{ln=lineFor(g)}catch(z){}
+        var tt=ln&&ln.tt!=null?ln.tt:(e?e.tt:null);
+        if(!e||e.adj!==x.adj||e.tt!==tt){WX383[g.id]={lg:lg,game:g.a+' @ '+g.h,st:g.start,adj:Math.round(x.adj*10)/10,cond:x.cond.join(', '),tt:tt,at:now};ch=true}
+      }else if(k==='final'&&e&&!e.res&&g.sa!=null&&g.sh!=null){
+        var tot=g.sa+g.sh;e.fin=tot;e.res=e.tt==null?'N':tot<e.tt?'U':tot>e.tt?'O':'P';ch=true;
+      }
+    }catch(z){}
+  })});
+  if(ch)wx383Save();
+}
+setInterval(wx383Tick,120000);setTimeout(wx383Tick,8000);
+function wx383Card(){
+  try{wx383Tick()}catch(e){}
+  var E=Object.keys(WX383).map(function(k){return WX383[k]}).sort(function(a,b){return b.st-a.st});
+  var g=E.filter(function(e){return e.res==='U'||e.res==='O'}),u=g.filter(function(e){return e.res==='U'}).length,p=E.filter(function(e){return !e.res}).length;
+  var h='<h3>Does the weather rule work?</h3><div class="card" style="padding:10px 12px;margin-bottom:10px">';
+  h+='<p style="margin:0">When wind, rain, snow or cold is forecast at an outdoor football game, Hitboard lowers its predicted total. Past games say the Under should win about 54 to 60 percent of the time when it does.</p>';
+  if(!E.length)h+='<p class="src" style="margin:6px 0 0">No games recorded yet. A game is recorded when the app is open within 8 hours of kickoff and the forecast trims the total.</p>';
+  else{
+    h+='<p style="margin:8px 0 0"><b>'+(g.length?u+'–'+(g.length-u)+' Under ('+Math.round(100*u/g.length)+'%)':'No finished games yet')+'</b>'+(p?' · '+p+' waiting':'')+'</p>';
+    h+='<div style="margin-top:6px;font-size:13.5px;line-height:1.6">'+E.slice(0,10).map(function(e){
+      var r=e.res==='U'?'Under ✓':e.res==='O'?'Over ✗':e.res==='P'?'Push':e.res==='N'?'no market total':'waiting';
+      return '<div style="display:flex;justify-content:space-between;gap:10px"><span>'+esc(e.game)+' · '+esc(e.cond||'weather')+' · '+esc(String(e.adj))+'</span><span class="src">'+(e.tt!=null?'total '+esc(String(e.tt)):'')+(e.fin!=null?' · final '+esc(String(e.fin)):'')+' · '+r+'</span></div>'}).join('')+'</div>';
+    h+='<p class="src" style="margin:6px 0 0">Graded against the market total just before kickoff. Judge it after 20 or more games; a handful can go either way.</p>';
+  }
+  return h+'</div>';
+}
+(function(){
+  var vr=vResults;
+  vResults=function(){
+    var h=vr.apply(this,arguments);
+    try{var c=wx383Card()+cl383Card();var i=h.indexOf('<p class="foot">');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(e){return h}
+  };
+})();
+
+/* ---- line movement chip on cards ---- */
+function lc383(g){
+  if(!g||kind(g)!=='up')return '';
+  var cur=null;try{cur=lineFor(g)}catch(e){}if(!cur)return '';
+  var oS=null,oT=null,o=g.dk&&g.dk.open;
+  if(o&&o.spH!=null)oS=+o.spH;if(o&&o.tt!=null)oT=+o.tt;
+  var L=S.lines&&S.lines[g.id];
+  if(oS==null&&L&&L.first)oS=homeSp(L.first);if(oT==null&&L&&L.first&&L.first.tt!=null)oT=+L.first.tt;
+  var nS=homeSp(cur),nT=cur.tt!=null?+cur.tt:null,bits=[],warn=false,agree=null;
+  var dS=oS!=null&&nS!=null?nS-oS:0,dT=oT!=null&&nT!=null?nT-oT:0;
+  var e=null;try{e=expFor(g)}catch(x){}
+  if(Math.abs(dS)>=.5){var tw=dS<0?'h':'a';bits.push('Line moved '+(Math.round(Math.abs(dS)*2)/2)+' toward '+(tw==='h'?g.h:g.a));if(e&&e.cov){agree=tw===e.cov;if(!agree)warn=true}}
+  if(Math.abs(dT)>=1){bits.push('total '+(dT>0?'up ':'down ')+(Math.round(Math.abs(dT)*2)/2));if(e&&e.tot){var ag=(dT<0)===(e.tot==='u');if(agree==null)agree=ag;else agree=agree&&ag;if(!ag)warn=true}}
+  if(!bits.length)return '';
+  var tail=agree==null?'':agree?' · experts agree':' · against the experts';
+  return '<span class="wx314'+(warn?' warn':'')+'"><span class="wx314i" aria-hidden="true">↕</span>'+esc(bits.join(', ')+tail)+'</span>';
+}
+(function(){
+  var o=wxChip314;
+  wxChip314=function(g){var h='';try{h=o.apply(this,arguments)||''}catch(e){}var l='';try{l=lc383(g)}catch(e){}return l?(h?h+' ':'')+l:h};
+})();
+
+/* ---- Ask Claude in the game window ---- */
+S.ask383={};var ASK383_OFF=!HB383_CL;
+function ask383Html(g){
+  if(ASK383_OFF)return '';
+  var a=S.ask383[g.id]||{};
+  var b=function(q,t){return '<button class="chip" data-act="ask383" data-q="'+q+'"'+(a.st==='busy'?' disabled':'')+'>'+t+'</button>'};
+  return '<div class="ask383"><h3>Ask Claude about this game</h3><div class="card" style="padding:12px">'+
+    '<div class="chips">'+b('why','Why this pick?')+b('changed','What changed since Wednesday?')+b('risk','Biggest risk?')+'</div>'+
+    '<div style="display:flex;gap:6px;margin-top:8px"><input id="ask383in" type="text" maxlength="300" placeholder="Or ask your own question" style="flex:1;min-width:0"><button class="btn" data-act="ask383" data-q="own"'+(a.st==='busy'?' disabled':'')+'>Ask</button></div>'+
+    '<div id="ask383out" style="white-space:pre-wrap;margin-top:10px;line-height:1.5">'+esc(a.text||'')+'</div>'+
+    '<p class="src" style="margin:8px 0 0">Claude sees only this game’s matchup, lines, injuries, weather and expert notes. Your bets and bankroll are not sent. Answers can be wrong and are not betting advice.</p></div></div>';
+}
+function ask383Ctx(g){
+  var out=[],j=function(x){try{return JSON.stringify(x)}catch(e){return ''}};
+  out.push('Game: '+(g.an||g.a)+' (away, '+g.a+') at '+(g.hn||g.h)+' (home, '+g.h+'), league '+g.lg+', kickoff '+new Date(g.start).toString()+', status '+kind(g)+(g.sa!=null?', score '+g.a+' '+g.sa+' - '+g.h+' '+g.sh:''));
+  out.push('Today: '+new Date().toString());
+  try{var ln=lineFor(g);if(ln)out.push('Current line: '+(ln.pts==null?'no spread':(ln.fav==='h'?g.h:g.a)+' -'+ln.pts)+', total '+(ln.tt==null?'n/a':ln.tt)+(ln.mlP!=null?', home win chance from the price '+Math.round(ln.mlP*100)+'%':''))}catch(e){}
+  try{var o=g.dk&&g.dk.open;if(o)out.push('Opening line: home spread '+o.spH+', total '+o.tt)}catch(e){}
+  try{var L=S.lines&&S.lines[g.id];if(L&&L.hist)out.push('Line history seen by the app: '+L.hist.map(function(s){return new Date(s.at).toDateString()+' home spread '+homeSp(s)+', total '+s.tt+(s.io?', out: '+j(s.io):'')}).join(' | '))}catch(e){}
+  try{var e=expFor(g);if(e)out.push('Hand-entered expert research (entered '+(typeof EXP_AT!=='undefined'?EXP_AT:'this week')+'): '+j({line:e.ln,experts:e.ag,straightUp:e.win,spread:e.cov,total:e.tot,why:e.why,risks:e.watch||e.tr,preview:e.preview,form:e.form,replacements:e.sub,out:e.out}))}catch(x){}
+  try{if(g.lg==='nfl'&&typeof KEYOUT!=='undefined'&&KEYOUT.nfl){['a','h'].forEach(function(s){var t=nt(s==='a'?g.a:g.h),T=KEYOUT.nfl[t];if(T&&T.items&&T.items.length)out.push(t+' players out/doubtful/questionable (:o out, :d doubtful, :q questionable): '+T.items.join('; '))})}}catch(x){}
+  try{var w=wx317(g);if(w)out.push('Weather: '+(w.roof&&w.roof!=='open'?w.roof:(w.cond.join(', ')||'no weather effect')+(w.adj?', predicted total trimmed '+w.adj.toFixed(1):'')))}catch(x){}
+  try{
+    var sh=document.querySelector('#sheetRoot .sheet');
+    if(sh){
+      var c=sh.cloneNode(true);
+      c.querySelectorAll('.ask383,input,button,script,style').forEach(function(n){n.remove()});
+      Array.prototype.slice.call(c.querySelectorAll('div,section')).forEach(function(n){
+        if(!n.parentNode)return;
+        if(n.classList.contains('src')){if(/^Your bets on this game/i.test(n.textContent.trim())){var nx=n.nextElementSibling;if(nx&&nx.tagName==='UL')nx.remove();n.remove()}return}
+        var t=(n.firstElementChild&&n.firstElementChild.textContent||'').trim();
+        if(/^(Your bets on this game|Props you are tracking)/i.test(t))n.remove();
+      });
+      var box=document.createElement('div');box.style.cssText='position:absolute;left:-10000px;top:0;width:600px;opacity:0;pointer-events:none';box.appendChild(c);document.body.appendChild(box);
+      var txt=(c.innerText||c.textContent||'');box.remove();
+      txt=txt.replace(/Your bets on this game[\s\S]*?(\n\s*\n)/i,'').replace(/\$\s?\d[\d,]*(\.\d+)?/g,'$—').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+      out.push('What Hitboard shows in this game window:\n'+txt.slice(0,11000));
+    }
+  }catch(x){}
+  return out.join('\n').slice(0,16000);
+}
+var ASK383_Q={why:'Why does Hitboard pick what it picks for this game? Explain the main reasons and how sure it is.',changed:'What has changed for this game since the Wednesday expert research: line moves, injuries and status changes, weather? Say plainly if nothing has changed or the data does not show it.',risk:'What is the biggest risk to Hitboard’s pick in this game, and what should I check before kickoff?'};
+function ask383Go(g,q){
+  var a=S.ask383[g.id]={q:q,text:'Thinking…',st:'busy'};
+  var setOut=function(t){var el=document.getElementById('ask383out');if(el)el.textContent=t};
+  setOut(a.text);try{document.querySelectorAll('[data-act="ask383"]').forEach(function(b){b.disabled=true})}catch(e){}
+  var done=function(){a.st='done';try{document.querySelectorAll('[data-act="ask383"]').forEach(function(b){b.disabled=false})}catch(e){}};
+  window.claude.use('sample').then(function(sample){
+    if(!sample){ASK383_OFF=true;delete S.ask383[g.id];try{renderSheet()}catch(e){}return}
+    var prompt='You answer a question about one sports game for a person using Hitboard, a sports research app. Use ONLY the game data below; if the data does not answer it, say so. Hitboard\'s predicted score is built from the matchup without the betting line. Write plain text with no markdown headings or tables, at most 160 words, short paragraphs or lines starting with "- ". Name the teams. Do not tell the person to place a bet or how much to stake; this is research, not betting advice.\n\nQUESTION: '+q+'\n\nGAME DATA:\n'+ask383Ctx(g);
+    return sample(prompt,{modelTier:'default',onText:function(o){a.text=o.text||'Thinking…';setOut(a.text)}}).then(function(r){a.text=(r&&r.text)||a.text;setOut(a.text);done()});
+  }).catch(function(e){
+    var c=e&&e.code||'';
+    if(c==='not_granted'||/capability_/.test(c)){ASK383_OFF=true;delete S.ask383[g.id];try{renderSheet()}catch(x){}return}
+    a.text=c==='rate_limited'?'Too many questions right now. Try again in a minute.':'Claude could not answer just now. Try again.';setOut(a.text);done();
+  });
+}
+document.addEventListener('click',function(ev){
+  var el=ev.target&&ev.target.closest?ev.target.closest('[data-act="ask383"]'):null;if(!el)return;
+  ev.stopImmediatePropagation();ev.preventDefault();
+  if(!S.sheet||S.sheet.type!=='fgame')return;var g=find(S.sheet.id);if(!g)return;
+  var k=el.getAttribute('data-q'),q;
+  if(k==='own'){var inp=document.getElementById('ask383in');q=inp&&inp.value.trim();if(!q)return}
+  else q=ASK383_Q[k];
+  if(q)ask383Go(g,q);
+},true);
+(function(){
+  var fs=feedSheet;
+  feedSheet=function(g){var h=fs.apply(this,arguments);try{var x=ask383Html(g);if(x)h+=x}catch(e){}return h};
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 
