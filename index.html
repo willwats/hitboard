@@ -1883,7 +1883,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v381, Dec 9';
+var BUILD='v382, Dec 9';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24377,6 +24377,126 @@ spRows=function(lg,cat){
   add('JAX','WR Parker Washington:q');add('JAX','RB Bhayshul Tuten:q');add('JAX','OT Cole Van Lanen:q');
   add('PIT','RB Rico Dowdle:q');
   EXP_AT='Dec 9';
+})();
+/* v382: kickoff weather from AccuWeather. In the claude.ai copy the page cannot reach Open-Meteo, so it asks the viewer's AccuWeather
+   connector instead: the 10-day daily forecast (day and night halves) fills every hour, and the 12-hour hourly forecast replaces the hours
+   it covers. The result is stored in the same shape Open-Meteo gives, so the wind adjustment to the predicted total, the game-window
+   forecast line and the prop notes all work unchanged. The phone app (no connector) keeps using Open-Meteo. */
+var AW_SERVER='AccuWeather',AW_SEARCH='widgets-search-claude',AW_DAILY='widgets-daily-claude',AW_HOURLY='widgets-hourly-claude';
+var AW_NFL={BAL:'Baltimore, MD',BUF:'Orchard Park, NY',CAR:'Charlotte, NC',CHI:'Chicago, IL',CIN:'Cincinnati, OH',CLE:'Cleveland, OH',DEN:'Denver, CO',GB:'Green Bay, WI',JAX:'Jacksonville, FL',KC:'Kansas City, MO',MIA:'Miami Gardens, FL',NE:'Foxborough, MA',NYG:'East Rutherford, NJ',NYJ:'East Rutherford, NJ',PHI:'Philadelphia, PA',PIT:'Pittsburgh, PA',SF:'Santa Clara, CA',SEA:'Seattle, WA',TB:'Tampa, FL',TEN:'Nashville, TN',WAS:'Landover, MD'};
+var AW_MLB={ATL:'Atlanta, GA',BAL:'Baltimore, MD',BOS:'Boston, MA',CHC:'Chicago, IL',CHW:'Chicago, IL',CIN:'Cincinnati, OH',CLE:'Cleveland, OH',COL:'Denver, CO',DET:'Detroit, MI',KC:'Kansas City, MO',LAA:'Anaheim, CA',LAD:'Los Angeles, CA',MIN:'Minneapolis, MN',NYM:'Queens, NY',NYY:'Bronx, NY',ATH:'Sacramento, CA',PHI:'Philadelphia, PA',PIT:'Pittsburgh, PA',SD:'San Diego, CA',SF:'San Francisco, CA',STL:'St. Louis, MO',WSH:'Washington, DC'};
+S.awKey={};try{var awk0=JSON.parse(localStorage.getItem('hitboard.awkey.v1')||'null');if(awk0&&typeof awk0==='object')S.awKey=awk0}catch(e){}
+function awQuery(key){
+  if(AW_NFL[key])return AW_NFL[key];
+  var m=/^g\|(-?[\d.]+),(-?[\d.]+)$/.exec(key||'');if(!m)return null;
+  var out=null;
+  Object.keys(S.geo||{}).some(function(gk){var c=S.geo[gk];if(c&&c[0].toFixed(2)===m[1]&&c[1].toFixed(2)===m[2]){var p=gk.split(',');out=p[0]+(p[1]?', '+p[1]:'');return true}return false});
+  if(out)return out;
+  Object.keys(MLBST).some(function(t){var c=MLBST[t];if(c[0].toFixed(2)===m[1]&&c[1].toFixed(2)===m[2]&&AW_MLB[t]){out=AW_MLB[t];return true}return false});
+  return out;
+}
+function awPl(res){var pl=res&&res.payload;if(typeof pl==='string'){try{pl=JSON.parse(pl)}catch(e){pl=null}}return pl&&typeof pl==='object'?pl:null}
+function awNum(v){var m=/(-?\d+(?:\.\d+)?)/.exec(String(v==null?'':v));return m?+m[1]:0}
+function awCode(ic){ic=+ic||0;
+  if(ic>=15&&ic<=17||ic===41||ic===42)return 95;
+  if(ic===29)return 85;
+  if(ic>=24&&ic<=26)return 66;
+  if(ic>=19&&ic<=23||ic===43||ic===44)return 71;
+  if(ic===11)return 45;
+  if(ic>=12&&ic<=14||ic===18||ic===39||ic===40)return 61;
+  if(ic>=6&&ic<=8||ic>=35&&ic<=38)return 3;
+  if(ic===3||ic===4||ic===34)return 2;
+  return 0;
+}
+function awHourly(daily,hourly){
+  var map={},hr=3600000;
+  var put=function(t,o){var h=Math.floor(t/hr)*hr;map[h]=o};
+  (daily&&daily.dailyForecast||[]).forEach(function(d){
+    var t0=Date.parse(d.date);if(!isFinite(t0))return;
+    [['day',0],['night',12]].forEach(function(p){
+      var x=d[p[0]];if(!x)return;var e=x.extended||{};
+      var amt=(+e.rainValue||0)+(+e.snowValue||0)+(+e.iceValue||0);
+      var o={t:+x.temperature,pp:+x.precipValue||0,pr:amt/12,w:awNum(e.wind),g:awNum(e.gusts),c:awCode(x.icon)};
+      for(var q=0;q<12;q++)put(t0+(p[1]+q)*hr,o);
+    });
+  });
+  (hourly&&hourly.hourlyForecast||[]).forEach(function(x){
+    var t=(+x.epoch||0)*1000;if(!t)return;var e=x.extended||{};
+    put(t,{t:+x.temperatureValue,pp:+x.precipValue||0,pr:(+e.rainValue||0)+(+e.snowValue||0)+(+e.iceValue||0),w:+e.windValue||awNum(e.wind),g:+e.gustsValue||awNum(e.gusts),c:awCode(x.icon)});
+  });
+  var ks=Object.keys(map).map(Number).sort(function(a,b){return a-b});
+  var H={time:[],temperature_2m:[],precipitation_probability:[],precipitation:[],wind_speed_10m:[],wind_gusts_10m:[],weather_code:[]};
+  ks.forEach(function(k){var o=map[k];H.time.push(new Date(k).toISOString().slice(0,16));H.temperature_2m.push(o.t);H.precipitation_probability.push(o.pp);H.precipitation.push(o.pr);H.wind_speed_10m.push(o.w);H.wind_gusts_10m.push(Math.max(o.g,o.w));H.weather_code.push(o.c)});
+  return ks.length?H:null;
+}
+function awFetch(q){
+  return window.claude.use('mcp').then(function(mcp){
+    if(!mcp)throw {code:'not_connected'};
+    var lk=S.awKey[q];
+    var getKey=lk?Promise.resolve(lk):mcp.callTool(AW_SERVER,AW_SEARCH,{queryParams:{query:q}}).then(function(res){
+      var pl=awPl(res),r=pl&&pl.results&&pl.results[0];if(!r||!r.locationKey)throw {code:'no_location'};
+      S.awKey[q]=String(r.locationKey);try{localStorage.setItem('hitboard.awkey.v1',JSON.stringify(S.awKey))}catch(e){}
+      return S.awKey[q];
+    });
+    return getKey.then(function(k){
+      var a={queryParams:{locationKey:k,unit:'imperial'}};
+      return Promise.all([mcp.callTool(AW_SERVER,AW_DAILY,a),mcp.callTool(AW_SERVER,AW_HOURLY,a).catch(function(){return null})]);
+    }).then(function(rs){
+      var d=awPl(rs[0]),h=awPl(rs[1]),inf=d&&d.location&&d.location.info||{};
+      return {H:awHourly(d,h),lat:+inf.latitude,lon:+inf.longitude};
+    });
+  });
+}
+function awNa(e){return /not_connected|denied|unauthor|forbidden|not_granted|consent|no_location/i.test(String(e&&e.code||''))}
+function awLoad(key){
+  var now=Date.now(),c=S.wx[key];
+  if(c&&c.st==='load'&&now-c.t<20000)return Promise.resolve();
+  if(c&&c.st!=='load'&&c.st!=='na'&&now-c.t<(c.st==='err'?60000:30*60000))return Promise.resolve();
+  var q=awQuery(key);if(!q){S.wx[key]={st:'na',t:now};return Promise.resolve()}
+  S.wx[key]={st:'load',t:now};
+  return awFetch(q).then(function(r){S.wx[key]=r.H?{st:'ok',t:Date.now(),d:r.H,src:'AccuWeather'}:{st:'err',t:Date.now()}},function(e){S.wx[key]={st:awNa(e)?'na':'err',t:Date.now()}});
+}
+/* college venues: the page cannot reach the Open-Meteo place lookup, so AccuWeather's own location gives the coordinates */
+S.awPend={};
+function awLoadPending(gk,city,state){
+  var now=Date.now(),p=S.awPend[gk];if(p&&now-p<60000)return Promise.resolve();S.awPend[gk]=now;
+  var q=city+(state?', '+state:'');
+  return awFetch(q).then(function(r){
+    if(!isFinite(r.lat)||!isFinite(r.lon)){S.geo[gk]=0;return}
+    S.geo[gk]=[r.lat,r.lon];try{localStorage.setItem('hitboard.geo.v1',JSON.stringify(S.geo))}catch(e){}
+    var key='g|'+r.lat.toFixed(2)+','+r.lon.toFixed(2);
+    if(r.H)S.wx[key]={st:'ok',t:Date.now(),d:r.H,src:'AccuWeather'};
+  },function(e){if(awNa(e))S.geo[gk]=0});
+}
+(function(){
+  var useAW=function(){return !!(window.claude&&window.claude.use)};
+  var oLoadWx=loadWx,oLoadWxK=loadWxK,oLi=wxLi,oLong=wxLong;
+  loadWx=function(k,force){
+    var st=STAD[k];if(!st||st[2]!=='open')return oLoadWx(k,force);
+    return useAW()?awLoad(k):oLoadWx(k,force);
+  };
+  loadWxK=function(key,lat,lon){return useAW()?awLoad(key):oLoadWxK(key,lat,lon)};
+  var relabel=function(s,key){var c=key&&S.wx[key];return c&&c.src==='AccuWeather'&&typeof s==='string'?s.replace(/\(Open-Meteo\)/g,'(AccuWeather)'):s};
+  wxLi=function(k,start){return relabel(oLi(k,start),k)};
+  wxLong=function(g){var i=null;try{i=wxInfo(g)}catch(e){}return relabel(oLong(g),i&&i.key)};
+  var oEnsure=wxEnsure,oLazy=wxLazy;
+  wxEnsure=function(g){
+    if(!useAW())return oEnsure(g);
+    var i=wxInfo(g);if(!i||i.roof!=='open')return Promise.resolve();
+    if(i.pending)return awLoadPending(i.pending,i.city,i.state);
+    return awLoad(i.key);
+  };
+  wxLazy=function(g){
+    if(!useAW())return oLazy(g);
+    var c0=null,i=wxInfo(g);if(i&&i.key)c0=S.wx[i.key];
+    var k=g.id+'|'+(c0?c0.st:'')+'|'+(i&&i.pending?'p':'');
+    if(S.wxTry[k])return;S.wxTry[k]=1;
+    setTimeout(function(){wxEnsure(g).then(wxSoft,wxSoft)},0);
+  };
+  if(useAW()){
+    /* a viewer without the connector sees the old "loads in the phone app" note; with it, the forecast fills in on the next draw */
+    Object.keys(S.wx).forEach(function(k){if(S.wx[k]&&S.wx[k].st==='na')delete S.wx[k]});
+  }
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 
