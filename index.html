@@ -1885,7 +1885,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v384, Dec 9';
+var BUILD='v385, Dec 10';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24723,7 +24723,7 @@ function ask383Html(g){
   var a=S.ask383[g.id]||{};
   var b=function(q,t){return '<button class="chip" data-act="ask383" data-q="'+q+'"'+(a.st==='busy'?' disabled':'')+'>'+t+'</button>'};
   return '<div class="ask383"><h3>Ask Claude about this game</h3><div class="card" style="padding:12px">'+
-    '<div class="chips">'+b('why','Why this pick?')+b('changed','What changed since Wednesday?')+b('risk','Biggest risk?')+'</div>'+
+    '<div class="chips">'+b('why','Why this pick?')+b('changed','What changed?')+b('risk','Biggest risk?')+'</div>'+
     '<div style="display:flex;gap:6px;margin-top:8px"><input id="ask383in" type="text" maxlength="300" placeholder="Or ask your own question" style="flex:1;min-width:0"><button class="btn" data-act="ask383" data-q="own"'+(a.st==='busy'?' disabled':'')+'>Ask</button></div>'+
     '<div id="ask383out" style="white-space:pre-wrap;margin-top:10px;line-height:1.5">'+esc(a.text||'')+'</div>'+
     '<p class="src" style="margin:8px 0 0">Claude sees only this game’s matchup, lines, injuries, weather and expert notes. Your bets and bankroll are not sent. Answers can be wrong and are not betting advice.</p></div></div>';
@@ -24786,6 +24786,217 @@ document.addEventListener('click',function(ev){
 (function(){
   var fs=feedSheet;
   feedSheet=function(g){var h=fs.apply(this,arguments);try{var x=ask383Html(g);if(x)h+=x}catch(e){}return h};
+})();
+/* v385 (user, with a phone screenshot of a long game window: "Let's do the layout changes and I'm considering a better layout
+   card. Right now it does seem like a lot of information and some that can be tied together. I also don't see the what
+   changed and ask Claude option"):
+   - game card (upcoming): Hitboard's predicted score sits beside each team, the best bet and its grade form one band with a
+     single plain line comparing Hitboard's margin to the line, and winner / spread / total become one row of three tiles;
+     weather, line movement and quarterbacks out share one chip row
+   - Games: day, sport, scores and standings in one scrolling row; a "Your day" strip on top (open bets, tracked props, top pick)
+   - My bets: the scan form sits behind "+ Add a bet"
+   - game window: "What changed" panel and Ask Claude right after the pick (the phone app, which cannot reach Claude, links to
+     the claude.ai copy), and a Top button
+   - line chip shortened to one line */
+(function(){
+  var st=document.createElement('style');
+  st.textContent=[
+    '.chips385{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:6px 0 10px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
+    '.chips385::-webkit-scrollbar{display:none}.chips385 .chip{flex:none;margin:0}.chips385 .sep385{flex:none;width:1px;background:var(--line);margin:4px 2px}',
+    '.day385{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:13.5px;line-height:1.4;cursor:pointer}',
+    '.day385 b{font-size:15px}',
+    '.c385 .t385{display:flex;align-items:center;gap:8px;padding:2px 0}.c385 .t385 .gc-nm{flex:1;min-width:0}.c385 .pr385{font-family:var(--font-data);font-size:18px;font-weight:500;color:var(--muted);min-width:28px;text-align:right}.c385 .pr385.w{color:var(--ink);font-weight:700}',
+    '.c385 .plab385{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;margin:2px 0 -2px}',
+    '.c385 .bb385{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--surface2)}',
+    '.c385 .bb385 .k{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.c385 .bb385 .v{font-size:20px;font-weight:700;line-height:1.15}.c385 .bb385 .s{font-size:12.5px;color:var(--muted);margin-top:2px}',
+    '.c385 .tiles385{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.c385 .tile385{border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-width:0}',
+    '.c385 .tile385 .k{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.c385 .tile385 .v{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c385 .tile385 .p{font-family:var(--font-data);font-size:12.5px;color:var(--muted)}',
+    '.c385 .tile385.best{border-color:var(--hit)}',
+    '.c385 .row385{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:8px;scrollbar-width:none}.c385 .row385::-webkit-scrollbar{display:none}.c385 .row385 .wx314{flex:none;margin:0;white-space:nowrap}',
+    '.wx314.qb385{border-color:var(--miss)}',
+    '.top385{position:fixed;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9999;display:block;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer}',
+    '.chg385 ul{margin:6px 0 0;padding-left:18px}.chg385 li{margin:3px 0}',
+    '.add385{width:100%;margin:4px 0 12px}',
+    '.ask383 .chips{flex-wrap:wrap}'
+  ].join('');
+  document.head.appendChild(st);
+})();
+
+/* ---- compact line chip (replaces the long sentence) ---- */
+lc383=function(g){
+  if(!g||kind(g)!=='up')return '';
+  var cur=null;try{cur=lineFor(g)}catch(e){}if(!cur)return '';
+  var oS=null,oT=null,o=g.dk&&g.dk.open;
+  if(o&&o.spH!=null)oS=+o.spH;if(o&&o.tt!=null)oT=+o.tt;
+  var L=S.lines&&S.lines[g.id];
+  if(oS==null&&L&&L.first)oS=homeSp(L.first);if(oT==null&&L&&L.first&&L.first.tt!=null)oT=+L.first.tt;
+  var nS=homeSp(cur),nT=cur.tt!=null?+cur.tt:null,bits=[],warn=false,agree=null,r2=function(v){return (Math.round(Math.abs(v)*2)/2).toString()};
+  var dS=oS!=null&&nS!=null?nS-oS:0,dT=oT!=null&&nT!=null?nT-oT:0;
+  var e=null;try{e=expFor(g)}catch(x){}
+  if(Math.abs(dS)>=.5){var tw=dS<0?'h':'a';bits.push((tw==='h'?g.h:g.a)+' +'+r2(dS));if(e&&e.cov){agree=tw===e.cov;if(!agree)warn=true}}
+  if(Math.abs(dT)>=1){bits.push('total '+(dT>0?'+':'−')+r2(dT));if(e&&e.tot){var ag=(dT<0)===(e.tot==='u');agree=agree==null?ag:(agree&&ag);if(!ag)warn=true}}
+  if(!bits.length)return '';
+  return '<span class="wx314'+(warn?' warn':'')+'" title="Line movement since it opened"><span class="wx314i" aria-hidden="true">↕</span>'+esc(bits.join(' · ')+(agree==null?'':agree?' · experts agree':' · vs experts'))+'</span>';
+};
+
+/* ---- quarterbacks out (from the hand-entered NFL list), for the chip row ---- */
+function qb385(g){
+  try{
+    if(g.lg!=='nfl'||typeof KEYOUT==='undefined'||!KEYOUT.nfl)return '';
+    var out=[];['a','h'].forEach(function(s){var t=nt(s==='a'?g.a:g.h),T=KEYOUT.nfl[t];(T&&T.items||[]).forEach(function(x){var m=/^QB (.+):([odq])$/.exec(x);if(m&&(m[2]==='o'||m[2]==='d'))out.push(t+' '+m[1].split(' ').slice(-1)[0]+(m[2]==='d'?' (doubtful)':''))})});
+    if(!out.length)return '';
+    return '<span class="wx314 qb385"><span class="wx314i" aria-hidden="true">⚠</span>QB out: '+esc(out.join(', '))+'</span>';
+  }catch(e){return ''}
+}
+
+/* ---- the new upcoming-game card ---- */
+(function(){
+  var c0=card316;
+  card316=function(g,d,budget){
+    var old=c0.apply(this,arguments);
+    try{
+      if(kind(g)!=='up'||!d||!d.pred)return old;
+      var lg=g.lg,dec=lg==='nhl'?1:0,fs=function(v){return dec?v.toFixed(1):String(Math.round(v))},f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')};
+      var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh};
+      var mk=d.mk||[],sp=mk.filter(function(m){return m.t==='sp'})[0],ml=mk.filter(function(m){return m.t==='ml'})[0],tt=mk.filter(function(m){return m.t==='tot'})[0];
+      var ln=null;try{ln=lineFor(g)}catch(e){}
+      var M=d.pred.h-d.pred.a,Lm=ln&&ln.pts!=null?(ln.fav==='h'?ln.pts:-ln.pts):null,w=M>=0?'h':'a';
+      var when=new Date(g.start),day=when.toLocaleDateString([],{weekday:'short'})+' '+when.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      var team=function(s){
+        var ab=s==='a'?g.a:g.h,full=s==='a'?(g.an||g.a):(g.hn||g.h),col=g.tc&&g.tc[s]||'',rec=g.rec&&g.rec[s]||'',rk=g.rk&&g.rk[s],pv=s==='a'?d.pred.a:d.pred.h;
+        return '<div class="t385"><span class="gc-dot" style="'+(col?'background:'+esc(col)+';':'')+'">'+esc(String(ab).slice(0,4))+'</span><span class="gc-nm">'+(rk?'<span class="gc-rk">'+esc(String(rk))+'</span> ':'')+esc(full)+(rec?' <span class="gc-rec">'+esc(rec)+'</span>':'')+'</span><span class="pr385'+(s===w?' w':'')+'">'+fs(pv)+'</span></div>';
+      };
+      var h='<div class="gc256 c385" style="margin:0 0 10px"><div data-act="fgame" data-id="'+esc(g.id)+'" role="button" tabindex="0" style="cursor:pointer">'+
+        '<div class="gc-top"><span>'+esc(lgName(lg))+' · '+esc(day)+'</span><span class="gc-line">'+gcLine256(g)+'</span></div>'+
+        '<div class="plab385">Hitboard’s score</div>'+team('a')+team('h');
+      /* best bet band */
+      var best=sp&&Lm!=null?sp:(ml||tt);
+      if(best){
+        var sub='';
+        if(sp&&Lm!=null){var gap=Math.abs(M-Lm);sub='Hitboard: '+nm(w)+' by '+f1(Math.abs(M))+' · line: '+(Lm===0?'pick’em':nm(Lm>0?'h':'a')+' by '+f1(Math.abs(Lm)))+(gap>=.5?' · '+f1(gap)+'-point gap':'')}
+        else if(!sp||Lm==null)sub='No spread posted yet';
+        h+='<div class="bb385"><div><div class="k">Best bet · '+esc(MKN256[best.t]||'')+'</div><div class="v">'+esc(best.pick)+'</div><div class="s">'+esc(sub)+'</div></div>'+grPill(ddLetter293(best))+'</div>';
+      }
+      /* winner / spread / total tiles */
+      var tiles=[ml,sp&&Lm!=null?sp:null,tt].filter(Boolean);
+      if(tiles.length)h+='<div class="tiles385">'+tiles.map(function(m){return '<div class="tile385'+(m===best?' best':'')+'"><div class="k">'+esc(MKN256[m.t]||'')+'</div><div class="v">'+esc(String(m.pick).replace(/ to win$/,''))+'</div><div class="p">'+(m.p!=null?Math.round(m.p*100)+'%':'')+'</div></div>'}).join('')+'</div>';
+      /* chips: weather, line movement, quarterbacks out */
+      var chips='';try{chips=wxChip314(g)||''}catch(e){}
+      var q=qb385(g);if(q)chips+=(chips?' ':'')+q;
+      if(chips)h+='<div class="row385">'+chips+'</div>';
+      h+='</div>';
+      /* keep the old card's action buttons (DraftKings, + Add) */
+      var ai=old.lastIndexOf('<div style="display:flex;justify-content:flex-end');
+      if(ai>=0){var act=old.slice(ai,old.lastIndexOf('</div>'));h+=act}
+      return h+'</div>';
+    }catch(x){return old}
+  };
+})();
+
+/* ---- Games: one filter row and a "Your day" strip ---- */
+function day385(){
+  var now=Date.now(),openB=0,tr=0,trLive=0,best=null,rank={'A+':13,'A':12,'A-':11,'B+':10,'B':9,'B-':8,'C+':7,'C':6,'C-':5,'D+':4,'D':3,'D-':2,'F':1};
+  try{(S.mine||[]).forEach(function(x){if(!x.res&&!(x.st&&/final|settled/i.test(x.st)))openB++})}catch(e){}
+  try{Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t.res||t.done)return;if(t.start&&now-t.start>5*36e5)return;tr++;if(t.start&&t.start<=now)trLive++})}catch(e){}
+  try{LG.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){
+    if(kind(g)!=='up'||g.start-now>36*36e5)return;var d=ddCached(g);if(!d||!d.mk)return;
+    d.mk.forEach(function(m){if(m.t!=='sp')return;var L=ddLetter293(m),r=rank[L]||0;if(!best||r>best.r)best={r:r,L:L,pick:m.pick,g:g}})})})}catch(e){}
+  if(!openB&&!tr&&!best)return '';
+  var bits=[];
+  if(openB)bits.push('<b>'+openB+'</b> open bet'+(openB>1?'s':''));
+  if(tr)bits.push('<b>'+tr+'</b> tracked prop'+(tr>1?'s':'')+(trLive?' ('+trLive+' live)':''));
+  var right=best&&best.r>=8?'<span style="text-align:right">Top pick<br><b>'+esc(best.pick)+'</b> '+grPill(best.L)+'</span>':'';
+  return '<div class="day385" data-act="tab" data-t="picks"><span>Your day<br>'+(bits.length?bits.join(' · '):'<span class="src">No open bets</span>')+'</span>'+right+'</div>';
+}
+(function(){
+  var vg=vGames;
+  vGames=function(){
+    var h=vg.apply(this,arguments);
+    try{
+      var sel=S.gd==='prev'?'today':(S.gd||'today');
+      var m=/data-act="set" data-k="gd" data-v="(\w+)" aria-pressed="true"/.exec(h);if(m)sel=m[1];
+      h=h.replace(/<div class="chips" role="group" aria-label="(Sport|Day|More)">[\s\S]*?<\/div>/g,'');
+      var c=function(k,v,t,on){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+on+'">'+t+'</button>'};
+      var row='<div class="chips385" role="group" aria-label="Filters">'+
+        [['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(x){return c('gd',x[0],x[1],sel===x[0])}).join('')+'<span class="sep385"></span>'+
+        [['all','All sports']].concat(LG).map(function(l){return c('gs',l[0],l[0]==='all'?'All sports':l[1],(S.gs||'all')===l[0])}).join('')+'<span class="sep385"></span>'+
+        '<button class="chip" data-act="tab" data-t="scores">Earlier scores</button><button class="chip" data-act="tab" data-t="div">Standings</button></div>';
+      var i=h.indexOf('</h2>');if(i<0)return h;
+      return h.slice(0,i+5)+row+day385()+h.slice(i+5);
+    }catch(e){return h}
+  };
+})();
+
+/* ---- My bets: scan form behind a button ---- */
+S.scan385=false;
+(function(){
+  var sh=scanHtml;
+  scanHtml=function(){
+    try{var b=S.scan||{};if(S.scan385||b.busy||b.msg||b.type&&b.type!=='ml'||b.gid)return sh.apply(this,arguments)}catch(e){return sh.apply(this,arguments)}
+    return '<button class="btn add385" data-act="scan385">+ Add a bet (scan a slip or enter it)</button>';
+  };
+})();
+document.addEventListener('click',function(ev){
+  var el=ev.target&&ev.target.closest?ev.target.closest('[data-act="scan385"],[data-act="top385"]'):null;if(!el)return;
+  ev.stopImmediatePropagation();ev.preventDefault();
+  if(el.dataset.act==='scan385'){S.scan385=true;render()}
+  else{var sh=document.querySelector('#sheetRoot .sheet');if(sh)sh.scrollTo({top:0,behavior:'smooth'})}
+},true);
+
+/* ---- What changed (works in both copies, no Claude needed) ---- */
+function chg385(g){
+  if(kind(g)!=='up')return '';
+  var L=S.lines&&S.lines[g.id],cur=null;try{cur=lineFor(g)}catch(e){}
+  var items=[],since=null;
+  var spTxt=function(fav,pts){return pts==null?'no spread':pts===0?'pick’em':(fav==='h'?g.h:g.a)+' -'+pts};
+  var o=g.dk&&g.dk.open,f=L&&L.first;
+  if(cur){
+    if(o&&o.spH!=null&&cur.pts!=null){var oh=+o.spH,nh=homeSp(cur);if(Math.abs(nh-oh)>=.5)items.push('Spread: '+spTxt(oh<0?'h':'a',Math.abs(oh))+' when it opened, '+spTxt(cur.fav,cur.pts)+' now (moved toward '+(nh<oh?g.h:g.a)+').')}
+    else if(f&&f.pts!=null&&cur.pts!=null){var fh=homeSp(f),nh2=homeSp(cur);if(Math.abs(nh2-fh)>=.5)items.push('Spread: '+spTxt(f.fav,f.pts)+' → '+spTxt(cur.fav,cur.pts)+' (moved toward '+(nh2<fh?g.h:g.a)+').')}
+    var ot=o&&o.tt!=null?+o.tt:(f&&f.tt!=null?+f.tt:null);
+    if(ot!=null&&cur.tt!=null&&Math.abs(cur.tt-ot)>=1)items.push('Total: '+ot+' → '+cur.tt+'.');
+  }
+  if(f)since=f.at;
+  try{
+    if(f&&f.io){['a','h'].forEach(function(s){var a0=f.io[s],a1=injOut(g,s);if(!Array.isArray(a0)||!Array.isArray(a1)||!(S.inj&&S.inj[g.lg]&&S.inj[g.lg].by))return;var nw=a1.filter(function(n){return a0.indexOf(n)<0}),bk=a0.filter(function(n){return a1.indexOf(n)<0});
+      if(nw.length)items.push((s==='a'?g.a:g.h)+' newly out or doubtful: '+nw.slice(0,5).join(', ')+'.');
+      if(bk.length)items.push((s==='a'?g.a:g.h)+' no longer listed out: '+bk.slice(0,5).join(', ')+'.')})}
+  }catch(e){}
+  try{if(g.lg==='nfl'&&typeof KEYOUT!=='undefined'){['a','h'].forEach(function(s){var T=KEYOUT.nfl[nt(s==='a'?g.a:g.h)];(T&&T.items||[]).forEach(function(x){var m=/^QB (.+):([odq])$/.exec(x);if(m)items.push((s==='a'?g.a:g.h)+' quarterback '+m[1]+' is '+({o:'out',d:'doubtful',q:'questionable'})[m[2]]+'.')})})}}catch(e){}
+  try{var w0=f&&f.wx,w1=wxNow(g);if(w1&&w1!==w0)items.push('Weather: the forecast now '+(w1<0?'trims the predicted total by '+Math.abs(w1).toFixed(1)+' points':'has no effect')+(w0?' (was '+Math.abs(w0).toFixed(1)+')':'')+'.')}catch(e){}
+  var e=null;try{e=expFor(g)}catch(x){}
+  var head='What changed'+(since?' since '+new Date(since).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):'');
+  var body=items.length?'<ul>'+items.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'<p class="src" style="margin:4px 0 0">No line, injury or weather changes since the app first saw this game.</p>';
+  var ex=e?'<p class="src" style="margin:8px 0 0">Expert research entered '+esc(typeof EXP_AT!=='undefined'?EXP_AT:'this week')+': '+esc(e.ag||'')+'</p>':'';
+  return '<div class="card chg385" style="padding:12px;margin:12px 0"><b>'+esc(head)+'</b>'+body+ex+'</div>';
+}
+var ART385='https://claude.ai/artifact/JQKAvPandAR6AY7iHqS1rx';
+(function(){
+  /* move Ask Claude next to the pick and add What changed + Top */
+  var a0=ask383Html;
+  ask383Html=function(g){
+    if(!HB383_CL)return '<div class="ask383"><div class="card" style="padding:12px;margin:12px 0"><b>Ask Claude about this game</b><p class="src" style="margin:4px 0 8px">Asking Claude works in the claude.ai version of Hitboard, which can reach Claude. This phone app cannot.</p><a class="btn" href="'+ART385+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open Hitboard in claude.ai ↗</a></div></div>';
+    return a0.apply(this,arguments);
+  };
+  var fs=feedSheet;
+  feedSheet=function(g){
+    var h=fs.apply(this,arguments);
+    try{
+      /* the v383 wrapper appended Ask Claude at the end; take it out and place it after the pick */
+      var ai=h.lastIndexOf('<div class="ask383">');if(ai>=0)h=h.slice(0,ai);
+      var blk=chg385(g)+ask383Html(g);
+      var i=h.indexOf('<h2 id="hb-why"');
+      h=i>=0?h.slice(0,i)+blk+h.slice(i):h+blk;
+    }catch(e){}
+    return h;
+  };
+})();
+/* v385: floating Top button for long game windows (shown after scrolling down) */
+(function(){
+  var b=document.createElement('button');b.className='top385';b.type='button';b.setAttribute('data-act','top385');b.setAttribute('aria-label','Back to top');b.textContent='↑ Top';b.hidden=true;
+  var put=function(){if(!b.parentNode&&document.body)document.body.appendChild(b)};put();document.addEventListener('DOMContentLoaded',put);
+  document.addEventListener('scroll',function(e){var s=e.target;if(s&&s.classList&&s.classList.contains('sheet'))b.hidden=s.scrollTop<700},true);
+  setInterval(function(){if(!b.hidden&&(!S.sheet||!document.querySelector('#sheetRoot .sheet')))b.hidden=true},400);
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 
