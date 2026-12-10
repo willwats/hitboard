@@ -183,6 +183,8 @@ details.more{margin-top:16px;border-top:1px solid rgba(128,128,128,.3)}details.m
 <script>
 (function(){
 "use strict";
+/* v384: cloud data pulled on the previous load is applied here, before any code reads localStorage */
+try{var _cp=sessionStorage.getItem('hb.cl383p');if(_cp){sessionStorage.removeItem('hb.cl383p');var _co=JSON.parse(_cp);Object.keys(_co.v||{}).forEach(function(k){localStorage.setItem(k,_co.v[k])});if(_co.book)localStorage.setItem('hb.cloud383',JSON.stringify(_co.book))}}catch(e){}
 /* v250: faster dates. Building a new date formatter on every call was the single biggest cause of lag when opening a game.
    The same formatter is now reused for the same settings; output is unchanged. */
 (function(){
@@ -1883,7 +1885,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v383, Dec 9';
+var BUILD='v384, Dec 9';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24535,8 +24537,20 @@ function cl383E(k){return String(k).replace(/\./g,'~')}
 function cl383Book(){try{var b=JSON.parse(localStorage.getItem('hb.cloud383')||'null');if(b&&b.h)return b}catch(e){}return {h:{},t:{}}}
 function cl383BookSave(b){try{localStorage.setItem('hb.cloud383',JSON.stringify(b))}catch(e){}}
 var CL383_CH=100000;
+/* v384: sync rules. A key is merged only when BOTH this device and the cloud changed it since the last sync; otherwise the
+   side that changed wins (so a bet deleted here stays deleted). For state keys (slip, picks, bankroll, alerts, tracked props)
+   the later edit wins, using the time each side first saw the change. Pulled data is handed to the next page load through
+   sessionStorage and applied before the app starts, so nothing running in memory can write an older copy over it. The meta
+   document is re-read just before each write so two devices do not undo each other's entries. */
+function cl383Watch(){
+  var book=cl383Book(),ch=false;book.lc=book.lc||{};
+  CL383_KEYS.forEach(function(k){var v=null;try{v=localStorage.getItem(k)}catch(e){}if(v==null)return;var hh=cl383H(v);
+    if(hh!==book.h[k]){if(!book.lc[k]||book.lc[k].h!==hh){book.lc[k]={h:hh,t:book.lc[k]&&book.lc[k].t||Date.now()};ch=true}}
+    else if(book.lc[k]){delete book.lc[k];ch=true}});
+  if(ch)cl383BookSave(book);
+}
 function cl383Pull(){
-  var db=CL383.db,base=CL383.base,book=cl383Book(),changed=false;
+  var db=CL383.db,base=CL383.base,book=cl383Book(),pend={},n=0;book.lc=book.lc||{};
   return db.doc(base+'/meta').get().then(function(s){
     var meta=s.exists?(s.data()||{}):{};meta={v:1,keys:Object.assign({},meta.keys||{})};CL383.meta=meta;
     var seq=Promise.resolve();
@@ -24544,39 +24558,60 @@ function cl383Pull(){
       var m=meta.keys[cl383E(k)];if(!m||!m.n)return;
       var loc=null;try{loc=localStorage.getItem(k)}catch(e){}
       var lh=loc==null?null:cl383H(loc);
-      if(lh===m.h){book.h[k]=m.h;return}
+      if(lh===m.h){book.h[k]=m.h;delete book.lc[k];return}
+      if(m.h===book.h[k]||book.mb&&m.h===book.mb[k])return; /* cloud unchanged since our last sync: this device's change wins and is pushed */
       var ps=[];for(var i=0;i<m.n;i++)ps.push(db.doc(base+'/c~'+cl383E(k)+'~'+i).get());
       return Promise.all(ps).then(function(parts){
         var val=parts.map(function(p){var d=p.exists?p.data():null;return d&&typeof d.s==='string'?d.s:''}).join('');
-        if(cl383H(val)!==m.h)return;
+        if(cl383H(val)!==m.h)return; /* another device is mid-write; try next time */
         var dirty=loc!=null&&lh!==book.h[k],nv;
-        if(loc==null||!dirty)nv=val;
-        else if(CL383_STATE[k])nv=(m.t||0)>(book.t[k]||0)?val:loc;
+        if(!dirty)nv=val;
+        else if(CL383_STATE[k]){var lt=book.lc[k]&&book.lc[k].t||Date.now();nv=(m.t||0)>lt?val:loc}
         else nv=bakMerge262(k,loc,val);
-        if(nv!==loc){try{localStorage.setItem(k,nv);changed=true}catch(e){return}}
-        book.h[k]=nv===val?m.h:null;if(nv===val)book.t[k]=m.t||Date.now();
+        if(nv!==loc){pend[k]=nv;n++}
+        if(nv===val){book.h[k]=m.h;book.t[k]=m.t||Date.now();delete book.lc[k];if(book.mb)delete book.mb[k]}else{book.h[k]=null;book.mb=book.mb||{};book.mb[k]=m.h}
       });
     })});
     return seq;
-  }).then(function(){cl383BookSave(book);return changed});
+  }).then(function(){
+    if(!n){cl383BookSave(book);return false}
+    var rl=[];try{rl=JSON.parse(sessionStorage.getItem('hb.cl383r')||'[]');if(!Array.isArray(rl))rl=[]}catch(e){rl=[]}
+    rl=rl.filter(function(t){return Date.now()-t<60000});
+    if(rl.length>=2){CL383.st='err';CL383.err='Your data changed on another device; reopen Hitboard to load it.';CL383.hold=true;return false}
+    rl.push(Date.now());try{sessionStorage.setItem('hb.cl383p',JSON.stringify({v:pend,book:book}));sessionStorage.setItem('hb.cl383r',JSON.stringify(rl))}
+    catch(e){Object.keys(pend).forEach(function(k){try{localStorage.setItem(k,pend[k])}catch(x){}});cl383BookSave(book);try{sessionStorage.setItem('hb.cl383r',JSON.stringify(rl))}catch(x){}}
+    return true;
+  });
 }
 function cl383Push(){
-  if(CL383.busy||!CL383.db||CL383.st==='na'||Date.now()<CL383.next)return Promise.resolve();
-  var db=CL383.db,base=CL383.base,book=cl383Book(),meta=CL383.meta||{v:1,keys:{}},any=false;
+  if(CL383.busy||CL383.hold||!CL383.db||CL383.st==='na'||Date.now()<CL383.next)return Promise.resolve();
+  var db=CL383.db,base=CL383.base,book=cl383Book(),done={};
   var todo=CL383_KEYS.filter(function(k){var v=null;try{v=localStorage.getItem(k)}catch(e){}return v!=null&&cl383H(v)!==book.h[k]});
   if(!todo.length)return Promise.resolve();
   CL383.busy=true;
-  var seq=Promise.resolve();
-  todo.forEach(function(k){seq=seq.then(function(){
-    var v=localStorage.getItem(k);if(v==null)return;var h=cl383H(v),n=Math.max(1,Math.ceil(v.length/CL383_CH)),old=meta.keys[cl383E(k)],w=Promise.resolve();
-    for(var i=0;i<n;i++)(function(i){w=w.then(function(){return db.doc(base+'/c~'+cl383E(k)+'~'+i).set({s:v.slice(i*CL383_CH,(i+1)*CL383_CH)})})})(i);
-    if(old&&old.n>n)for(var j=n;j<old.n;j++)(function(j){w=w.then(function(){return db.doc(base+'/c~'+cl383E(k)+'~'+j).delete()})})(j);
-    return w.then(function(){var t=Date.now();meta.keys[cl383E(k)]={h:h,n:n,t:t};book.h[k]=h;book.t[k]=t;any=true});
-  })});
-  return seq.then(function(){if(any)return db.doc(base+'/meta').set(meta)}).then(function(){
-    CL383.meta=meta;cl383BookSave(book);CL383.st='ok';CL383.at=Date.now();CL383.err='';
+  return db.doc(base+'/meta').get().then(function(s){
+    var meta=s.exists?(s.data()||{}):{};meta={v:1,keys:Object.assign({},meta.keys||{})};
+    /* another device pushed a key we also changed: pull first (next start) instead of overwriting it */
+    todo=todo.filter(function(k){var m=meta.keys[cl383E(k)];return !m||m.h===book.h[k]||!!(book.mb&&m.h===book.mb[k])});
+    var seq=Promise.resolve();
+    todo.forEach(function(k){seq=seq.then(function(){
+      var v=localStorage.getItem(k);if(v==null)return;var h=cl383H(v),n=Math.max(1,Math.ceil(v.length/CL383_CH)),old=meta.keys[cl383E(k)],w=Promise.resolve();
+      for(var i=0;i<n;i++)(function(i){w=w.then(function(){return db.doc(base+'/c~'+cl383E(k)+'~'+i).set({s:v.slice(i*CL383_CH,(i+1)*CL383_CH)})})})(i);
+      return w.then(function(){done[k]={h:h,n:n,t:Date.now(),old:old&&old.n||0}});
+    })});
+    return seq.then(function(){
+      if(!Object.keys(done).length)return;
+      return db.doc(base+'/meta').get().then(function(s2){
+        var m2=s2.exists?(s2.data()||{}):{};m2={v:1,keys:Object.assign({},m2.keys||{})};
+        Object.keys(done).forEach(function(k){var d=done[k];m2.keys[cl383E(k)]={h:d.h,n:d.n,t:d.t};book.h[k]=d.h;book.t[k]=d.t;if(book.lc)delete book.lc[k];if(book.mb)delete book.mb[k]});
+        return db.doc(base+'/meta').set(m2).then(function(){CL383.meta=m2;
+          var del=Promise.resolve();Object.keys(done).forEach(function(k){var d=done[k];for(var j=d.n;j<d.old;j++)(function(j){del=del.then(function(){return db.doc(base+'/c~'+cl383E(k)+'~'+j).delete()})})(j)});return del});
+      });
+    });
+  }).then(function(){
+    cl383BookSave(book);CL383.st='ok';CL383.at=Date.now();CL383.err='';
   }).catch(function(e){
-    var c=e&&e.code||'';cl383BookSave(book);
+    var c=e&&e.code||'';
     if(c==='quota_exceeded'){CL383.st='err';CL383.err='Your private storage is full, so new changes stay on this device only.'}
     else if(/not_granted|capability_|revoked/.test(c)){CL383.st='na'}
     else{CL383.st='err';CL383.err='Could not save just now; it will try again in a few minutes.'}
@@ -24585,20 +24620,22 @@ function cl383Push(){
 }
 function cl383Start(){
   if(!HB383_CL)return;
+  CL383.busy=true;
   Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
     var db=r[0],u=r[1];if(!db||!u){CL383.st='na';return null}
     return Promise.resolve(u.id()).then(function(id){
       if(!id){CL383.st='na';return null}
       CL383.db=db;CL383.base='data/users/'+id;
-      return cl383Pull().then(function(changed){
-        var flag=null;try{flag=sessionStorage.getItem('hb.cl383r')}catch(e){}
-        if(changed&&!flag){try{sessionStorage.setItem('hb.cl383r','1')}catch(e){}location.reload();return}
-        CL383.st='ok';CL383.at=Date.now();return cl383Push();
+      return cl383Pull().then(function(reload){
+        if(reload){location.reload();return}
+        if(!CL383.hold){CL383.st='ok';CL383.at=Date.now()}
+        CL383.busy=false;return cl383Push();
       });
     });
-  }).catch(function(e){var c=e&&e.code||'';CL383.st=/not_granted|capability_|revoked/.test(c)?'na':'err';CL383.err=CL383.st==='err'?'Could not reach your private storage; your data is still on this device.':''});
-  setInterval(function(){if(CL383.db)cl383Push()},60000);
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&CL383.db){CL383.next=0;cl383Push()}});
+  }).catch(function(e){var c=e&&e.code||'';CL383.st=/not_granted|capability_|revoked/.test(c)?'na':'err';CL383.err=CL383.st==='err'?'Could not reach your private storage; your data is still on this device.':''}).then(function(){if(CL383.st!=='ok')CL383.busy=false});
+  setInterval(function(){cl383Watch();if(CL383.db)cl383Push()},60000);
+  setInterval(cl383Watch,15000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&CL383.db){cl383Watch();CL383.next=0;cl383Push()}});
 }
 setTimeout(cl383Start,1200);
 function cl383Card(){
@@ -24709,12 +24746,13 @@ function ask383Ctx(g){
       Array.prototype.slice.call(c.querySelectorAll('div,section')).forEach(function(n){
         if(!n.parentNode)return;
         if(n.classList.contains('src')){if(/^Your bets on this game/i.test(n.textContent.trim())){var nx=n.nextElementSibling;if(nx&&nx.tagName==='UL')nx.remove();n.remove()}return}
+        if(n.classList.contains('dd-h')){if(/^(You are tracking|Your bets|Props you are tracking)/i.test(n.textContent.trim())){var nr=n.nextElementSibling;if(nr&&nr.classList.contains('dd-rows'))nr.remove();n.remove()}return}
         var t=(n.firstElementChild&&n.firstElementChild.textContent||'').trim();
-        if(/^(Your bets on this game|Props you are tracking)/i.test(t))n.remove();
+        if(/^(Your bets on this game|Props you are tracking|You are tracking)/i.test(t))n.remove();
       });
       var box=document.createElement('div');box.style.cssText='position:absolute;left:-10000px;top:0;width:600px;opacity:0;pointer-events:none';box.appendChild(c);document.body.appendChild(box);
       var txt=(c.innerText||c.textContent||'');box.remove();
-      txt=txt.replace(/Your bets on this game[\s\S]*?(\n\s*\n)/i,'').replace(/\$\s?\d[\d,]*(\.\d+)?/g,'$—').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+      txt=txt.replace(/Your bets on this game[\s\S]*?(\n\s*\n)/i,'').replace(/\$\s?\d[\d,]*(\.\d+)?/g,'$—').replace(/You are tracking[\s\S]*?(\n\s*\n|$)/i,'').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
       out.push('What Hitboard shows in this game window:\n'+txt.slice(0,11000));
     }
   }catch(x){}
