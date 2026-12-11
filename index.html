@@ -1885,7 +1885,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v386, Dec 10';
+var BUILD='v387, Dec 10';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -12219,7 +12219,7 @@ document.addEventListener('click',function(e){
 
 /* v174: the app checks for a newer version and offers a one-tap update */
 (function(){
-  if(window.claude||typeof fetch!=='function'||location.protocol==='file:')return;
+  return; /* v387: replaced by automatic updates (see the service worker registration at the end of the page) */
   var busy=false;
   function check(){
     if(busy)return;busy=true;
@@ -26281,6 +26281,13 @@ if(!(window.claude&&window.claude.use)){setInterval(function(){if(document.visib
 })();
 </script>
 
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',function(){
+/* v387: updates apply themselves. Check for a new version every time the app comes back to the screen, and reload once when a new version takes over (saved slip and picks live in storage). */
+var hadCtl=!!navigator.serviceWorker.controller,rl=false;
+navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadCtl&&!rl){rl=true;location.reload()}});
+navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)reg.update().catch(function(){})});
+  setInterval(function(){if(!document.hidden)reg.update().catch(function(){})},10*60000);
+}).catch(function(){})})}</script>
 </body>
 </html>
