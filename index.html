@@ -24818,6 +24818,14 @@ document.addEventListener('click',function(ev){
 (function(){
   var st=document.createElement('style');
   st.textContent=[
+    '.fil391{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}',
+    '.seg391{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;border-radius:14px;background:var(--surface2)}',
+    '.fil391 .chip.sg391{border:0;background:transparent;border-radius:11px;min-height:38px;padding:6px 4px;font-weight:600;color:var(--muted)}',
+    '.fil391 .chip.sg391[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}',
+    '.sp391{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}',
+    '.fil391 .chip.sp391b{border-radius:12px;min-height:40px;padding:6px 4px;font-weight:600}',
+    '.lk391{display:grid;grid-template-columns:1fr 1fr;gap:6px}',
+    '.fil391 .lk391 .chip{border-radius:12px;min-height:36px;font-size:13px;color:var(--muted);background:transparent}',
     '.chips385{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:6px 0 10px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
     '.chips385::-webkit-scrollbar{display:none}.chips385 .chip{flex:none;margin:0}.chips385 .sep385{flex:none;width:1px;background:var(--line);margin:4px 2px}',
     '.day385{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:13.5px;line-height:1.4;cursor:pointer}',
@@ -24934,10 +24942,13 @@ function day385(){
       var m=/data-act="set" data-k="gd" data-v="(\w+)" aria-pressed="true"/.exec(h);if(m)sel=m[1];
       h=h.replace(/<div class="chips" role="group" aria-label="(Sport|Day|More)">[\s\S]*?<\/div>/g,'');
       var c=function(k,v,t,on){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+on+'">'+t+'</button>'};
-      var row='<div class="chips385" role="group" aria-label="Filters">'+
-        [['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(x){return c('gd',x[0],x[1],sel===x[0])}).join('')+'<span class="sep385"></span>'+
-        [['all','All sports']].concat(LG).map(function(l){return c('gs',l[0],l[0]==='all'?'All sports':l[1],(S.gs||'all')===l[0])}).join('')+'<span class="sep385"></span>'+
-        '<button class="chip" data-act="tab" data-t="scores">Earlier scores</button><button class="chip" data-act="tab" data-t="div">Standings</button></div>';
+      /* v391 (user: filters should be modern, no sliding to see every sport): day as a three-part switch, every sport visible at
+         once in a grid, Earlier scores and Standings as two quiet buttons underneath */
+      var sg=function(k,v,t,on,cl){return '<button class="chip '+cl+'" data-act="set" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+on+'">'+t+'</button>'};
+      var row='<div class="fil391" role="group" aria-label="Filters">'+
+        '<div class="seg391" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(x){return sg('gd',x[0],x[1],sel===x[0],'sg391')}).join('')+'</div>'+
+        '<div class="sp391" role="group" aria-label="Sport">'+[['all','All']].concat(LG).map(function(l){return sg('gs',l[0],l[1],(S.gs||'all')===l[0],'sp391b')}).join('')+'</div>'+
+        '<div class="lk391"><button class="chip" data-act="tab" data-t="scores">Earlier scores</button><button class="chip" data-act="tab" data-t="div">Standings</button></div></div>';
       var i=h.indexOf('</h2>');if(i<0)return h;
       return h.slice(0,i+5)+row+day385()+h.slice(i+5);
     }catch(e){return h}
