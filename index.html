@@ -11820,8 +11820,8 @@ function pbCalc(lg,cat,name,line,opp,full){
   Object.keys(cands).forEach(function(k){
     var wo=all.filter(function(x){return x.ent.pres[k]===undefined}),wi=all.filter(function(x){return x.ent.pres[k]!==undefined});
     if(wo.length<1||wi.length<2)return;
-    var nm=pfPretty(k),outNow=false,gone=false;try{gone=gone180(lg,R.team,nm);outNow=isOutInj({lg:lg,t:R.team,n:nm})||gone}catch(e){}
-    out.push({k:k,n:nm,wo:{n:wo.length,avg:pbMean(wo,i),h:pbHit(wo,i,line)},wi:{n:wi.length,avg:pbMean(wi,i),h:pbHit(wi,i,line)},out:outNow,gone:gone});
+    var nm=pfPretty(k),outNow=false,gone=false,st388='';try{gone=gone180(lg,R.team,nm);outNow=isOutInj({lg:lg,t:R.team,n:nm})||gone;var it388=injIt108({lg:lg,t:R.team,n:nm});st388=(it388&&it388.st)||''}catch(e){}
+    out.push({st:st388,k:k,n:nm,wo:{n:wo.length,avg:pbMean(wo,i),h:pbHit(wo,i,line)},wi:{n:wi.length,avg:pbMean(wi,i),h:pbHit(wi,i,line)},out:outNow,gone:gone});
   });
   out.sort(function(a,b){return (b.out-a.out)||(b.wo.n-a.wo.n)});
   R.tm=out.slice(0,6);
@@ -11927,8 +11927,8 @@ function pbSheet(s){
   }
   if(c.tm&&c.tm.length){
     var now=c.tm.filter(function(x){return x.out});
-    if(now.length)h+='<div class="card" style="margin-top:10px"><b>Key teammate out now</b>'+now.map(function(x){return '<div class="src" style="margin-top:4px">'+esc(x.n)+' is ruled out. In '+x.wo.n+' game'+(x.wo.n>1?'s':'')+' without him, '+esc(s.n)+' averaged <b>'+fmt106(x.wo.avg)+'</b>, against '+fmt106(x.wi.avg)+' with him ('+x.wi.n+' games).'+(x.wo.n<3?' Small sample.':'')+'</div>'}).join('')+'</div>';
-    h+='<h3>With and without teammates</h3><div class="tblwrap"><table><thead><tr><th>Teammate</th><th>Without</th><th>With</th></tr></thead><tbody>'+c.tm.map(function(x){return '<tr><td>'+esc(x.n)+(x.out?' <span class="tag warn" style="font-size:10px;padding:1px 6px">Out</span>':'')+'</td><td>'+fmt106(x.wo.avg)+' <span class="src">('+x.wo.n+')</span></td><td>'+fmt106(x.wi.avg)+' <span class="src">('+x.wi.n+')</span></td></tr>'}).join('')+'</tbody></table></div><p class="src" style="margin:6px 0 0">A teammate counts as without when he does not appear in the box score. In football that can also mean he played with no stats, and samples are often small, so treat these as clues.</p>';
+    if(now.length)h+='<div class="card" style="margin-top:10px"><b>Key teammate out or in doubt</b>'+now.map(function(x){return '<div class="src" style="margin-top:4px">'+esc(x.n)+(x.gone?' is no longer on this team.':(!x.st||/^(out|injured reserve|ir\b|suspended|pup|non-football|reserve|physically)/i.test(x.st))?' is ruled out.':' is listed '+esc(String(x.st).toLowerCase())+', not ruled out.')+' In '+x.wo.n+' game'+(x.wo.n>1?'s':'')+' without him, '+esc(s.n)+' averaged <b>'+fmt106(x.wo.avg)+'</b>, against '+fmt106(x.wi.avg)+' with him ('+x.wi.n+' games).'+(x.wo.n<3?' Small sample.':'')+'</div>'}).join('')+'</div>';
+    h+='<h3>With and without teammates</h3><div class="tblwrap"><table><thead><tr><th>Teammate</th><th>Without</th><th>With</th></tr></thead><tbody>'+c.tm.map(function(x){return '<tr><td>'+esc(x.n)+(x.out?' <span class="tag warn" style="font-size:10px;padding:1px 6px">'+esc(x.gone?'Moved':(x.st||'Out'))+'</span>':'')+'</td><td>'+fmt106(x.wo.avg)+' <span class="src">('+x.wo.n+')</span></td><td>'+fmt106(x.wi.avg)+' <span class="src">('+x.wi.n+')</span></td></tr>'}).join('')+'</tbody></table></div><p class="src" style="margin:6px 0 0">A teammate counts as without when he does not appear in the box score. In football that can also mean he played with no stats, and samples are often small, so treat these as clues.</p>';
   }else h+='<p class="src" style="margin:10px 0 0">No teammate splits yet: they need games with and without a teammate in this season’s box scores.</p>';
   return h+'<div class="actions"><button class="btn" data-act="pfopen" data-n="'+esc(s.n)+'" data-lg="'+lg+'" data-team="'+esc(s.team)+'">Full profile</button></div>';
 }
@@ -12761,7 +12761,7 @@ pbSheet=function(s){
         return '<div class="card" style="margin:0 0 6px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span><b>'+esc(x.n)+'</b>'+(x.pos?' <span class="src">'+esc(x.pos)+'</span>':'')+'</span>'+tag+'</div><div style="margin-top:4px;font-size:13.5px">'+l1+'</div>'+(l2?'<div class="src" style="margin-top:3px">'+l2+'</div>':'')+'<div class="src" style="margin-top:3px">'+l3+'</div></div>'};
       body+=c.tm.map(tmx).join('')+'<p class="src" style="margin:6px 0 0">A teammate counts as without when he does not appear in the box score. In football that can also mean he played with no stats. Samples are often small, so treat these as clues.'+(unk?' College injury lists are not published, so confirm who is playing.':'')+'</p>';
     }else body='<h3>Health</h3>'+(me&&me.st?body.slice(body.indexOf('<div class="card"')):'<p class="src" style="margin:6px 0 0">'+esc(s.n)+' is not on the injury report'+(unk?' (college injury lists are not published, so confirm who is playing)':'')+'.</p>');
-    var a1=h.indexOf('<div class="card" style="margin-top:10px"><b>Key teammate out now</b>');
+    var a1=h.indexOf('<div class="card" style="margin-top:10px"><b>Key teammate out or in doubt</b>');
     var s1=h.indexOf('<h3>With and without teammates</h3>');
     var from=a1>=0?a1:s1;
     if(from>=0){
@@ -25495,7 +25495,7 @@ function ddProp370(o){
       h+='<div class="dd370-h">Splits</div>'+R.sp.slice(0,5).map(function(x){var c=under?x.h.u:x.h.o;return '<div class="dd370-r"><span>'+esc(x.label)+' <span class="src">('+x.n+')</span></span><span>'+fmt106(x.avg)+' avg · '+(under?'under':'over')+' '+c+' of '+x.n+'</span></div>'}).join('');
     }
     if(R.tm&&R.tm.length){
-      h+='<div class="dd370-h">With and without teammates</div>'+R.tm.slice(0,3).map(function(t){return '<div class="dd370-r"><span>'+esc(t.n)+(t.out?' <span class="tag warn" style="font-size:10px;padding:1px 6px">out now</span>':'')+'</span><span>without: '+fmt106(t.wo.avg)+' ('+t.wo.n+' g) · with: '+fmt106(t.wi.avg)+' ('+t.wi.n+' g)</span></div>'}).join('');
+      h+='<div class="dd370-h">With and without teammates</div>'+R.tm.slice(0,3).map(function(t){return '<div class="dd370-r"><span>'+esc(t.n)+(t.out?' <span class="tag warn" style="font-size:10px;padding:1px 6px">'+esc(t.gone?'moved':String(t.st||'out').toLowerCase())+'</span>':'')+'</span><span>without: '+fmt106(t.wo.avg)+' ('+t.wo.n+' g) · with: '+fmt106(t.wi.avg)+' ('+t.wi.n+' g)</span></div>'}).join('');
     }
   }
   try{
