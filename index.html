@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v399, Dec 11';
+var BUILD='v400, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2734,7 +2734,7 @@ function trackPicks(){
   try{snapLines()}catch(e){}
   var changed=false,now=Date.now(),have={};
   S.log.forEach(function(x){have[x.k]=1});
-  ['nfl','nba','ncaafb','nhl'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
+  ['nfl','nba','ncaafb','nhl','ncaamb'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
     if(kind(g)==='up'&&g.start>now){
       var b=picksFor(g);if(!b)return;
       b.forEach(function(x){
@@ -2762,7 +2762,6 @@ function pct1(x){return (x*100).toFixed(1)+'%'}
 function vRecord(){
   var lg=S.sport,name=LG.filter(function(l){return l[0]===lg})[0][1];
   var h='<h2>'+name+' record</h2>'+sportChips()+modeSwitch('record')+refreshBar();
-  if(lg==='ncaamb')return h+'<div class="card empty">The app makes no college basketball picks yet, so there is nothing to track.</div>'+foot();
   if(lg==='mlb')return h+'<div class="card empty">The app makes no baseball game picks yet. Bets you scan or save in My picks are tracked there.</div>'+propsSection(lg)+foot();
   var E=S.log.filter(function(x){return x.lg===lg}),D=E.filter(function(x){return x.res}),O=E.filter(function(x){return !x.res});
   if(!E.length)return h+'<div class="card empty">No '+name+' picks are logged yet. The app saves every pick it shows for an upcoming game, then grades it on the final score. Open it while games are still upcoming.</div>'+propsSection(lg)+foot();
@@ -12027,7 +12026,7 @@ function pkGame(lg){
     if(kind(g)!=='up'||!(g.start>now)||g.start>now+8*864e5)return;
     var b=picksFor(g);if(!b)return;var px=(g.dk&&g.dk.px)||{},ml=(g.dk&&g.dk.ml)||{};
     b.forEach(function(x){
-      if(!x.t||x.p==null)return;
+      if(!x.t||x.p==null||x.rough)return;
       var pr=x.t==='sp'?(x.side==='h'?px.sh:px.sa):x.t==='tot'?(x.over?px.to:px.tu):(x.side==='h'?ml.h:ml.a),assumed=false;
       if(pr==null||!isFinite(pr)){if(x.t==='ml')return;pr=-110;assumed=true}
       var edge=x.p-amBe(pr);
@@ -22506,6 +22505,29 @@ ddCached=function(g){
   if(p&&kind(g)==='up'&&Date.now()-p.at<20*60000&&p.s===sig){DD319.m[g.id]={k:'stale',v:p.v,at:p.at};ddRefresh319(g);return p.v}
   return undefined;
 };
+/* v400: every game gets a prediction. When the main models have none (college basketball, thin data), the learned ratings make the moneyline, spread and total picks, marked rough */
+(function(){
+  var pf0=picksFor;
+  picksFor=function(g){
+    var b=null;try{b=pf0.apply(this,arguments)}catch(e){}
+    if(b&&b.length)return b;
+    try{
+      if(kind(g)!=='up')return b;
+      var P=hblPredict(g);if(!P||!isFinite(P.winH))return b;
+      var out=[],wH=P.winH>=.5,wp=wH?P.winH:P.winA;
+      out.push({t:'ml',side:wH?'h':'a',mk:'Moneyline',pick:(wH?g.h:g.a)+' to win',p:wp,conf:'low',rough:1,why:'Built from the ratings Hitboard has learned this season; these teams have played few games.',p0:wp,rm:P.mg,rt:P.tot,pmH:P.winH,mkH:null});
+      if(P.hl!=null&&P.covH!=null){
+        var sH=P.covH>=.5,ln=sH?P.hl:-P.hl,sp=sH?P.covH:P.covA;
+        out.push({t:'sp',side:sH?'h':'a',num:ln,mk:'Spread',pick:(sH?g.h:g.a)+' '+(ln>0?'+':'')+ln,p:sp,conf:'low',rough:1,why:'Hitboard’s margin from learned ratings versus the listed line.',p0:sp,rm:P.mg,rt:P.tot,pmH:P.winH,mkH:null});
+      }
+      if(P.tt!=null&&P.over!=null){
+        var ov=P.over>=.5,tp=ov?P.over:P.under;
+        out.push({t:'tot',over:ov,num:P.tt,mk:'Total',pick:(ov?'Over ':'Under ')+P.tt,p:tp,conf:'low',rough:1,why:'Hitboard’s projected total from learned ratings versus the listed total.',p0:tp,rm:P.mg,rt:P.tot,pmH:P.winH,mkH:null});
+      }
+      return out;
+    }catch(e){return b}
+  };
+})();
 /* v399: a game with no pick still gets Hitboard's own score when the learned ratings can make one, marked as a rough estimate */
 (function(){
   var b0=ddBuild;
