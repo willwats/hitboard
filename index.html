@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v398, Dec 11';
+var BUILD='v399, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22506,6 +22506,20 @@ ddCached=function(g){
   if(p&&kind(g)==='up'&&Date.now()-p.at<20*60000&&p.s===sig){DD319.m[g.id]={k:'stale',v:p.v,at:p.at};ddRefresh319(g);return p.v}
   return undefined;
 };
+/* v399: a game with no pick still gets Hitboard's own score when the learned ratings can make one, marked as a rough estimate */
+(function(){
+  var b0=ddBuild;
+  ddBuild=function(g){
+    var v=b0.apply(this,arguments);
+    try{
+      if(v&&kind(g)==='up'&&!v.pred){
+        var P=hblPredict(g);
+        if(P&&isFinite(P.a)&&isFinite(P.h)){v.pred={a:P.a,h:P.h,mine:P.h-P.a};v.rough399=true}
+      }
+    }catch(e){}
+    return v;
+  };
+})();
 /* quietly rebuild picks shown from the saved copy */
 var DDQ319=[];
 function ddRefresh319(g){if(DDQ319.indexOf(g.id)<0)DDQ319.push(g.id);if(DDQ319.length===1)setTimeout(ddPump319,1500)}
@@ -24905,6 +24919,7 @@ function qb385(g){
         else if(!sp||Lm==null)sub='No spread posted yet';
         h+='<div class="bb385"><div><div class="k">Best bet · '+esc(MKN256[best.t]||'')+'</div><div class="v">'+esc(best.pick)+'</div><div class="s">'+esc(sub)+'</div></div>'+grPill(ddLetter293(best))+'</div>';
       }
+      if(!best)h+='<div class="bb385"><div><div class="k">Hitboard</div><div class="v">No pick on this game</div><div class="s">'+(d.rough399?'The score is a rough estimate: these teams have played few games.':'Not enough data to rate this game.')+'</div></div></div>';
       /* winner / spread / total tiles */
       var tiles=[];
       if(tiles.length)h+='<div class="tiles385">'+tiles.map(function(m){return '<div class="tile385'+(m===best?' best':'')+'"><div class="k">'+esc(MKN256[m.t]||'')+'</div><div class="v">'+esc(String(m.pick).replace(/ to win$/,''))+'</div><div class="p">'+(m.p!=null?Math.round(m.p*100)+'%':'')+'</div></div>'}).join('')+'</div>';
