@@ -21027,11 +21027,19 @@ function hblBacktest(lg){
 function hblLog(){if(HBL.log)return HBL.log;try{HBL.log=JSON.parse(localStorage.getItem('hb.hbl1.log')||'[]')}catch(e){}if(!Array.isArray(HBL.log))HBL.log=[];return HBL.log}
 /* v356: games the main pick log never saw (college basketball, small-conference games, games that started while the app was closed)
    fall back to what the Learner saved before the game, then to the Learner's line-free score worked out now, then to a plain reason */
+/* v392 (user: two different predicted scores, one has them covering and the other not): a live game card shows the same
+   predicted score as the game window (the deep-dive score, else the simulation average), not the Learner's separate score */
+function cur392(g,k){
+  if(k!=='live')return null;
+  try{var d=ddCached(g);if(d&&d.pred&&d.pred.h!=null&&d.pred.a!=null)return {h:d.pred.h,a:d.pred.a}}catch(e){}
+  try{var X=simReady276(g);if(X&&X.sa!=null&&X.sh!=null)return {h:X.sh,a:X.sa}}catch(e){}
+  return null;
+}
 function hbNoPick356(g,k,nm,fs,row){
-  var x=null;hblLog().forEach(function(q){if(q.gid===g.id)x=q});
+  var cu=cur392(g,k),x=null;hblLog().forEach(function(q){if(q.gid===g.id)x=q});
   var live=k==='live',h='';
   if(x&&(x.ml||x.sp||x.tot)){
-    h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc((function(){var w=x.ph>=x.pa?'h':'a';return nm(w)+' '+fs(w==='h'?x.ph:x.pa)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?x.pa:x.ph)})())+'</b> · Learner pick saved before the game</div>';
+    h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc((function(){var qh=cu?cu.h:x.ph,qa=cu?cu.a:x.pa,w=qh>=qa?'h':'a';return nm(w)+' '+fs(w==='h'?qh:qa)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?qa:qh)})())+'</b>'+(cu?'':' · Learner pick saved before the game')+'</div>';
     var MK={ml:'Moneyline',sp:'Spread',tot:'Total'};
     h+='<div style="margin-top:6px;font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:4px">'+['ml','sp','tot'].filter(function(t){return x[t]}).map(function(t){
       var q=x[t],r=x.res&&x.res[t]?(x.res[t]==='W'?'w':x.res[t]==='L'?'l':'p'):null;
@@ -21041,6 +21049,12 @@ function hbNoPick356(g,k,nm,fs,row){
     return h;
   }
   if(!live)return '';
+  if(cu){
+    var wc=cu.h>=cu.a?'h':'a';
+    h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc(nm(wc)+' '+fs(wc==='h'?cu.h:cu.a)+', '+nm(wc==='h'?'a':'h')+' '+fs(wc==='h'?cu.a:cu.h))+'</b></div>';
+    h+='<div class="src" style="margin-top:2px">No pick was saved before this game started, so it is not counted in your record.</div>';
+    return h;
+  }
   var P=null;try{P=hblPredict(g)}catch(e){}
   if(P){
     var w=P.h>=P.a?'h':'a';
@@ -22213,6 +22227,7 @@ function card316(g,d,budget){
   }else{
     var L=S.log.filter(function(x){return x.gid===g.id&&(x.t==='sp'||x.t==='ml'||x.t==='tot')}).sort(function(a,b){return ({ml:0,sp:1,tot:2})[a.t]-({ml:0,sp:1,tot:2})[b.t]});
     var sn=S.snap&&S.snap[g.id];
+    var cu2=cur392(g,k);if(cu2)sn={ph:cu2.h,pa:cu2.a};
     if(sn&&sn.pa!=null&&sn.ph!=null){var w2=sn.ph>=sn.pa?'h':'a';h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc(nm(w2)+' '+fs(w2==='h'?sn.ph:sn.pa)+', '+nm(w2==='h'?'a':'h')+' '+fs(w2==='h'?sn.pa:sn.ph))+'</b></div>'}
     if(L.length){
       var live=k==='live';
@@ -26306,6 +26321,21 @@ document.addEventListener('click',function(e){var el=e.target&&e.target.closest?
 render();
 setTimeout(function(){doRefresh(true)},600);
 if(!(window.claude&&window.claude.use)){setInterval(function(){if(document.visibilityState==='visible')doRefresh(true)},30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')doRefresh(true)})}
+})();
+
+/* v392 (user: use the new filter layout across the whole app): every chip row (80 of them) gets it from one rule set.
+   2 or 3 options: one segmented switch. 4 to 8: all options visible, wrapping onto more rows, no sliding. More than 8: still scrolls.
+   The section jump bar in a game window (navigation) stays a single row. */
+(function(){
+  var st=document.createElement('style'),R='.chips:not([role="navigation"])',SEG=R+':has(.chip:nth-child(2)):not(:has(.chip:nth-child(4)))',WRAP=R+':has(.chip:nth-child(4)):not(:has(.chip:nth-child(9)))';
+  st.textContent=[
+    SEG+'{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:3px;border-radius:14px;background:var(--surface2);overflow:visible}',
+    SEG+' .chip{border:0;background:transparent;border-radius:11px;min-height:38px;padding:6px 4px;font-weight:600;color:var(--muted);white-space:normal;text-align:center;justify-content:center;margin:0}',
+    SEG+' .chip[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}',
+    WRAP+'{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));overflow:visible}',
+    WRAP+' .chip{border-radius:12px;min-height:40px;padding:6px 6px;font-weight:600;justify-content:center;text-align:center;white-space:normal;line-height:1.2;margin:0}'
+  ].join('\n');
+  document.head.appendChild(st);
 })();
 </script>
 
