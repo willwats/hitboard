@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v396, Dec 11';
+var BUILD='v397, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -1986,7 +1986,7 @@ function analystSections(g){
   h+='<h3>Prediction</h3>';
   var win=m.margin>=0?g.h:g.a,mg=Math.abs(m.margin);
   h+='<div class="card bcard"><div class="teams">'+win+' by '+mg.toFixed(1)+'</div><div class="facts"><span>'+g.a+' <b>'+m.ba.toFixed(1)+'</b></span><span>'+g.h+' <b>'+m.bh.toFixed(1)+'</b></span><span>Total <b>'+m.total.toFixed(1)+'</b></span></div>'+
-   '<p class="src" style="margin-top:8px">Stats-only model: '+g.a+' '+m.sa.toFixed(1)+', '+g.h+' '+m.sh.toFixed(1)+' (each team’s scoring blended with the other’s points allowed, home edge 1.25). The score above is Hitboard’s own: team stats only, with no sportsbook numbers in it (weather and the learned ratings are added on top). For comparison only, the listed line implies '+g.a+' '+m.ma.toFixed(1)+', '+g.h+' '+m.mh.toFixed(1)+'.</p></div>';
+   '<p class="src" style="margin-top:8px">Stats-only model: '+g.a+' '+Math.round(m.sa)+', '+g.h+' '+Math.round(m.sh)+' (each team’s scoring blended with the other’s points allowed, home edge 1.25). The score above is Hitboard’s own: team stats only, with no sportsbook numbers in it (weather and the learned ratings are added on top). For comparison only, the listed line implies '+g.a+' '+m.ma.toFixed(1)+', '+g.h+' '+m.mh.toFixed(1)+'.</p></div>';
   h+='<h3>Strengths and weaknesses</h3><div class="tblwrap"><table><thead><tr><th></th><th>'+g.a+'</th><th>'+g.h+'</th></tr></thead><tbody>';
   var A=swList(g.a),H=swList(g.h);
   var f=function(r){return MET[r.m].n+' '+ordn(r.r)+' ('+MET[r.m].fm(r.v)+')'};
@@ -2799,7 +2799,7 @@ function vRecord(){
   var byG={};E.forEach(function(x){(byG[x.gid]=byG[x.gid]||[]).push(x)});
   var games=Object.keys(byG).map(function(k){return byG[k]}).sort(function(a,b){return b[0].at-a[0].at});
   var card=function(arr){
-    var f=arr[0],proj=(f.rm!=null&&f.rt!=null)?f.a+' '+((f.rt-f.rm)/2).toFixed(1)+', '+f.h+' '+((f.rt+f.rm)/2).toFixed(1):'';
+    var f=arr[0],proj=(f.rm!=null&&f.rt!=null)?f.a+' '+Math.round((f.rt-f.rm)/2)+', '+f.h+' '+Math.round((f.rt+f.rm)/2):'';
     var fin=arr.filter(function(x){return x.score})[0];
     return '<div class="card bcard"><div class="teams">'+esc(f.game)+'</div>'+(proj?'<div class="src">Model projected '+esc(proj)+'</div>':'')+(fin?'<div class="src">Final '+esc(fin.score)+'</div>':'<div class="src">Not played yet</div>')+
       '<div class="facts">'+arr.map(function(x){return '<span>'+esc(T[x.t])+' <b>'+esc(x.pick)+'</b> '+(x.res?'<b>'+x.res+'</b>':pct1(x.p))+'</span>'}).join('')+'</div></div>';
@@ -2930,7 +2930,7 @@ function feedAnalyst(g){
   var ba=(total-margin)/2,bh=(total+margin)/2;
   var win=margin>=0?g.hn:g.an;
   h+='<h3>Prediction</h3><div class="card bcard"><div class="teams">'+esc(win)+' by '+Math.abs(margin).toFixed(1)+'</div><div class="facts"><span>'+esc(g.a)+' <b>'+ba.toFixed(1)+'</b></span><span>'+esc(g.h)+' <b>'+bh.toFixed(1)+'</b></span><span>Total <b>'+total.toFixed(1)+'</b></span></div>'+
-   '<p class="src" style="margin-top:8px">Scoring averages alone: '+esc(g.a)+' '+sa.toFixed(1)+', '+esc(g.h)+' '+sh.toFixed(1)+' ('+(g.lg==='nba'&&!NBA_THIS?'last season’s':'this season’s')+' scoring blended with the opponent’s '+(g.lg==='nhl'?'goals':'points')+' allowed, home edge '+T.he+'). '+(fp!=null?'The data feed gives '+esc(g.h)+' a '+pc(fp)+'% win chance. ':'The feed has no win probability for this game. ')+(ln?'The listed line is '+esc(ln.sp)+', shown for comparison only. ':'')+wtTxt347(C)+'</p></div>';
+   '<p class="src" style="margin-top:8px">Scoring averages alone: '+esc(g.a)+' '+Math.round(sa)+', '+esc(g.h)+' '+Math.round(sh)+' ('+(g.lg==='nba'&&!NBA_THIS?'last season’s':'this season’s')+' scoring blended with the opponent’s '+(g.lg==='nhl'?'goals':'points')+' allowed, home edge '+T.he+'). '+(fp!=null?'The data feed gives '+esc(g.h)+' a '+pc(fp)+'% win chance. ':'The feed has no win probability for this game. ')+(ln?'The listed line is '+esc(ln.sp)+', shown for comparison only. ':'')+wtTxt347(C)+'</p></div>';
   function rowsFor(t,isNba){
     var R=[];
     if(isNba){var s=NBAT[t.k];R=[{n:'Scoring offense',r:nbaRank('PF',s.PF),v:s.PF.toFixed(1)+' pts/g'},{n:'Scoring defense',r:nbaRank('PA',s.PA),v:s.PA.toFixed(1)+' pts/g allowed'},{n:'Scoring margin',r:nbaRank('NET',s.PF-s.PA),v:((s.PF-s.PA)>=0?'+':'')+(s.PF-s.PA).toFixed(1)}]}
@@ -7351,7 +7351,7 @@ function tmRead(g){
   var win=sh>=sa?g.hn:g.an,m=Math.abs(sh-sa);
   var h='<h3>How the matchup plays out</h3><ul class="pts" style="margin-top:2px">'+teamLine(g.an,A,pool,g.lg)+teamLine(g.hn,H,pool,g.lg)+
    mkEdge(g.an,oa,g.hn,dh,n)+mkEdge(g.hn,oh,g.an,da,n)+'</ul>';
-  h+='<div class="card bcard"><div class="label">My guess from the numbers</div><div class="teams">'+esc(win)+' by '+m.toFixed(1)+'</div><div class="facts"><span>'+esc(g.a)+' <b>'+sa.toFixed(1)+'</b></span><span>'+esc(g.h)+' <b>'+sh.toFixed(1)+'</b></span><span>Total <b>'+(sa+sh).toFixed(1)+'</b></span></div>'+
+  h+='<div class="card bcard"><div class="label">My guess from the numbers</div><div class="teams">'+esc(win)+' by '+m.toFixed(1)+'</div><div class="facts"><span>'+esc(g.a)+' <b>'+Math.round(sa)+'</b></span><span>'+esc(g.h)+' <b>'+Math.round(sh)+'</b></span><span>Total <b>'+(sa+sh).toFixed(1)+'</b></span></div>'+
    '<p class="src" style="margin-top:8px">Built from each side’s season scoring blended with what the other side allows (home edge '+T.he+'). '+(C&&C.ln&&C.ln.pts!=null?'The line is '+esc(C.ln.sp)+', so the numbers '+(Math.abs((sh-sa)-(C.ln.fav==='h'?C.ln.pts:-C.ln.pts))<1.5?'agree with the book and I see no real edge.':((sh-sa)-(C.ln.fav==='h'?C.ln.pts:-C.ln.pts)>0?'like '+esc(g.hn)+' more than the book does.':'like '+esc(g.an)+' more than the book does.')):'')+' The Prediction above also blends in the betting line. Opponent strength is not adjusted, so a team that padded numbers against weak opponents looks better than it is.</p></div>';
   return h;
 }
@@ -9887,7 +9887,7 @@ spRows=function(lg,cat){
     if(Math.abs(m-1)>.0005)rows.forEach(function(x){
       var v=x.proj*m;if(cat==='td')v=Math.min(.95,v);
       var dec=cat==='td'?null:/\./.test(String(x.projTxt));
-      x.proj=v;x.sort=v;x.projTxt=cat==='td'?Math.round(v*100)+'%':dec?v.toFixed(1):String(Math.round(v));x.lrn=m;
+      x.proj=v;x.sort=v;x.projTxt=cat==='td'?Math.round(v*100)+'%':String(Math.round(v));x.lrn=m;
     });
   }catch(e){}}
   return rows;
@@ -10592,7 +10592,7 @@ spRows=function(lg,cat){
       if(!T||!(avg>0)||!(x.proj>0))return;
       var rr=T.mean/avg,PW=plWeight340(lg,cat,x.n),RL=plRole345(lg,cat,x.n),FM=(!RL&&PW.src!=='default')?plForm340(lg,cat,x.n):null,ratio=FM?FM.ratio:rr,tr=RL?Math.max(-RL.cap,Math.min(RL.cap,RL.tot)):Math.max(-PW.cap,Math.min(PW.cap,(ratio-1)*PW.w*Math.min(1,T.n/4))),tv=T.vs!=null?Math.max(-.04,Math.min(.04,(T.vs/avg-1)*.08)):0,tot=tr+tv,adj=tot*ts,RH=plRho340(lg,cat,x.n);
       var v=x.proj*(1+adj)*(1+RH.r);x.proj=v;x.sort=v;x.pl340={src:RL?'role':PW.src,w:PW.w,n:PW.n,rho:RH.r,rn:RH.n,adj:FM?FM.ratio:null,rawr:FM?FM.raw:null,role:RL};
-      var dec=/\./.test(String(x.projTxt));x.projTxt=dec?v.toFixed(1):String(Math.round(v));
+      var dec=/\./.test(String(x.projTxt));x.projTxt=String(Math.round(v));
       x.hot=T.n>=3&&rr>=1.15?1:T.n>=3&&rr<=.85?-1:0;
       x.trLine='Last '+T.n+' games: '+T.vals.map(fmt106).join(', ')+' (average '+fmt106(T.mean)+' against '+fmt106(avg)+' for the season)'+(T.vs!=null?' · last time against '+String(opp||'').toUpperCase()+': '+fmt106(T.vs):'')+(function(){var q=plLine340(x.pl340);return q?' · '+q:''})();
       // remember the adjustment so the tracker can check whether it helps
@@ -19371,7 +19371,7 @@ function pred282Html(g){
   var d=null,X=null,e=null;try{d=ddFor(g)}catch(x){}try{X=simRun276(g)}catch(x){}try{e=expFor(g)}catch(x){}
   if(!X&&!(d&&d.pred))return '';
   var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},pct=simPct276;
-  var sa=X?X.sa:d.pred.a,sh=X?X.sh:d.pred.h,dec=g.lg==='nhl'?1:0,fmt=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var sa=X?X.sa:d.pred.a,sh=X?X.sh:d.pred.h,dec=g.lg==='nhl'?1:0,fmt=function(v){return String(Math.round(v))};
   var win=X?(X.wh>=X.wa?'h':'a'):(sh>=sa?'h':'a'),lose=win==='a'?'h':'a',pw=X?(win==='h'?X.wh:X.wa)/X.N:null;
   var cov=null,pc=null,line='';
   if(X&&X.cov){cov=X.cov.h>=X.cov.a?'h':'a';pc=cov==='h'?X.cov.h:X.cov.a;var hs=X.cov.hs,num=cov==='h'?hs:-hs;line=(num>0?'+':'')+num}
@@ -19513,7 +19513,7 @@ function sideOfPick284(g,o){if(o&&o.x&&o.x.side)return o.x.side;var p=String(o&&
 function slipBtn284(g,x,lab){if(!x)return '';var on=false;try{on=inSlip(gameLeg(g,x).key)}catch(e){}return '<button class="btn'+(on?'':' primary')+'" style="padding:6px 10px;font-size:12.5px" data-act="gsadd" data-id="'+esc(g.id)+'" data-pk="'+esc(x.pick)+'">'+(on?'In slip ✓':(lab||'+ Slip'))+'</button>'}
 /* ---------- 1 · The pick ---------- */
 function pick284(g,d,X,e){
-  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},pct=simPct276,dec=g.lg==='nhl'?1:0,fmt=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},pct=simPct276,dec=g.lg==='nhl'?1:0,fmt=function(v){return String(Math.round(v))};
   var pa=d&&d.pred?d.pred.a:X?X.sa:null,ph=d&&d.pred?d.pred.h:X?X.sh:null;
   var h='<div class="card" style="padding:12px">';
   if(pa!=null){var w=ph>=pa?'h':'a';h+='<div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Predicted score</div><div style="font-size:21px;font-weight:800">'+esc(nm(w))+' '+Math.round(w==='h'?ph:pa)+', '+esc(nm(w==='h'?'a':'h'))+' '+Math.round(w==='h'?pa:ph)+'</div>'}
@@ -19538,7 +19538,7 @@ function pick284(g,d,X,e){
 }
 /* ---------- 2 · Why ---------- */
 function why284(g,d,X,e){
-  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},pct=simPct276,dec=g.lg==='nhl'?1:0,fmt=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},pct=simPct276,dec=g.lg==='nhl'?1:0,fmt=function(v){return String(Math.round(v))};
   var oML=d&&d.mk?d.mk.filter(function(q){return q.t==='ml'})[0]:null,oSP=d&&d.mk?d.mk.filter(function(q){return q.t==='sp'})[0]:null,oT=d&&d.mk?d.mk.filter(function(q){return q.t==='tot'})[0]:null;
   var win=oML?sideOfPick284(g,oML):(d&&d.pred?(d.pred.h>=d.pred.a?'h':'a'):X?(X.wh>=X.wa?'h':'a'):'h'),lose=win==='a'?'h':'a';
   var pa=d&&d.pred?d.pred.a:X?X.sa:0,ph=d&&d.pred?d.pred.h:X?X.sh:0,marg=(win==='h'?ph-pa:pa-ph);
@@ -20348,7 +20348,7 @@ function median295(arr){var a=Array.prototype.slice.call(arr).sort(function(x,y)
 function tag295(p){var c=p>=.65?'ok256':p<=.35?'no256':'';var t=Math.round(p*100)+'%';return c?'<span class="'+c+'">'+(p>=.65?'✓ ':'✗ ')+t+'</span>':'<span class="src">~ '+t+'</span>'}
 function story295(g,d,X){
   if(!X||!X.N||!X.O)return '';
-  var N=X.N,O=X.O,lg=g.lg,football=lg==='nfl'||lg==='ncaafb',nm=function(s){return nick282(g,s)},pct=simPct276,dec=lg==='nhl'?1:0,f0=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var N=X.N,O=X.O,lg=g.lg,football=lg==='nfl'||lg==='ncaafb',nm=function(s){return nick282(g,s)},pct=simPct276,dec=lg==='nhl'?1:0,f0=function(v){return String(Math.round(v))};
   var unit=lg==='nhl'?'goals':'points',u1=lg==='nhl'?'goal':'point',odds=function(pr){return fmtAm(pr)};
   /* the bets (Hitboard's side of the spread, total and winner) and two props */
   var bets=[];
@@ -21083,7 +21083,7 @@ function hblWhy(){
 }
 /* ---------- in the game window ---------- */
 function hblCard(g){
-  var P=hblPredict(g),pct=simPct276,nm=function(s){return nick282(g,s)},lg=g.lg,dec=lg==='nhl'?1:0,f0=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var P=hblPredict(g),pct=simPct276,nm=function(s){return nick282(g,s)},lg=g.lg,dec=lg==='nhl'?1:0,f0=function(v){return String(Math.round(v))};
   var h='<div class="card" style="padding:12px;margin-top:10px"><div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Hitboard Learner · no betting line</div>';
   if(!P){
     var s=hblStore(lg),n=Object.keys(s.g).length;
@@ -21363,7 +21363,7 @@ one295=function(g){
     var row=function(m){return m?'<div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(MKN256[m.t]||'')+': <b>'+esc(m.pick)+'</b></span><span class="src">'+(m.p!=null?Math.round(m.p*100)+'%':'')+'</span></div>':''};
     var card=function(o,i){
       var g=o.g,d=o.d,na=nick282(g,'a'),nh=nick282(g,'h'),w=o.M>=0?'h':'a',nm=function(s){return s==='a'?na:nh};
-      var dec=g.lg==='nhl'?1:0,fs=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+      var dec=g.lg==='nhl'?1:0,fs=function(v){return String(Math.round(v))};
       var score=nm(w)+' '+fs(w==='h'?d.pred.h:d.pred.a)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?d.pred.a:d.pred.h);
       var cmp=o.Lm!=null?'Hitboard: '+nm(w)+' by '+f1(Math.abs(o.M))+' · line: '+(o.Lm===0?'pick’em':nm(o.Lm>0?'h':'a')+' by '+f1(Math.abs(o.Lm)))+' · gap '+f1(o.edge):'No spread posted yet';
       return '<div class="gc256" style="margin:0 0 10px"><div data-act="fgame" data-id="'+esc(g.id)+'" role="button" tabindex="0" style="cursor:pointer"><div class="gc-top"><span>'+(i!=null?'#'+(i+1)+' · ':'')+esc(lgName(g.lg))+' · '+esc(gTime(g))+'</span><span class="gc-line">'+gcLine256(g)+'</span></div>'+
@@ -21698,7 +21698,7 @@ feedCalc=function(g){
     var h=pk.apply(this,arguments);
     try{
       var C=feedCalc(g);if(!C||!C.parts309)return h;var P=C.parts309,na=nick282(g,'a'),nh=nick282(g,'h'),dec=g.lg==='nhl'?1:0;
-      var sc=function(o){if(!o)return '';var w=o.h>=o.a?'h':'a';var f=function(v){return dec?v.toFixed(1):String(Math.round(v))};return (w==='h'?nh:na)+' '+f(w==='h'?o.h:o.a)+', '+(w==='h'?na:nh)+' '+f(w==='h'?o.a:o.h)};
+      var sc=function(o){if(!o)return '';var w=o.h>=o.a?'h':'a';var f=function(v){return String(Math.round(v))};return (w==='h'?nh:na)+' '+f(w==='h'?o.h:o.a)+', '+(w==='h'?na:nh)+' '+f(w==='h'?o.a:o.h)};
       var ws=(1-P.wm)*(1-P.lw),parts=[];
       if(P.mx)parts.push('matchup model '+Math.round(P.wm*(1-P.lw)*100)+'% ('+esc(sc(P.mx))+')');
       parts.push((P.season?'this season’s scoring':'scoring averages')+' '+Math.round(ws*100)+'% ('+esc(sc(P.st))+')');
@@ -22196,7 +22196,7 @@ function card316(g,d,budget){
     '<div class="gc-top"><span>'+esc(lgName(lg))+' · '+when+'</span><span class="gc-line">'+gcLine256(g)+'</span></div>'+gcTeam256(g,'a')+gcTeam256(g,'h');
   var wx='';try{if(k!=='final')wx=wxChip314(g)}catch(e){}
   if(wx)h+='<div>'+wx+'</div>';
-  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},dec=lg==='nhl'?1:0,fs=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},dec=lg==='nhl'?1:0,fs=function(v){return String(Math.round(v))};
   var f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')};
   var row=function(lab,pick,right){return '<div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(lab)+': <b>'+esc(pick)+'</b></span><span class="src">'+right+'</span></div>'};
   var leg=null,o=null;
@@ -22907,7 +22907,7 @@ function bbOut328(g,s,n){
   return w.filter(function(v){return !/questionable|doubtful/i.test(v)}).slice(0,n||3);
 }
 function bbGame328(g,d,b){
-  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},dec=g.lg==='nhl',fs=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},dec=g.lg==='nhl',fs=function(v){return String(Math.round(v))};
   var why=[],watch=[],G=null;try{G=b.x?gradeGame(gmItem(g,b.x)):null}catch(e){}
   var edge=G&&G.F?G.F.filter(function(f){return f.k==='Hitboard edge'})[0]:null;
   var sc='';if(d.pred){var w=d.pred.h>=d.pred.a?'h':'a',o=w==='h'?'a':'h';sc=nm(w)+' '+fs(d.pred[w])+', '+nm(o)+' '+fs(d.pred[o])}
@@ -24712,6 +24712,7 @@ function wx383Card(){
 
 /* ---- line movement chip on cards ---- */
 function lc383(g){
+  return '';
   if(!g||kind(g)!=='up')return '';
   var cur=null;try{cur=lineFor(g)}catch(e){}if(!cur)return '';
   var oS=null,oT=null,o=g.dk&&g.dk.open;
@@ -24882,7 +24883,7 @@ function qb385(g){
     var old=c0.apply(this,arguments);
     try{
       if(kind(g)!=='up'||!d||!d.pred)return old;
-      var lg=g.lg,dec=lg==='nhl'?1:0,fs=function(v){return dec?v.toFixed(1):String(Math.round(v))},f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')};
+      var lg=g.lg,dec=lg==='nhl'?1:0,fs=function(v){return String(Math.round(v))},f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')};
       var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh};
       var mk=d.mk||[],sp=mk.filter(function(m){return m.t==='sp'})[0],ml=mk.filter(function(m){return m.t==='ml'})[0],tt=mk.filter(function(m){return m.t==='tot'})[0];
       var ln=null;try{ln=lineFor(g)}catch(e){}
@@ -24904,7 +24905,7 @@ function qb385(g){
         h+='<div class="bb385"><div><div class="k">Best bet · '+esc(MKN256[best.t]||'')+'</div><div class="v">'+esc(best.pick)+'</div><div class="s">'+esc(sub)+'</div></div>'+grPill(ddLetter293(best))+'</div>';
       }
       /* winner / spread / total tiles */
-      var tiles=[ml,sp&&Lm!=null?sp:null,tt].filter(Boolean);
+      var tiles=[];
       if(tiles.length)h+='<div class="tiles385">'+tiles.map(function(m){return '<div class="tile385'+(m===best?' best':'')+'"><div class="k">'+esc(MKN256[m.t]||'')+'</div><div class="v">'+esc(String(m.pick).replace(/ to win$/,''))+'</div><div class="p">'+(m.p!=null?Math.round(m.p*100)+'%':'')+'</div></div>'}).join('')+'</div>';
       /* chips: weather, line movement, quarterbacks out */
       var chips='';try{chips=wxChip314(g)||''}catch(e){}
@@ -26189,7 +26190,7 @@ function chgHtml357(g,pa,ph){
   while(L.length>6)L.shift();
   chgSave357();
   if(!base||!cur.S||!base.S)return '';
-  var na=nick282(g,'a'),nh=nick282(g,'h'),nm={a:na,h:nh},dec=g.lg==='nhl'?1:0,f0=function(v){return dec?v.toFixed(1):String(Math.round(v))};
+  var na=nick282(g,'a'),nh=nick282(g,'h'),nm={a:na,h:nh},dec=g.lg==='nhl'?1:0,f0=function(v){return String(Math.round(v))};
   var moved=Math.abs(cur.pa-base.pa)>=.6||Math.abs(cur.ph-base.ph)>=.6||Math.round(cur.pa)!==Math.round(base.pa)||Math.round(cur.ph)!==Math.round(base.ph);
   var whoChg=function(k){var a=(cur.who[k]||[]).filter(function(n){return (base.who[k]||[]).indexOf(n)<0}),r=(base.who[k]||[]).filter(function(n){return (cur.who[k]||[]).indexOf(n)<0});return {a:a,r:r}};
   var injChg=['a','h'].some(function(k){var c=whoChg(k);return c.a.length||c.r.length});
