@@ -1885,7 +1885,7 @@ function vAbout(){
   '<h3>What is missing</h3><ul class="pts"><li><b>NHL:</b> player rates are season totals from the NHL stats API after only 8 to 11 games, steadied toward typical rates. Game logs, hit-rate tables and sportsbook lines were not available, and goalie starts are not confirmed.</li><li>Posted sportsbook prop lines and game-by-game logs are not in free public sources, so you enter the line you see.</li><li>Matchup deep dives and the prop calculator exist for NFL games only. Injury lists for the generated deep dives are partial. NFL touchdown hit rates cover today’s slate only. NBA and NCAAF have hit-rate tables and schedules.</li><li>Hit rates are old or thin. NFL covers Weeks 1 to 4. NBA is the last 10 games of last season until the Oct 20 opener. NCAAF is the last 5 games, and the source does not say whether its yards column is a season total or a per-game figure.</li><li>Sportsbook prop lines (DraftKings and others) are login-gated, so every threshold shown is the source’s own mark.</li><li>The feed has no NCAAB games or hit-rate data yet.</li></ul>'+
   '<h3>Sources</h3><ul class="pts">'+DATA.sources.map(function(s){return '<li><a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>'+foot();
 }
-var BUILD='v387, Dec 10';
+var BUILD='v393, Dec 10';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2858,7 +2858,6 @@ function feedCalc(g){
   var stP=Phi((sh-sa)/T.sdM),fp=(g.pa!=null&&g.ph!=null)?g.ph/(g.pa+g.ph):null;
   var p=fp!=null?0.3*stP+0.7*fp:stP,ln=lineFor(g);
   var pModel=p,mkH=(ln&&ln.mlP!=null)?ln.mlP:null;if(mkH!=null){var wM=mktW(g.lg);p=wM*mkH+(1-wM)*p}
-  if(false)ln={a:g.a,h:g.h,fav:g.dk.sp.fav,pts:g.dk.sp.pts,tt:g.dk.tt,src:g.dk.src||'DraftKings'};
   var wxa=g.lg==='nfl'?wxAdj(T.H.k,g.start):{adj:0,pu:0},mkM=(ln&&ln.pts!=null)?(ln.fav==='h'?ln.pts:-ln.pts):null,total=sa+sh;if(ln&&ln.tt!=null)total=0.1*total+0.9*ln.tt;total+=wxa.adj;
   /* v295: in hockey the puck line (always 1.5) is not the expected margin; the market's margin comes from the moneyline, as in the simulation */
   var mkMg=mkM;if(g.lg==='nhl'&&ln&&ln.mlP!=null){mkMg=Math.sqrt(ln.tt||6)*.9*invPhi(Math.max(.03,Math.min(.97,ln.mlP)))}
@@ -9671,10 +9670,6 @@ function dvLine(opp,pos,cat){
     var ar=dvRank('rbRy',opp),ac=dvRank('rbRecy',opp);if(!ar||!ac)return null;
     return opp+' gives up '+y(T.rbRy)+' rushing yards to running backs a game ('+ordn(ar.rk)+' most of '+ar.of+', '+dvTag(ar)+') and '+f1(T.rbRec)+' catches for '+y(T.rbRecy)+' receiving yards to running backs ('+ordn(ac.rk)+' most, '+dvTag(ac)+')';
   }
-  if(false){
-    var a=dvRank(cat==='rush'?'rbRy':'rbRec',opp);if(!a)return null;
-    return opp+' gives up '+y(T.rbRy)+' rushing yards and '+f1(T.rbRec)+' catches for '+y(T.rbRecy)+' yards to running backs a game ('+(cat==='rush'?'run game':'catches')+': '+ordn(a.rk)+' most of '+a.of+', '+dvTag(a)+')';
-  }
   if(pos==='WR'||pos==='TE'){
     var k=pos==='WR'?'wr':'te',a2=dvRank(k+'Rec',opp);if(!a2)return null;
     return opp+' gives up '+f1(T[k+'Rec'])+' catches for '+y(T[k+'Recy'])+' yards to '+(pos==='WR'?'wide receivers':'tight ends')+' a game ('+ordn(a2.rk)+' most of '+a2.of+', '+dvTag(a2)+')';
@@ -11898,7 +11893,7 @@ function vBoard(){
   var key=S.pbs==='hit'?function(o){return o.rate==null?-1:o.rate+(o.c?o.c.l10.n/1000:0)}:S.pbs==='proj'?function(o){return o.r.sort||0}:function(o){return o.tr==null?-9:((o.st&&o.st.n>=3?5:0)+(S.bf==='cold'?-o.tr:o.tr))};
   rows.sort(function(a,b){return key(b)-key(a)});
   var n0=S.bn||40,more=rows.length>n0;
-  h+='<p class="src" style="margin:4px 0 10px">Tap a player for the full breakdown. Hot is 3 straight games above his season average, Cold is 3 straight below, and 2 in a row shows as Trending up or down. No sportsbook lines are available here, so the reference line is the projection rounded to the nearest half. Enter your book’s line inside a player to see the hit rate against it. Ruled-out players are hidden.</p>';
+  h+='<details class="tip393"><summary>How this works</summary><p class="src" style="margin:4px 0 10px">Tap a player for the full breakdown. Hot is 3 straight games above his season average, Cold is 3 straight below, and 2 in a row shows as Trending up or down. No sportsbook lines are available here, so the reference line is the projection rounded to the nearest half. Enter your book’s line inside a player to see the hit rate against it. Ruled-out players are hidden.</p></details>';
   if(S.sport==='nhl'||S.sport==='mlb')h+='<p class="note">Game logs for '+lgName(S.sport)+' are not read yet, so these rows show projections and season rates only. Hit rates and splits cover football and basketball.</p>';
   else if(!logs)h+='<p class="note">'+(S.dlBusy?'Reading finished games…':'No finished games are loaded yet.')+' Hit rates and trends appear once the app has read this season’s box scores. That can take a minute after opening.</p>';
   if(!rows.length)h+='<div class="card empty">No players match these filters. Teams without a game in the next 8 days are hidden.</div>';
@@ -12217,30 +12212,6 @@ document.addEventListener('click',function(e){
   e.stopImmediatePropagation();e.preventDefault();dlRead(el.dataset.v||S.sport);
 },true);
 
-/* v174: the app checks for a newer version and offers a one-tap update */
-(function(){
-  return; /* v387: replaced by automatic updates (see the service worker registration at the end of the page) */
-  var busy=false;
-  function check(){
-    if(busy)return;busy=true;
-    fetch('sw.js?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
-      var m=t.match(/hitboard-(v\d+)/),mine=String(BUILD).match(/^(v\d+)/);
-      if(m&&mine&&m[1]!==mine[1]&&!document.getElementById('upd')){
-        var d=document.createElement('div');d.id='upd';d.setAttribute('role','alert');
-        d.style.cssText='position:fixed;left:12px;right:12px;top:max(10px,env(safe-area-inset-top));z-index:90;background:#1f6f43;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,.4);font:600 15px system-ui';
-        d.innerHTML='<span>A new version ('+m[1]+') is ready.</span><button id="updgo" style="background:#fff;color:#1f6f43;border:0;border-radius:8px;padding:8px 14px;font:700 15px system-ui">Update</button>';
-        document.body.appendChild(d);
-        document.getElementById('updgo').onclick=function(){
-          var done=function(){location.reload()};
-          Promise.all([window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}):0,navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}):0]).then(done,done);
-        };
-      }
-    }).catch(function(){}).then(function(){busy=false});
-  }
-  setTimeout(check,2500);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(check,800)});
-  setInterval(function(){if(!document.hidden)check()},10*60000);
-})();
 
 /* v176: Results tab replaces Injuries (injuries live in each game breakdown). Tracks every player angle and grades it on the box score. */
 var ANG=[];try{var _ra=localStorage.getItem('hb.angles.v1');if(_ra){var _aa=JSON.parse(_ra);if(Array.isArray(_aa))ANG=_aa}}catch(e){}
@@ -16714,7 +16685,7 @@ function ddHtml(g){
   if(d.why.length)h+='<div class="dd-h">Why</div><ul class="pts" style="margin:4px 0 0">'+d.why.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
   if(d.risk.length)h+='<div class="dd-h">What could go wrong</div><ul class="pts" style="margin:4px 0 0">'+d.risk.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
   if(d.e)h+='<p class="src" style="margin:10px 0 0">Expert research entered '+esc(EXP_AT)+': '+esc(d.e.ln||'')+' · '+esc(d.e.ag||'')+'</p>';
-  h+='<p class="src" style="margin:8px 0 0">Grade A+ to F: Hitboard’s own grade for that bet, from its predicted score against the line and the odds. The experts do not change it. B- and up is a bet worth considering. A guide, not a guarantee.</p>';
+  h+='<details class="tip393"><summary>How grades work</summary><p class="src" style="margin:8px 0 0">Grade A+ to F: Hitboard’s own grade for that bet, from its predicted score against the line and the odds. The experts do not change it. B- and up is a bet worth considering. A guide, not a guarantee.</p></details>';
   if(b.x){var lg0=gameLeg(g,b.x),on=inSlip(lg0.key);h+='<div style="margin-top:10px"><button class="btn'+(on?'':' primary')+'" data-act="gsadd" data-id="'+esc(g.id)+'" data-pk="'+esc(b.x.pick)+'">'+(on?'In slip ✓':'+ Add best outcome to slip')+'</button></div>'}
   return h+'</div>';
 }
@@ -17078,7 +17049,7 @@ ddHtml=function(g){
   h+=blk('How the game could go',hw);
   if(d){h+=blk('Why',ul(d.why.map(esc)));h+=blk('What could go wrong',ul(d.risk.map(esc)))}
   if(e)h+='<p class="src" style="margin:10px 0 0">Experts (research entered '+esc(EXP_AT)+'): '+esc(e.ln||'')+' · '+esc(e.ag||'')+'</p>';
-  if(d&&d.best)h+='<p class="src" style="margin:6px 0 0">Grade A+ to F: Hitboard’s own grade for the bet, from its predicted score against the line and the odds. The experts do not change it. B- and up is a bet worth considering. A guide, not a guarantee.</p>';
+  if(d&&d.best)h+='<details class="tip393"><summary>How grades work</summary><p class="src" style="margin:6px 0 0">Grade A+ to F: Hitboard’s own grade for the bet, from its predicted score against the line and the odds. The experts do not change it. B- and up is a bet worth considering. A guide, not a guarantee.</p></details>';
   return h;
 };
 
@@ -17257,7 +17228,7 @@ ddHtml=function(g){
   h+=blk('How they’re playing',fm);
   if(d){h+=blk('Why',ul(d.why.map(esc)));h+=blk('What could go wrong',ul(d.risk.filter(function(r){return !/ injuries: /.test(r)}).map(esc)))}
   if(e)h+='<p class="src" style="margin:10px 0 0">Experts (research entered '+esc(EXP_AT)+'): '+esc(e.ln||'')+' · '+esc(e.ag||'')+'</p>';
-  if(d&&d.best)h+='<p class="src" style="margin:6px 0 0">Hitboard pick is the app’s predicted score. Best bet grade A+ to F: Hitboard’s own grade for the bet, from its predicted score against the line and the odds; the experts do not change it. B- and up is a bet worth considering.</p>';
+  if(d&&d.best)h+='<details class="tip393"><summary>How grades work</summary><p class="src" style="margin:6px 0 0">Hitboard pick is the app’s predicted score. Best bet grade A+ to F: Hitboard’s own grade for the bet, from its predicted score against the line and the odds; the experts do not change it. B- and up is a bet worth considering.</p></details>';
   return h;
 };
 
@@ -19542,7 +19513,7 @@ function pick284(g,d,X,e){
   var wx=wxLine282(g);if(wx&&/mph|rain|snow/i.test(wx)&&!/not windy/i.test(wx))fl.push('Weather: '+esc(wx));
   if(e&&e.ag)fl.push('Experts: '+esc(e.ag));
   if(fl.length)h+='<div class="src" style="margin-top:10px;line-height:1.5">'+fl.join('<br>')+'</div>';
-  if(d&&d.best)h+='<p class="src" style="margin:8px 0 0">The grade (A+ to F) is Hitboard’s own grade for the bet, from its predicted score against the line and the odds (the experts do not change it); B- and up is a bet worth considering. The predicted score is the same number the picks use, and the simulation below plays it out 10,000 times.</p>';
+  if(d&&d.best)h+='<details class="tip393"><summary>How grades work</summary><p class="src" style="margin:8px 0 0">The grade (A+ to F) is Hitboard’s own grade for the bet, from its predicted score against the line and the odds (the experts do not change it); B- and up is a bet worth considering. The predicted score is the same number the picks use, and the simulation below plays it out 10,000 times.</p></details>';
   return h+'</div>';
 }
 /* ---------- 2 · Why ---------- */
@@ -21367,7 +21338,7 @@ one295=function(g){
     })});
     R.sort(function(a,b){return b.edge-a.edge||a.g.start-b.g.start});
     var h='<h2>Picks</h2>'+gsChips()+'<div class="chips" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'+chips('sp');
-    h+='<p class="src" style="margin:4px 0 10px">Every game’s spread pick from Hitboard’s own predicted score, which is built from the matchup and never from the sportsbook line. The line is used only to see which side Hitboard’s score lands on. Biggest gap between Hitboard’s margin and the line first. Tap a game for the full breakdown.</p>';
+    h+='<details class="tip393"><summary>How this works</summary><p class="src" style="margin:4px 0 10px">Every game’s spread pick from Hitboard’s own predicted score, which is built from the matchup and never from the sportsbook line. The line is used only to see which side Hitboard’s score lands on. Biggest gap between Hitboard’s margin and the line first. Tap a game for the full breakdown.</p></details>';
     if(!R.length&&!noLine.length&&!budget.pend)h+='<div class="card empty">No games for this selection yet. Try another day or sport, or tap Refresh on Games.</div>';
     var row=function(m){return m?'<div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(MKN256[m.t]||'')+': <b>'+esc(m.pick)+'</b></span><span class="src">'+(m.p!=null?Math.round(m.p*100)+'%':'')+'</span></div>':''};
     var card=function(o,i){
@@ -23008,13 +22979,6 @@ function bbParlays330(top){
     bbParl330(lgName(lg)+': props','Player props only.',L.filter(function(x){return x.type==='prop'}),seen)]});
   if(nl>1){var m=bbParl330('Best 3, any sport','The three strongest bets across every sport.',top,seen);if(m){h+=m;any=true}}
   ord.forEach(function(lg){var t=secs[lg].join('');if(t){any=true;h+='<h3 style="margin:16px 0 8px">'+esc(lgName(lg))+'</h3>'+t}});
-  if(false)LG.forEach(function(l){
-    var lg=l[0],L=by[lg];if(!L||!L.length)return;
-    var a=bbParl330(lgName(lg)+': best 3','Any mix of game lines and props.',L),
-        g=bbParl330(lgName(lg)+': game lines','Spreads, winners and totals only.',L.filter(function(x){return x.type==='game'})),
-        pp=bbParl330(lgName(lg)+': props','Player props only.',L.filter(function(x){return x.type==='prop'}));
-    if(a||g||pp){any=true;h+='<h3 style="margin:16px 0 8px">'+esc(lgName(lg))+'</h3>'+a+(g!==a?g:'')+(pp!==a?pp:'')}
-  });
   if(!any)h+='<div class="card empty">Not enough bets graded B- or better in different games for a parlay yet. Try This week or another sport.</div>';
   return h;
 }
@@ -23401,7 +23365,7 @@ setInterval(function(){try{fxGrade327()}catch(e){}},120000);
         var who=it.m>=0?nh:na,mv=Math.abs(it.m)>=(g.lg==='nhl'?.03:.1)?esc(who)+' +'+Math.abs(it.m).toFixed(dec):'',tv=Math.abs(it.t)>=(g.lg==='nhl'?.05:.3)?'total '+(it.t>0?'+':'−')+Math.abs(it.t).toFixed(dec):'';
         return '<li><b>'+esc(FX_NM327[it.key])+'</b>: '+[mv,tv].filter(Boolean).join(', ')+(it.k!==1?' <span class="src">(weight '+it.k.toFixed(2)+'×, learned)</span>':'')+(it.txt?'<div class="src">'+esc(it.txt)+'</div>':'')+'</li>';
       }).join('');
-      var add='<div style="margin-top:10px"><div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Sport-specific inputs in this score</div><ul class="pts" style="margin:4px 0 0">'+li+'</ul></div>';
+      var add='<details class="tip393" style="margin-top:10px"><summary>Sport-specific inputs in this score ('+C.fx327.items.length+')</summary><ul class="pts" style="margin:4px 0 0">'+li+'</ul></details>';
       var z=h.lastIndexOf('</div>');return z<0?h:h.slice(0,z)+add+h.slice(z);
     }catch(x){return h}
   };
@@ -26323,6 +26287,8 @@ setTimeout(function(){doRefresh(true)},600);
 if(!(window.claude&&window.claude.use)){setInterval(function(){if(document.visibilityState==='visible')doRefresh(true)},30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')doRefresh(true)})}
 })();
 
+/* v393: long explanations fold into one quiet line (tap to read) */
+(function(){var st=document.createElement('style');st.textContent='.tip393{margin:2px 0 10px}.tip393>summary{cursor:pointer;list-style:none;font-size:12.5px;color:var(--muted);padding:4px 0;min-height:28px;display:flex;align-items:center;gap:6px}.tip393>summary::-webkit-details-marker{display:none}.tip393>summary::before{content:"ⓘ";font-size:14px}.tip393[open]>summary{color:var(--ink)}.tip393 p{margin-top:2px!important}';document.head.appendChild(st)})();
 /* v392 (user: use the new filter layout across the whole app): every chip row (80 of them) gets it from one rule set.
    2 or 3 options: one segmented switch. 4 to 8: all options visible, wrapping onto more rows, no sliding. More than 8: still scrolls.
    The section jump bar in a game window (navigation) stays a single row. */
