@@ -22101,7 +22101,9 @@ function wxChip314(g){
   if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb'))return '';
   var i=null;try{i=wxInfo(g)}catch(e){}
   if(!i)return '';
-  var pill=function(ic,t,cl){return '<span class="wx314'+(cl?' '+cl:'')+'"><span class="wx314i" aria-hidden="true">'+ic+'</span>'+esc(t)+'</span>'};
+  /* v386: every weather chip starts with the game's own day and kickoff time, e.g. "Sun 1:00 pm" */
+  var when='';try{var d=new Date(g.start);if(!isNaN(d)){when=d.toLocaleDateString('en-US',{weekday:'short'})+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(' AM',' am').replace(' PM',' pm')}}catch(e){}
+  var pill=function(ic,t,cl){return '<span class="wx314'+(cl?' '+cl:'')+'"><span class="wx314i" aria-hidden="true">'+ic+'</span>'+(when?'<b>'+esc(when)+'</b> · ':'')+esc(t)+'</span>'};
   if(i.roof==='dome')return pill('●','Dome');
   if(i.roof==='retract')return pill('●','Dome · retractable roof');
   if(i.roof==='cover')return pill('●','Covered stadium');
