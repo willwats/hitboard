@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v397, Dec 11';
+var BUILD='v398, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24849,6 +24849,7 @@ document.addEventListener('click',function(ev){
 
 /* ---- compact line chip (replaces the long sentence) ---- */
 lc383=function(g){
+  return '';
   if(!g||kind(g)!=='up')return '';
   var cur=null;try{cur=lineFor(g)}catch(e){}if(!cur)return '';
   var oS=null,oT=null,o=g.dk&&g.dk.open;
