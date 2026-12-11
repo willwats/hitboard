@@ -16068,6 +16068,21 @@ function mergeInact187(){
       else L.push({n:p.n,pos:p.pos,st:'Out (inactive)',inact:1});
       var e={n:p.n,st:'Out (inactive)',pos:p.pos};nameKeys(p.n).forEach(function(nk){I.idx[t+'|'+nk]=e});
     });
+    /* v389 (user: Jefferson was shown out but was not on the inactive list): once a team's inactive list is posted it is the
+       final word. A player listed Out, Doubtful or Questionable on the earlier injury report who is NOT on that list is playing,
+       so his status becomes Active. IR, suspended and similar stay as they are. */
+    try{
+      var posted=(X.start&&X.start.length>=15)||(X.out&&X.out.length>0);
+      if(posted){
+        var outK={};X.out.forEach(function(p){outK[normName(p.n)]=1});
+        L.forEach(function(x){
+          if(x.inact||outK[normName(x.n)])return;
+          var st=x.st||'';
+          if(/^(injured reserve|ir\b|suspended|pup|non-football|reserve|physically|season)/i.test(st))return;
+          if(OUT_BASE.test(st)||LQ374.test(st)||/question|day.?to.?day|^injured|\bgtd\b/i.test(st)){x.st0=x.st;x.st='Active (inactives posted)';x.cleared=1}
+        });
+      }
+    }catch(e){}
   });
 }
 function inactSweep187(){(S.feed.nfl||[]).forEach(function(g){var dt=g.start-Date.now();if(dt<2.5*3600e3&&dt>-4*3600e3)inactLoad187(g)});try{mergeInact187()}catch(e){}}
