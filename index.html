@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v395, Dec 11';
+var BUILD='v396, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24857,10 +24857,12 @@ lc383=function(g){
   var nS=homeSp(cur),nT=cur.tt!=null?+cur.tt:null,bits=[],warn=false,agree=null,r2=function(v){return (Math.round(Math.abs(v)*2)/2).toString()};
   var dS=oS!=null&&nS!=null?nS-oS:0,dT=oT!=null&&nT!=null?nT-oT:0;
   var e=null;try{e=expFor(g)}catch(x){}
-  if(Math.abs(dS)>=.5){var tw=dS<0?'h':'a';bits.push((tw==='h'?g.h:g.a)+' +'+r2(dS));if(e&&e.cov){agree=tw===e.cov;if(!agree)warn=true}}
-  if(Math.abs(dT)>=1){bits.push('total '+(dT>0?'+':'−')+r2(dT));if(e&&e.tot){var ag=(dT<0)===(e.tot==='u');agree=agree==null?ag:(agree&&ag);if(!ag)warn=true}}
+  var dd=null;try{dd=ddCached(g)}catch(x){}var hb=dd&&dd.best&&dd.best.t==='sp'&&dd.best.side?dd.best.side:null,hbt=dd&&dd.best&&dd.best.t==='tot'?dd.best:null,hbAg=null;
+  if(Math.abs(dS)>=.5){var tw=dS<0?'h':'a';bits.push('Line moved '+r2(dS)+' toward '+(tw==='h'?g.h:g.a));if(hb){hbAg=tw===hb;if(!hbAg)warn=true}else if(e&&e.cov){agree=tw===e.cov;if(!agree)warn=true}}
+  if(Math.abs(dT)>=1){bits.push('total '+(dT<0?'down ':'up ')+r2(dT));if(hbt&&/over|under/i.test(hbt.pick||'')){var hu=/under/i.test(hbt.pick)?'u':'o',ag2=(dT<0)===(hu==='u');hbAg=hbAg==null?ag2:(hbAg&&ag2);if(!ag2)warn=true}else if(e&&e.tot){var ag=(dT<0)===(e.tot==='u');agree=agree==null?ag:(agree&&ag);if(!ag)warn=true}}
   if(!bits.length)return '';
-  return '<span class="wx314'+(warn?' warn':'')+'" title="Line movement since it opened"><span class="wx314i" aria-hidden="true">↕</span>'+esc(bits.join(' · ')+(agree==null?'':agree?' · experts agree':' · vs experts'))+'</span>';
+  var tail=hbAg!=null?(hbAg?' · fits Hitboard’s pick':' · against Hitboard’s pick'):(agree==null?'':agree?' · experts agree':' · vs experts');
+  return '<span class="wx314'+(warn?' warn':'')+'" title="How the betting line has moved since it opened"><span class="wx314i" aria-hidden="true">↕</span>'+esc(bits.join(' · ')+tail)+'</span>';
 };
 
 /* ---- quarterbacks out (from the hand-entered NFL list), for the chip row ---- */
@@ -25584,6 +25586,7 @@ function ddGame370(g){
   gameCard256=function(g,budget){
     var h=gc0.apply(this,arguments);
     try{
+      if(kind(g)==='up'&&h.indexOf('gc-pick')<0&&h.indexOf('c385')<0&&h.indexOf('Hitboard pick')<0){var nd=null;try{nd=ddCached(g)}catch(x){}if(nd!==undefined)return h.slice(0,h.length-6)+'<div class="gc-pick src">Hitboard pick: none yet, not enough data for this game</div></div>'}
       if(kind(g)!=='up'||h.indexOf('gc-pick')<0)return h;
       var id='g|'+g.id,open=ddOpen370(id),x=open?ddGame370(g):'';
       return h.slice(0,h.length-6)+x+ddTg370(id,open)+'</div>';
