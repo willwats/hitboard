@@ -1156,7 +1156,7 @@ function teamSheet(lg,name){
         h+='<h3>Predicted stats</h3><ul class="pts"><li><b>Home run threats:</b> '+top.map(function(b){return esc(b.n)+' '+Math.round(mlbRates(b).hr*100)+'%'}).join(', ')+'</li><li><b>Stolen base threats:</b> '+sbt.map(function(b){return esc(b.n)+' '+Math.round(mlbRates(b).sb*100)+'%'}).join(', ')+'</li></ul><p class="src">Chances for one typical game from season rates. They do not adjust for the opposing pitcher, which I do not have good data for.</p>'}
     }else if(ps2){
       var my=homeG?ps2.h:ps2.a,th=homeG?ps2.a:ps2.h,mg=homeG?ps2.margin:-ps2.margin;
-      h+='<h3>Predicted game</h3><div class="facts"><span>Projected score <b>'+esc(name.split(' ').slice(-1)[0])+' '+my.toFixed(1)+', '+esc(oppN.split(' ').slice(-1)[0])+' '+th.toFixed(1)+'</b></span><span>Total <b>'+ps2.total.toFixed(1)+'</b></span><span>Margin <b>'+(mg>=0?'+':'')+mg.toFixed(1)+'</b></span></div>';
+      h+='<h3>Predicted game</h3><div class="facts"><span>Projected score <b>'+esc(name.split(' ').slice(-1)[0])+' '+Math.round(my)+', '+esc(oppN.split(' ').slice(-1)[0])+' '+Math.round(th)+'</b></span><span>Total <b>'+ps2.total.toFixed(1)+'</b></span><span>Margin <b>'+(mg>=0?'+':'')+mg.toFixed(1)+'</b></span></div>';
       // opponent strengths and weaknesses
       if(lg==='nfl'&&abbr&&TS[abbr]&&TS[nt(oppA)]){
         var oa=nt(oppA),pp=adjPct(oa,'dpass'),rp=adjPct(oa,'drush'),py=mv(abbr,'opass')*(1+pp/100),ry=mv(abbr,'orush')*(1+rp/100);
@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v394, Dec 10';
+var BUILD='v395, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2240,7 +2240,7 @@ function straightList(lg){
     var b=picksFor(g);if(!b)return;var ps=projScore(g);
     b.filter(function(x){return x.p>=.5}).sort(function(a,c){return c.p-a.p}).slice(0,3).forEach(function(x){
       var why=[(x.mk?x.mk+'. ':'')+'The model gives this '+Math.round(x.p*100)+'%.'];
-      if(ps)why.push('Projected score '+g.a+' '+ps.a.toFixed(1)+', '+g.h+' '+ps.h.toFixed(1)+' (total '+ps.total.toFixed(1)+').');
+      if(ps)why.push('Projected score '+g.a+' '+Math.round(ps.a)+', '+g.h+' '+Math.round(ps.h)+' (total '+ps.total.toFixed(1)+').');
       var sa=standOf(lg,g.a),sh=standOf(lg,g.h);
       if(sa&&sh&&(sa.t.w+sa.t.l)>0)why.push(g.a+' are '+sa.t.w+'-'+sa.t.l+' and '+g.h+' are '+sh.t.w+'-'+sh.t.l+' this season.');
       var rs=gameReasons(lg,g,x,ps);
@@ -2293,7 +2293,7 @@ function mbBets(g){
   var ord={ml:0,sp:1,tot:2},ps=null;try{ps=projScore(g)}catch(e){}
   return b.filter(function(x){return x.t==='ml'||x.t==='sp'||x.t==='tot'}).sort(function(a,c){return ord[a.t]-ord[c.t]}).map(function(x){
     var why=[(x.mk?x.mk+'. ':'')+'The model gives this '+Math.round(x.p*100)+'%.'];
-    if(ps)why.push('Projected score '+g.a+' '+ps.a.toFixed(1)+', '+g.h+' '+ps.h.toFixed(1)+' (total '+ps.total.toFixed(1)+').');
+    if(ps)why.push('Projected score '+g.a+' '+Math.round(ps.a)+', '+g.h+' '+Math.round(ps.h)+' (total '+ps.total.toFixed(1)+').');
     var rs={pro:[],con:[]};try{rs=gameReasons(g.lg,g,x,ps)}catch(e){}
     return {label:x.t==='ml'?'Moneyline':x.t==='sp'?'Spread':'Total',title:x.pick,sub:g.a+' @ '+g.h+' · '+gTime(g),p:x.p,why:why,pro:rs.pro,con:rs.con,lgKey:g.lg,mk:x.mk||'',
       rec:{t:x.t,side:x.side||null,over:x.over,num:x.num==null?null:x.num,gid:g.id,lg:g.lg,key:'game-'+x.t}};
@@ -19516,7 +19516,7 @@ function pick284(g,d,X,e){
   var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh},pct=simPct276,dec=g.lg==='nhl'?1:0,fmt=function(v){return dec?v.toFixed(1):String(Math.round(v))};
   var pa=d&&d.pred?d.pred.a:X?X.sa:null,ph=d&&d.pred?d.pred.h:X?X.sh:null;
   var h='<div class="card" style="padding:12px">';
-  if(pa!=null){var w=ph>=pa?'h':'a';h+='<div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Predicted score</div><div style="font-size:21px;font-weight:800">'+esc(nm(w))+' '+fmt(w==='h'?ph:pa)+', '+esc(nm(w==='h'?'a':'h'))+' '+fmt(w==='h'?pa:ph)+'</div>'}
+  if(pa!=null){var w=ph>=pa?'h':'a';h+='<div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Predicted score</div><div style="font-size:21px;font-weight:800">'+esc(nm(w))+' '+Math.round(w==='h'?ph:pa)+', '+esc(nm(w==='h'?'a':'h'))+' '+Math.round(w==='h'?pa:ph)+'</div>'}
   if(d&&d.best){var b=d.best;h+='<div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div class="src">Best bet · '+esc(MKN256[b.t]||'')+'</div><div style="font-size:17px;font-weight:700">'+esc(b.pick)+'</div></div><div style="text-align:right">'+(typeof ddConfPill==='function'?ddConfPill(b):'')+'</div></div>'}
   /* the three markets, each once: Hitboard's chance, grade, experts, the simulation as a second opinion, add to slip */
   if(d&&d.mk&&d.mk.length){
@@ -24735,7 +24735,7 @@ function lc383(g){
 /* ---- Ask Claude in the game window ---- */
 S.ask383={};var ASK383_OFF=!HB383_CL;
 function ask383Html(g){
-  if(ASK383_OFF)return '';
+  return '';
   var a=S.ask383[g.id]||{};
   var b=function(q,t){return '<button class="chip" data-act="ask383" data-q="'+q+'"'+(a.st==='busy'?' disabled':'')+'>'+t+'</button>'};
   return '<div class="ask383"><h3>Ask Claude about this game</h3><div class="card" style="padding:12px">'+
@@ -25002,6 +25002,7 @@ var ART385='https://claude.ai/artifact/JQKAvPandAR6AY7iHqS1rx';
   /* move Ask Claude next to the pick and add What changed + Top */
   var a0=ask383Html;
   ask383Html=function(g){
+    return '';
     if(!HB383_CL)return '<div class="ask383"><div class="card" style="padding:12px;margin:12px 0"><b>Ask Claude about this game</b><p class="src" style="margin:4px 0 8px">Asking Claude works in the claude.ai version of Hitboard, which can reach Claude. This phone app cannot.</p><a class="btn" href="'+ART385+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open Hitboard in claude.ai ↗</a></div></div>';
     return a0.apply(this,arguments);
   };
@@ -25343,10 +25344,11 @@ function trkBtn365(lg,o,cat,dir,big){
 function trkCard365(){
   var ts=Object.keys(TRK185).map(function(k){return TRK185[k]});
   if(!ts.length)return '';
-  var open=ts.filter(function(t){return !t.res}).sort(function(a,b){return a.start-b.start}),done=ts.filter(function(t){return t.res&&t.res!=='void'}).sort(function(a,b){return b.start-a.start}).slice(0,6);
+  var open=ts.filter(function(t){return !t.res}).sort(function(a,b){return a.start-b.start}),done=ts.filter(function(t){return t.res}).sort(function(a,b){return b.start-a.start}).slice(0,6);
   var hit=ts.filter(function(t){return t.res==='hit'}).length,miss=ts.filter(function(t){return t.res==='miss'}).length,loading=false;
   var row=function(t){
-    var g=find(t.gid);if(!g)return '';
+    var g=null;try{LG.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(x){if(String(x.id)===String(t.gid))g=x})})}catch(e){}
+    if(!g){var cat0=SIM_LAB276&&SIM_LAB276[t.cat]||t.cat;return '<div style="border-top:1px solid var(--line);padding:9px 0"><b>'+esc(t.n)+'</b> <span class="src">'+esc(t.t||'')+' · '+esc(String(cat0).toLowerCase())+'</span><div><b>'+esc(t.dir)+' '+esc(t.ln)+'</b> <span class="src">'+esc(t.game||'')+'</span></div><div style="margin-top:3px" class="src">'+(t.res==='hit'?'Hit':t.res==='miss'?'Missed':t.res==='void'?'Did not play':'Waiting for the final score')+(t.act!=null?' · finished with '+esc(fmt106(t.act)):'')+'</div>'+(t.res?'':'<div style="margin-top:4px"><button class="btn" style="padding:3px 8px;font-size:12px" data-act="trk185" data-id="'+esc(t.id)+'" data-gid="'+esc(t.gid)+'">Stop tracking</button></div>')+'</div>'}
     if(!t.res&&kind(g)!=='up'){try{gbxEnsure(g);var b=S.gbx[g.id];if(!b||b.st==='load')loading=true}catch(e){}}
     var st='';try{st=trkStatus185(g,t)}catch(e){}
     var cat=SIM_LAB276&&SIM_LAB276[t.cat]||t.cat;
@@ -25472,9 +25474,9 @@ function frzBoardIn370(g,q){
    phone, and any single card can be opened or closed on its own. */
 var DD370=(function(){try{return localStorage.getItem('hb.dd370')==='deep'?'deep':'quick'}catch(e){return 'quick'}})();
 var DDC370={};
-function ddOpen370(id){return DDC370[id]!=null?DDC370[id]:DD370==='deep'}
-function ddSw370(){return '<div class="chips dd370-sw" role="group" aria-label="Detail"><span>Detail</span><button class="chip" data-act="dd370set" data-v="quick" aria-pressed="'+(DD370==='quick')+'">Quick</button><button class="chip" data-act="dd370set" data-v="deep" aria-pressed="'+(DD370==='deep')+'">Deep</button></div>'}
-function ddTg370(id,open){return '<div class="dd370-tg"><button data-act="dd370t" data-id="'+esc(id)+'">'+(open?'Show less ▴':'Show more ▾')+'</button></div>'}
+function ddOpen370(id){return false}
+function ddSw370(){return ''}
+function ddTg370(id,open){return ''}
 (function(){
   try{var st=document.createElement('style');st.textContent=[
     '.dd370-sw{align-items:center;margin:6px 0 8px}.dd370-sw>span{font-size:12px;color:var(--muted);margin-right:2px}',
