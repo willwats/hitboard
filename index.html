@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v403, Dec 12';
+var BUILD='v404, Dec 12';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -18032,30 +18032,42 @@ var SIM_CAT276={
   hg:{nhl:'g'},hp:{nhl:'p'},ha:{nhl:'p'},hs:{nhl:'s'},hsv:{nhl:'sv'}
 };
 var SIM_LAB276={pass:'Pass yds',rush:'Rush yds',rec:'Rec yds',recp:'Receptions',cpass:'Pass yds',crush:'Rush yds',crec:'Rec yds',npts:'Points',nreb:'Rebounds',nast:'Assists',ntpm:'Threes',hg:'Goals',hp:'Points',ha:'Assists',hs:'Shots',hsv:'Saves',td:'Anytime TD',int:'Interceptions',kick:'Kicking pts',sack:'Sacks taken'};
-/* one player's stat in every simulated game: moves with his team's game, then scaled so the average stays on Hitboard's projection */
+/* v404 (user: "The simulation line should be based off the matchups and not the predicted score"): one player's stat
+   in every simulated game comes from his own projection (season, defenses faced, role, matchup, weather, teammates out)
+   and his own game-to-game spread this season. It no longer rises and falls with his team's simulated score, so
+   Hitboard's predicted score plays no part in a prop's simulation. */
+var SIM_TP404={nfl:.16,ncaafb:.16};
+function sim404Cv(lg,cat,name,C,m){
+  /* typical spread for the stat (what the old team-linked method produced on average) */
+  var tp=SIM_TP404[lg]!=null?SIM_TP404[lg]:.1*(C.e||0),base=Math.sqrt(C.cv*C.cv+tp*tp),cv=base;
+  try{
+    var R=pbCalc(lg,cat,name),vals=R?R.all.map(function(x){return x.v[R.i]}).filter(function(x){return x!=null&&isFinite(x)}):[],n=vals.length;
+    if(n>=4){
+      var mean=vals.reduce(function(s,x){return s+x},0)/n;
+      if(mean>0){
+        var sd=Math.sqrt(vals.reduce(function(s,x){return s+(x-mean)*(x-mean)},0)/(n-1)),obs=sd/mean;
+        if(C.cnt)obs=Math.sqrt(Math.max(0,obs*obs-1/mean)); /* counted stats get their own counting noise below */
+        cv=(n*obs+6*base)/(n+6); /* few games lean on the typical spread */
+      }
+    }
+  }catch(e){}
+  return Math.max(.05,Math.min(1.2,cv));
+}
 function simVec276(g,X,side,cat,mu,name){
   var key=side+'|'+cat+'|'+normName(name||'')+'|'+(+mu).toFixed(3);X.pv=X.pv||{};if(X.pv[key])return X.pv[key];
   var C=SIM_CAT276[cat];if(!C||!(mu>0))return null;
-  var I=X.I,O=X.O,N=X.N,T=simTools276(simRng276(simHash276(g.id+'|'+key))),v=new Float32Array(N),e=side==='a'?I.ea:I.eh,eo=side==='a'?I.eh:I.ea,i,x;
+  var I=X.I,N=X.N,T=simTools276(simRng276(simHash276(g.id+'|'+key))),v=new Float32Array(N),i;
+  var m=mu*((C.wx&&I.wx&&I.wx[C.wx])||1);
   if(C.nhl){
+    /* goals, points and assists: counts at his own rate; shots and saves with a little extra spread */
+    var ex=C.nhl==='s'?.2:C.nhl==='sv'?.18:0;
     for(i=0;i<N;i++){
-      var gT=side==='a'?O.a[i]:O.h[i],shT=side==='a'?O.sa[i]:O.sh[i],eS=side==='a'?I.shots.a:I.shots.h;
-      if(C.nhl==='g')x=T.bin(gT,Math.min(.6,mu/Math.max(.5,e)));
-      else if(C.nhl==='p')x=T.poi(mu*gT/Math.max(.5,e));
-      else if(C.nhl==='s')x=T.poi(mu*(shT/Math.max(10,eS))*T.mix(.2));
-      else{var os=side==='a'?O.sh[i]:O.sa[i],og=side==='a'?O.gh[i]:O.ga[i],es=(side==='a'?I.shots.h:I.shots.a)-eo*.955;x=Math.max(0,Math.round(mu*(os-og)/Math.max(10,es)))}
-      v[i]=x;
+      if(C.nhl==='sv')v[i]=Math.max(0,Math.round(m*T.mix(ex)));
+      else v[i]=T.poi(ex?m*T.mix(ex):m);
     }
   }else{
-    var football=g.lg==='nfl'||g.lg==='ncaafb',kk=football?14:0,F=new Float32Array(N),fs=0,em=e-eo,wf=(C.wx&&I.wx&&I.wx[C.wx])||1;
-    for(i=0;i<N;i++){
-      var pt=side==='a'?O.a[i]:O.h[i],po=side==='a'?O.h[i]:O.a[i],dv=Math.max(-21,Math.min(21,(pt-po)-em));
-      var f=Math.pow(Math.max(.2,(pt+kk)/(e+kk)),C.e)*Math.max(.5,1+(C.m||0)*dv);
-      if(C.bl&&Math.abs(pt-po)>=18)f*=.9;
-      f*=T.mix(C.cv);F[i]=f;fs+=f;
-    }
-    var sc=fs>0?N/fs:1;
-    for(i=0;i<N;i++){x=mu*wf*F[i]*sc;v[i]=C.cnt?T.poi(x):Math.round(x)}
+    var cv=sim404Cv(g.lg,cat,name,C,m);
+    for(i=0;i<N;i++){var x=m*T.mix(cv);v[i]=C.cnt?T.poi(x):Math.round(x)}
   }
   X.pv[key]=v;return v;
 }
