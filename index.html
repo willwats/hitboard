@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v400, Dec 11';
+var BUILD='v401, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25068,6 +25068,160 @@ var ART385='https://claude.ai/artifact/JQKAvPandAR6AY7iHqS1rx';
   setInterval(function(){if(!b.hidden&&(!S.sheet||!document.querySelector('#sheetRoot .sheet')))b.hidden=true},400);
 })();
 (function(){var nm=function(s){return normName(String(s).replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))};var add=function(t,s){var T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});T.items=T.items.filter(function(x){return nm(x)!==nm(s)});T.items.push(s)};var drop=function(t,n){var T=KEYOUT.nfl[t];if(T)T.items=T.items.filter(function(x){return nm(x)!==normName(n)})};/* Dec 10 TNF MIN at NE official inactives */add('MIN','OLB Andrew Van Ginkel:o');add('MIN','CB Isaiah Rodgers:o');add('MIN','WR Myles Price:o');drop('MIN','Blake Cashman');add('NE','QB Drake Maye:o');drop('NE','Christian Barmore');drop('NE','Carlton Davis');drop('NE','Romeo Doubs');})();
+/* v401: Army-Navy expert picks for Saturday Dec 12 (the only FBS game), NFL Week 14 player-prop picks, and a Friday refresh of the NFL Week 14 entries: final injury statuses, starting quarterbacks, lines and new picks (entered Dec 11) */
+(function(){
+  var C=[];var e;
+  e=XC(['midshipmen'],['black knights'],'a','a','Navy -1.5 to -2.5, total 37.5 (neutral site, East Rutherford)',
+    'Most picks take Navy to win and cover after the line flipped from Army -1.5; one computer model makes Army a half-point favorite, and the total is split',
+    ['Navy’s Jackson Gutierrez leads the country with 23 rushing touchdowns and is second in FBS with 1,571 rushing yards, and Navy averages 6.0 yards a play to Army’s 5.5.','Navy has won three straight, averaging 36 points and 434 yards over that stretch, while Army has lost three of its last four.','Navy is 6-4 against the spread in its last 10 games; Army is 4-6.','The line opened Army -1.5 and has moved to Navy -2 or -2.5, and a model makes Navy about a 58 percent favorite with a 21-18 projection.','Seven of the last 10 meetings went Under, but both teams have gone Over in 7 of their last 10 games this season.'],
+    ['Army has the better defense on paper, allowing 23.2 points a game to Navy’s 30.4, and has covered in seven of the last 10 meetings, including last year’s 17-16 loss as a 6.5-point underdog.','Seven of the last 10 meetings were decided by a touchdown or less, so a spread under a field goal is close to a coin flip.','Both offenses grind the clock (Army runs the slowest pace in FBS), which caps the number of possessions and makes every turnover huge.']);
+  e.preview=['The decisive matchup is Navy’s quarterback run game against an Army defense that ranks 78th in run-defense success rate and allows opponents to convert 51 percent of third downs. Jackson Gutierrez has 1,571 rushing yards and 23 touchdowns, and if Navy keeps winning third-and-short the Black Knights cannot get off the field.','Navy also brings the one passing threat in the game: the Midshipmen lead FBS at nearly 20 yards a completion with six passes of 60-plus yards, so a single play-action shot can swing a low-scoring rivalry game.','Army counters with Cale Hellums (1,071 rushing yards, 20 rushing touchdowns) and a run-first attack on 82 percent of snaps; Army converts 43 percent of its own third downs, better than Navy, and wants to shorten the game.','The counter-case is history and defense: Army allows fewer points, has covered most recent meetings, and the slowest pace in the country keeps the game close enough for a late field goal to decide it.'];
+  e.form=['Navy (5-6) has won three straight, most recently 28-26 at Charlotte, and the offense has scored 36 a game over that run.','Army (6-5) has dropped three of its last four, including a 24-21 loss to Air Force and a 10-6 loss to East Carolina, though it already has a bowl spot against Virginia Tech.','Neither team can win the Commander-in-Chief’s Trophy after Air Force beat both, so this is purely for the rivalry and Navy’s bowl hopes.'];
+  e.sub=[];e.out=[];
+  C.push(e);
+  EXPERTS=EXPERTS.filter(function(x){return x.lg!=='ncaafb'}).concat(C);
+
+  /* NFL Week 14: Friday refresh of Wednesday's entries, updated in place */
+  var U=function(a,h,p){EXPERTS.forEach(function(x){if(x.lg==='nfl'&&x.a===a&&x.h===h){Object.keys(p).forEach(function(k){if(k==='whyAdd'){x.why=(x.why||[]).concat(p[k])}else if(k==='watchAdd'){x.watch=(x.watch||[]).concat(p[k])}else if(k==='formAdd'){x.form=(x.form||[]).concat(p[k])}else x[k]=p[k]})}})};
+  U('MIN','NE',{formAdd:['This game was played Thursday night; the entry is kept for reference.']});
+  U('CHI','MIA',{ln:'Bears -15.5, total 40.5',
+    ag:'Every pick and model takes Chicago to win; three more analysts this week project Chicago by 20 or more, and a seven-person panel splits 4-3 for the Bears at the bigger number; the total leans Under',
+    whyAdd:['Three analysts’ projected scores this week have Chicago winning by 20, 21 and 33 points, and one model gives the Bears an 89 percent win chance.'],
+    watchAdd:['Miami has not named a starter: Malik Willis (groin) is questionable and must be activated from injured reserve by Saturday, or Kyle McCord starts again.','Thunderstorms and gusts up to 25 mph are possible in Miami, which would slow both offenses.'],
+    sub:[{out:'Malik Willis',next:'Kyle McCord',note:'Willis is questionable and still on injured reserve; McCord has completed 54.6 percent of his passes for 691 yards, two touchdowns and three interceptions over his last four starts'},{out:'Ollie Gordon II',next:'Miami’s backup running backs',note:'Gordon (ankle) is doubtful after missing every practice; he leads Miami in rushing'},{out:'Colston Loveland',next:'Chicago’s backup tight ends',note:'Loveland (knee) also missed the 27-9 win over Jacksonville, when Williams threw three touchdowns without him'},{out:'D’Andre Swift',next:'Kyle Monangai',note:'Swift is questionable with a knee injury and was limited all week; Monangai already shares the backfield work'}]});
+  U('ATL','CLE',{ln:'Browns -3 to -3.5, total 35.5',cov:null,
+    ag:'Every pick takes Cleveland to win; the spread has split since the line dropped to 3 (several now lay it, others take Atlanta), and most total leans stay Under',
+    whyAdd:['The total has dropped again to 35.5, the lowest of the week, and two of three analyst projections land under it (17-13 and 20-13).'],
+    watchAdd:['Rain and wind gusts near 20 mph are forecast on the lakefront, which favors the Under and the team getting points.','Kyle Pitts is questionable with a foot injury, which would leave Andy Dalton with even fewer targets.'],
+    sub:[{out:'Michael Penix Jr.',next:'Andy Dalton',note:'Dalton went 23 of 40 for 253 yards with a touchdown and two interceptions in relief at Detroit; Penix is targeting a return late in the season'},{out:'Quinshon Judkins',next:'Dylan Sampson and Raheim Sanders',note:'Judkins (concussion) did not practice all week; Sampson ran 4 times for 25 yards and a touchdown in the 27-10 win over Cincinnati, and the coach promised both backs a heavy load'},{out:'Deshaun Watson',next:'Shedeur Sanders',note:'Sanders went 14 of 21 for 209 yards and two touchdowns and ran for 75 yards in the 27-10 win over Cincinnati'},{out:'Carson Schwesinger',next:'Easton Mascarenas-Arnold',note:'Schwesinger broke his leg against Cincinnati after playing every defensive snap this season'}]});
+  U('DEN','NYJ',{ln:'Broncos -2.5 to -3, total 42.5 to 43',
+    ag:'Every pick and model takes Denver to win; most spread picks lay the short number (a seven-person panel goes 5-2 Denver), and the total is split',
+    whyAdd:['Denver has no players with a game designation this week, while the Jets ruled out tackle Blake Freeland.'],
+    watchAdd:['Analyst projections land on both sides of the total (43 to 44 points twice, 41 once), so the total stays a coin flip.']});
+  U('HOU','WAS',{ln:'Texans -3, total 44.5 to 45',cov:'a',tot:'u',
+    ag:'Nearly every pick takes Houston (a seven-person panel goes 6-1 against the spread), three analyst projections all have Houston covering a field goal and staying under the total',
+    whyAdd:['Danielle Hunter is cleared to return after four missed games, which restores the pass rush that had 35 sacks in Houston’s first 10 games.','Three analyst projections (24-20, 24-17, 27-17) all have Houston by four or more and the game under 44.5.'],
+    watchAdd:['Houston will be without both starting-caliber tackles Trent Brown and Aireontae Ersery, a real problem against Washington’s pass rush.','Jayden Daniels practiced fully all week and carries no designation, so Washington has its starter back.'],
+    sub:[{out:'Trent Brown and Aireontae Ersery',next:'Houston’s backup tackles',note:'both tackles are ruled out, leaving C.J. Stroud behind patched-up edges'},{out:'Terry McLaurin',next:'Stefon Diggs',note:'Diggs remains Washington’s top receiver since McLaurin’s season-ending injury, and Luke McCaffrey is also out this week'}],
+    preview:['The decisive edge is Houston’s efficiency in the money downs: the Texans convert 41 percent on third down and allow touchdowns on barely half of opponents’ red-zone trips, while Washington allows them 70 percent of the time. In a close game those few possessions decide it.','Washington’s quarterback question is settled: Jayden Daniels practiced fully all week after a clean MRI and plays without a designation, after Marcus Mariota threw for 240 yards in relief at Tennessee.','Houston gets Danielle Hunter back, which should revive a pass rush that had no sacks in two games without him, but it loses tackles Trent Brown and Aireontae Ersery, so Stroud’s protection is the new worry against a Commanders front.','Houston keeps losing late (six games lost when tied or ahead in the fourth quarter), which is the main case for Washington as a home underdog.']});
+  U('IND','PHI',{ln:'Eagles -2.5 to -3, total 42.5',cov:'h',tot:null,
+    ag:'Most picks take Philadelphia to win and cover (a seven-person panel goes 6-1 Eagles), though one model makes Indianapolis a slight favorite; the total rose a point and is now split',
+    whyAdd:['A seven-person panel takes Philadelphia 6-1 against the spread, reversing Wednesday’s lean toward the Colts.','Indianapolis ruled out its best pass rusher, Arden Key, and tight end Will Mallory.'],
+    watchAdd:['Philadelphia’s secondary is in bad shape: cornerbacks Jonathan Jones, Kelee Ringo and Riq Woolen are all ruled out and Kenny Moore II is questionable, a real opening for Anthony Richardson’s deep throws.','Linebacker Jeremiah Trotter Jr. (concussion) is out, which weakens the run defense against Jonathan Taylor.'],
+    sub:[{out:'Jalen Hurts',next:'Joe Milton',note:'Milton went 15 of 28 for 155 yards with two touchdowns and two interceptions in the 39-38 loss at Arizona'},{out:'Daniel Jones',next:'Anthony Richardson',note:'Richardson went 14 of 25 for 198 yards with an interception and ran 13 times for 53 yards and a touchdown in his first start, a 34-30 loss to the Giants'},{out:'Dallas Goedert',next:'Philadelphia’s backup tight ends',note:'Goedert (shoulder) is ruled out after also missing the Arizona game'},{out:'Jeremiah Trotter Jr.',next:'Philadelphia’s backup linebackers',note:'Trotter is out with a concussion and elbow injury'}]});
+  U('NO','CAR',{ln:'Panthers -5.5, total 45.5',cov:'h',
+    ag:'Every pick but one takes Carolina; a top-rated model play and two writers lay the 5.5, one writer takes New Orleans, and one lean is Over',
+    whyAdd:['A computer model rates Carolina -5.5 among its strongest plays of the week, and two writers also lay the points.'],
+    watchAdd:['The Saints are thin: receiver Barion Brown, running back CJ Donaldson and cornerback Martin Emerson are all ruled out, and pass rusher Carl Granderson is questionable.']});
+  U('TB','BAL',{ln:'Ravens -2.5, total 43.5',cov:null,
+    ag:'Models and the market favor Baltimore, but several writers take Tampa Bay to win outright and with the points, so the spread is split; one writer leans Over',
+    whyAdd:['Baltimore loses edge rusher Trey Hendrickson (out) and probably receiver Rashod Bateman (doubtful); Tampa Bay loses safety Antoine Winfield Jr. and tackle Justin Skule.'],
+    watchAdd:['One analyst projects a 24-22 Tampa Bay win, and three of four writer picks this week take the Bucs against the spread.']});
+  U('TEN','DET',{ln:'Lions -7.5 to -10 (books differ), total 53.5 to 54.5',cov:null,tot:'o',
+    ag:'Every pick takes Detroit to win, but the spread is split as the line keeps falling on the Jahmyr Gibbs news; two writers take the Over, one projecting 33-24',
+    whyAdd:['Two writers take the Over, and one projects Detroit 33-24.'],
+    watchAdd:['Jahmyr Gibbs did not practice Wednesday or Thursday and is questionable; if he sits, Sione Vaki and Isiah Pacheco (also questionable, back) split the work.','Tennessee is missing tackle Dan Moore Jr. and edge Truman Jones, both ruled out.'],
+    sub:[{out:'Jahmyr Gibbs',next:'Sione Vaki and Isiah Pacheco',note:'Gibbs (ankle) did not practice Wednesday or Thursday; Pacheco is back from injured reserve but also questionable with a back issue'},{out:'Penei Sewell',next:'Detroit’s backup right tackle',note:'Sewell sprained his knee at Atlanta and is expected to miss the rest of the regular season'},{out:'Wan’Dale Robinson',next:'Carnell Tate',note:'Tate caught 6 passes for 187 yards and a touchdown against Washington, a rookie team record'}]});
+  U('KC','CIN',{ln:'Chiefs -2.5, total 47.5',
+    whyAdd:['Kansas City’s right tackle Jaylon Moore practiced fully and carries no designation.'],
+    watchAdd:['Tee Higgins practiced fully and has no designation, so Cincinnati has both top receivers back.','Kansas City ruled out cornerback L’Jarius Sneed and defensive tackle Omarr Norman-Lott.','Rain is in the Cincinnati forecast.'],
+    sub:[{out:'L’Jarius Sneed',next:'Kansas City’s backup cornerbacks',note:'Sneed (knee) is out against a Bengals passing game that has Ja’Marr Chase (12 catches, 172 yards last week) and Tee Higgins back'}]});
+  U('LAC','LV',{ln:'Raiders -3 to -3.5, total 43.5',
+    ag:'Most picks take Las Vegas to win (a seven-person panel goes 5-2), but spread picks have tightened to roughly 5-4 Raiders at 3; no clear total lean',
+    watchAdd:['The Chargers lose linebacker Daiyan Henley (knee); the Raiders lose cornerback Darrell Luter Jr. and defensive tackle JJ Pegues.','The coach expects Brock Bowers (questionable, ankle) to play.']});
+  U('NYG','SEA',{ln:'Seahawks -8.5, total 39.5',cov:null,
+    ag:'Every model and most writers take Seattle to win; spread picks split about 5-4 for Seattle, but all were made at 7 or 7.5 before the line rose to 8.5',
+    whyAdd:['The Giants are healthier: Cam Skattebo, Abdul Carter and Malik Nabers all carry no designation.'],
+    watchAdd:['Seattle defensive tackle Jarran Reed is doubtful with a toe injury.','Rain showers are forecast in Seattle.'],
+    sub:[{out:'Jaxson Dart',next:'J.J. McCarthy',note:'McCarthy went 19 of 34 for 238 yards with two touchdowns and two interceptions against San Francisco and has 1,594 yards this season'},{out:'Anthony Bradford',next:'Seattle’s backup guard',note:'Bradford is out for the season with a knee injury'}]});
+  U('LAR','SF',{ln:'49ers -5.5, total 46.5',
+    ag:'Models and markets favor San Francisco, but a seven-person panel picks the Rams 5-2 straight up, and spread picks are split 4-4; the Under draws most bets',
+    whyAdd:['Kyren Williams has no designation and Matthew Stafford practiced fully, so the Rams’ offense is as healthy as it will get without Puka Nacua and Davante Adams.'],
+    watchAdd:['The Rams lose linebacker Omar Speights (knee) and Myles Garrett is questionable after missing Thursday’s practice.','Deebo Samuel, Mike Evans and guard Dominick Puni all missed practice for San Francisco; check inactives.'],
+    sub:[{out:'Puka Nacua',next:'Konata Mumpfield',note:'Mumpfield is now the top healthy receiver and caught 3 passes for 33 yards against Kansas City'},{out:'Davante Adams',next:'Colby Parkinson and the Rams’ tight ends',note:'Adams (hamstring) remains on injured reserve; Parkinson caught 4 passes for 29 yards and rookie Max Klare scored'},{out:'Omar Speights',next:'Shaun Dolac',note:'Speights (53 tackles, two sacks) has a Grade 3 knee sprain; Dolac starts alongside Nate Landman'}]});
+  U('BUF','GB',{ln:'Bills -2.5, total 50.5',win:'a',cov:'a',
+    ag:'The late picks swung to Buffalo: about eight of nine spread picks now lay the 2.5, a seven-person panel takes the Bills 4-3 straight up, and the total has risen to 50.5 with one projection at 34-30',
+    whyAdd:['Spread picks published Thursday and Friday take Buffalo roughly 8 to 1.','Green Bay ruled out receiver Skyy Moore and has Josh Jacobs and guard Aaron Banks questionable.'],
+    watchAdd:['Buffalo ruled out edge rusher Greg Rousseau, but left tackle Dion Dawkins is cleared.','Wind gusts near 20 mph are forecast at Lambeau, a threat to the Over.']});
+  U('PIT','JAX',{ln:'Jaguars -6.5, total 38.5',
+    ag:'Spread picks split about 5-4 for Jacksonville; a seven-person panel takes Pittsburgh 4-3 straight up, and one projection of 21-15 leans Under',
+    whyAdd:['Jacksonville’s weapons are trending back: Brenton Strange cleared concussion protocol, and Parker Washington, Bhayshul Tuten and Jakobi Meyers were limited Thursday.'],
+    watchAdd:['Rico Dowdle practiced fully after his concussion, so Pittsburgh’s run game is intact.','Light rain is forecast in Jacksonville; Monday designations come Saturday.']});
+
+  var nm=function(s){return normName(String(s).replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))};
+  var add=function(t,s){var T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});T.items=T.items.filter(function(x){return nm(x)!==nm(s)});T.items.push(s)};
+  var drop=function(t,n){var T=KEYOUT.nfl[t];if(T)T.items=T.items.filter(function(x){return nm(x)!==normName(n)})};
+  add('MIA','QB Malik Willis:q');add('MIA','RB Ollie Gordon II:d');add('MIA','WR Jared Wayne:o');add('MIA','OT Austin Jackson:d');add('MIA','LB Trey Moore:d');
+  add('ATL','TE Kyle Pitts:q');add('ATL','WR Beaux Collins:o');add('ATL','S Sydney Brown:q');
+  add('CLE','RB Quinshon Judkins:o');
+  drop('WAS','Jayden Daniels');drop('WAS','Amik Robertson');add('WAS','WR Luke McCaffrey:o');add('WAS','DE Charles Omenihu:o');
+  drop('HOU','Danielle Hunter');add('HOU','OT Trent Brown:o');add('HOU','OT Aireontae Ersery:o');
+  add('PHI','TE Dallas Goedert:o');add('PHI','LB Jeremiah Trotter Jr.:o');drop('PHI','DeVonta Smith');add('PHI','CB Jonathan Jones:o');add('PHI','CB Kelee Ringo:o');add('PHI','CB Riq Woolen:o');add('PHI','CB Kenny Moore II:q');
+  add('IND','DE Arden Key:o');add('IND','TE Will Mallory:o');
+  add('NYJ','OT Blake Freeland:o');add('NYJ','LB Jamien Sherwood:q');
+  add('NO','QB Tyler Shough:o');add('NO','WR Barion Brown:o');add('NO','RB CJ Donaldson:o');add('NO','CB Martin Emerson:o');add('NO','DE Carl Granderson:q');
+  add('CAR','LB Patrick Jones II:o');add('CAR','OT Ikem Ekwonu:q');
+  add('TB','S Antoine Winfield Jr.:o');add('TB','WR Chris Godwin Jr.:q');add('TB','OT Justin Skule:o');
+  add('BAL','WR Rashod Bateman:d');add('BAL','EDGE Trey Hendrickson:o');
+  add('DET','LB Joe Bachie:o');add('DET','RB Isiah Pacheco:q');
+  add('TEN','DE Truman Jones:o');add('TEN','OT Dan Moore Jr.:o');
+  drop('KC','Jaylon Moore');add('KC','CB L\'Jarius Sneed:o');add('KC','DT Omarr Norman-Lott:o');
+  drop('CIN','Tee Higgins');
+  add('LAC','LB Daiyan Henley:o');
+  add('LV','CB Darrell Luter Jr.:o');
+  drop('NYG','Cam Skattebo');drop('NYG','Abdul Carter');drop('NYG','Francis Mauigoa');add('NYG','RB Tyrone Tracy Jr.:q');
+  add('SEA','DT Jarran Reed:d');
+  drop('LAR','Kyren Williams');add('LAR','LB Omar Speights:o');
+  add('SF','WR Mike Evans:q');
+  drop('GB','Matthew Golden');drop('GB','Christian Watson');drop('GB','Micah Parsons');add('GB','WR Skyy Moore:o');
+  drop('BUF','Dion Dawkins');add('BUF','EDGE Greg Rousseau:o');
+
+  /* NFL Week 14 player-prop expert picks (Sunday and Monday games) */
+  var PU=Date.UTC(2026,11,15,11);
+  [["Bears at Dolphins","Rome Odunze","touchdown","Yes","anytime","He has four touchdowns in his last two games and 789 yards at 16.8 yards a catch, and Miami allows 72 percent completions."],
+   ["Bears at Dolphins","Zavion Thomas","touchdown","Yes","anytime","He hit season highs in snaps and routes last week and is second on the team in air yards."],
+   ["Falcons at Browns","Bijan Robinson","receiving yards","Over","25.5","With Andy Dalton checking down, Robinson had 74 receiving yards last week, and Atlanta tends to trail."],
+   ["Falcons at Browns","Harold Fannin Jr.","touchdown","Yes","anytime","He drew a team-high nine targets last week and has five touchdowns in eight starts with Shedeur Sanders."],
+   ["Broncos at Jets","Jonah Coleman","rushing yards","Over","69.5","The Jets rank near the bottom in rushing efficiency and success rate allowed, and Coleman ran for 90 and 111 yards in recent games."],
+   ["Broncos at Jets","Braelon Allen","rushing + receiving yards","Over","53.5","He has cleared this in eight of his last nine games and averages 92.4 scrimmage yards; Denver allows 119 rushing yards a game."],
+   ["Broncos at Jets","RJ Harvey","touchdown","Yes","anytime","He scored last week in his first game back after more than a month out."],
+   ["Broncos at Jets","Mason Taylor","touchdown","Yes","anytime","He runs nearly twice as many routes as the other Jets tight end, and only two defenses allow more tight-end touchdowns a game than Denver."],
+   ["Texans at Commanders","Dalton Schultz","receptions","Over","2.5","He has a catch in all 12 games, and Washington has allowed the second-most catches to tight ends (78)."],
+   ["Texans at Commanders","Marvin Harrison Jr.","receiving yards","Over","29.5","He caught four passes for 48 yards on six targets in the rain at Pittsburgh, and Washington’s secondary is shaky."],
+   ["Texans at Commanders","Austin Ekeler","rushing + receiving yards","Over","30.5","He averages 67.1 scrimmage yards, and Houston allows 254 passing yards a game."],
+   ["Texans at Commanders","Marlin Klein","touchdown","Yes","anytime","He has two touchdowns in his last three games and caught all seven targets in that span; Washington allows the most yards and touchdowns to tight ends."],
+   ["Colts at Eagles","Tyler Warren","receiving yards","Over","39.5","He caught 6 of 9 targets for 63 yards last game, and his usage rose with Anthony Richardson at quarterback and the Colts thin at receiver."],
+   ["Colts at Eagles","Anthony Richardson","touchdown","Yes","anytime","He has 11 rushing touchdowns in 16 career starts and had four red-zone carries and a score in his last game."],
+   ["Colts at Eagles","DeVonta Smith","touchdown","Yes","anytime","He has five touchdowns, including three over the last two games, and is cleared to play."],
+   ["Saints at Panthers","Travis Etienne Jr.","rushing + receiving yards","Over","60.5","He has 54 carries since coming off injured reserve, and with Spencer Rattler starting the Saints should lean on him."],
+   ["Saints at Panthers","Audric Estime","touchdown","Yes","anytime","He ran for 107 yards on 19 carries last week, and Carolina allows about 1.3 rushing touchdowns a game to running backs."],
+   ["Buccaneers at Ravens","Bucky Irving","rushing yards","Over","86.5","He carried 30 times last week as the workhorse, so he needs only about 4.3 yards a carry on his expected volume."],
+   ["Buccaneers at Ravens","Zay Flowers","touchdown","Yes","anytime","He has topped 70 receiving yards in three straight games, and Rashod Bateman is doubtful."],
+   ["Buccaneers at Ravens","Derrick Henry","touchdown","Yes","anytime","He has 21 goal-line carries and 12 touchdowns, and Tampa Bay ranks 20th against the run."],
+   ["Titans at Lions","Cam Ward","passing yards","Over","233.5","He ranks seventh in efficiency per play and third in completion rate over expected since Week 8, and Detroit is bottom 10 in most pass-defense measures."],
+   ["Titans at Lions","Sam LaPorta","touchdown","Yes","anytime","He has nine targets inside the 10, and Tennessee is last in red-zone defense and has allowed 38.2 points a game over its last five."],
+   ["Titans at Lions","Tony Pollard","touchdown","Yes","anytime","He has 12 carries inside the 5 and 39 opportunities over his recent games."],
+   ["Chiefs at Bengals","Emmett Johnson","receptions","Over","2.5","He still plays about 42 percent of snaps with Kenneth Walker III back and has four or more catches in four straight games."],
+   ["Chiefs at Bengals","Chase Brown","rush attempts","Over","8.5","He has cleared this in 18 of his last 20 games and averages 12.9 carries."],
+   ["Chiefs at Bengals","Joe Burrow","rushing yards","Under","8.5","Playing on a bad ankle, he had one carry for no yards last week."],
+   ["Chiefs at Bengals","Ja'Marr Chase","touchdown","Yes","anytime","He drew 23 targets last week without a score, and Tee Higgins’ return should loosen red-zone coverage."],
+   ["Chiefs at Bengals","Travis Kelce","touchdown","Yes","anytime","Cincinnati has struggled with tight ends all season, and rain favors short passing."],
+   ["Chargers at Raiders","Justin Herbert","passing yards","Over","205.5","Las Vegas ranks 28th in efficiency and 30th in success rate allowed on dropbacks."],
+   ["Chargers at Raiders","Omarion Hampton","touchdown","Yes","anytime","He has 15 of the team’s 16 running-back red-zone carries since Week 10, and Kimani Vidal is out."],
+   ["Chargers at Raiders","Ashton Jeanty","receiving yards","Over","26.5","He has 202 receiving yards on 12 catches in three games with Fernando Mendoza and only two games under 35 all season."],
+   ["Chargers at Raiders","Ashton Jeanty","touchdown","Yes","anytime","He has scored both as a runner and as a receiver this season."],
+   ["Giants at Seahawks","Malik Nabers","receptions","Over","5.5","He is healthy, and as an 8.5-point underdog New York figures to throw a lot."],
+   ["Giants at Seahawks","AJ Barner","touchdown","Yes","anytime","He has six goal-line chances and five close-range targets."],
+   ["Rams at 49ers","Blake Corum","rush attempts","Over","18.5","He played 74 and 83 percent of snaps the last two weeks and averages 5.4 yards a carry."],
+   ["Rams at 49ers","Kyren Williams","rushing yards","Over","25.5","He has cleared this in 18 of his last 20 games and averages 62.1 yards, though San Francisco allows the fewest rushing yards to backfields."],
+   ["Rams at 49ers","Keenan Allen","touchdown","Yes","anytime","He caught 7 passes for 99 yards and a touchdown against the Giants with his most snaps since joining San Francisco."],
+   ["Rams at 49ers","George Kittle","touchdown","Yes","anytime","He has nine receiving touchdowns in 12 games and has scored in three straight."],
+   ["Bills at Packers","James Cook III","touchdown","Yes","anytime","He has 17 carries inside the 5, and Green Bay just allowed 200-plus rushing yards in back-to-back games."],
+   ["Bills at Packers","Christian Watson","touchdown","Yes","anytime","He has nine receiving touchdowns in 12 games at 18.1 yards a catch and scored against New Orleans."],
+   ["Steelers at Jaguars","Josh Cameron","touchdown","Yes","anytime","He led Jacksonville with an 88 percent route share last week."]
+  ].forEach(function(x){if(!PROP_X.some(function(y){return y.lg==='nfl'&&y.p===x[1]&&y.m===x[2]&&y.until>=PU}))PROP_X.push({lg:'nfl',until:PU,game:x[0],p:x[1],m:x[2],s:x[3],l:x[4],why:x[5]})});
+  EXP_AT='Dec 11';
+})();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 
 /* v363: signals on prop cards. One place works out four things for a player and shows them two ways: short chips on the card, and a step by step walk
