@@ -1981,8 +1981,8 @@ function analystSections(g){
   return h;
 }
 /* ---- parlays ---- */
-var NBA_G={BOS:'at DET, Tue 3 PM',DET:'vs BOS, Tue 3 PM',PHI:'at NYK, Tue 7 PM',NYK:'vs PHI, Tue 7 PM',OKC:'at SAS, Tue 9:30 PM',SAS:'vs OKC, Tue 9:30 PM',ATL:'at ORL, Wed 7 PM',ORL:'vs ATL, Wed 7 PM',MIL:'at WAS, Wed 7 PM',WAS:'vs MIL, Wed 7 PM',MIN:'at MIA, Wed 7:30 PM',MIA:'vs MIN, Wed 7:30 PM',CHI:'at TOR, Wed 7:30 PM',TOR:'vs CHI, Wed 7:30 PM',CHA:'at BKN, Wed 7:30 PM',BKN:'vs CHA, Wed 7:30 PM',UTA:'at MEM, Wed 8 PM',MEM:'vs UTA, Wed 8 PM',IND:'at NOP, Wed 8 PM',NOP:'vs IND, Wed 8 PM',DAL:'at HOU, Wed 8:30 PM',HOU:'vs DAL, Wed 8:30 PM',GSW:'at LAL, Wed 10 PM',LAL:'vs GSW, Wed 10 PM',PHX:'at POR, Wed 10 PM',POR:'vs PHX, Wed 10 PM',SAC:'at LAC, Wed 10:30 PM',LAC:'vs SAC, Wed 10:30 PM'};
-var CFB_G={MEM:'vs ECU, Thu 7:30 PM',NMSU:'at SHSU, Wed 8 PM',JMU:'at APP, Thu 7 PM',PITT:'at MIA, Fri 12 PM',DUKE:'at UVA, Fri 7 PM'};
+
+
 function nflNext(t){var g=GAMES.filter(function(x){return x.a===t||x.h===t})[0];if(!g)return null;return {id:g.id,txt:(g.a===t?'at '+g.h:'vs '+g.a)+', '+g.day,opp:g.a===t?g.h:g.a}}
 function tdTeam(t){return t==='JAC'?'JAX':t}
 function smooth(h,g){return (h+1)/(g+2)}
@@ -4805,10 +4805,7 @@ function coverBreakdown(g){
 
 
 /* ---------- block40: Covers.com (Odds Shark) NFL week snapshot: spread, consensus, records, ATS ---------- */
-var COVERS_NFL={asOf:'Oct 23, before the week’s games',src:'Covers.com NFL matchups page',
- g:[['PIT','NO',-3.5,45,50,'4-2','2-4','4-2','3-3'],['SF','ATL',-2.5,50,56,'6-0','2-4','4-2','2-4'],['IND','MIN',6.5,41.5,34,'2-4','5-0','3-3','4-1'],['CIN','BAL',1.5,49,72,'3-2','4-2','3-2','2-4'],
- ['MIA','NYJ',4.5,39,19,'0-5','2-4','1-4','4-2'],['CLE','TEN',-1.5,37.5,70,'4-2','1-5','4-2','3-3'],['NYG','HOU',10.5,42.5,53,'3-2','2-4','4-2','2-4'],['TB','CAR',2.5,44.5,24,'1-5','3-2','1-5','3-2'],
- ['DEN','ARI',-4.5,43,51,'4-2','2-4','4-2','3-3'],['GB','DET',3.5,53.5,32,'4-2','3-2','3-3','2-3'],['LAR','LV',-3.5,48.5,28,'2-4','3-3','2-4','5-1'],['KC','SEA',2.5,42.5,60,'5-0','3-3','3-2','2-4'],['DAL','PHI',-3.5,44,71,'2-4','2-4','3-3','1-5']]};
+
 
 
 
@@ -4838,7 +4835,7 @@ function onRoster(lg,team,name){
 }
 /* ----- ESPN game preview, built from ESPN's own game data ----- */
 S.pvT={};
-var ESPN_WEB={nfl:'nfl',nba:'nba',ncaafb:'college-football',ncaamb:'mens-college-basketball',nhl:'nhl',mlb:'mlb'};
+
 function dkFromSummary(j,g){
   try{
     var raw=[g.a,g.h],cs=((j.header||{}).competitions||[{}])[0].competitors||[],ra=[g.a],rh=[g.h];
@@ -6495,7 +6492,7 @@ var OUTNOTES=[
   ['sbd','a','Chicago is 5-2 straight up and against the spread, averaging 25.7 points and 390.7 yards. Seattle is 2-3-2 ATS. The model still gives Seattle 59%.'],
   ['gh','a','Seattle beat Kansas City and has a strong defense, but Chicago can score and should keep the game close.']]}
 ];
-var OUT_ASOF='Oct 27, 2026';
+
 function outFor(g){
   if(!g||g.lg!=='nfl')return null;
   if(g.start<Date.parse('2026-10-28T00:00:00Z')||g.start>Date.parse('2026-11-04T12:00:00Z'))return null;
@@ -7498,37 +7495,7 @@ feedSheet=function(g){
 };
 
 /* v119: outside-analyst read, folded into the write-up and the confidence word. Source is never named. */
-var EXPERT=[
- {t:['Notre Dame','Navy'],p:{k:'spread',tm:'Navy'},n:['Analysts lean Navy to stay inside a very large number. Navy’s recent struggles, including a loss to North Texas, have inflated the line.','Both teams want to run. That limits possessions and keeps the margin from stretching.']},
- {t:['Marshall','Old Dominion'],p:{k:'ml',tm:'Old Dominion'},n:['Analysts like Old Dominion to win outright and think the late line move is an overreaction.']},
- {t:['Kansas State','Colorado'],p:{k:'ml',tm:'Colorado'},n:['Analysts lean Colorado. Colorado has dropped five straight, four of them against ranked teams, so the losing streak overstates how it matches up here.','Kansas State has not won on the road this year.']},
- {t:['UConn','Air Force'],p:{k:'ml',tm:'UConn'},n:['Analysts lean UConn based on the schedule each team has played and how close UConn’s results have been.']},
- {t:['Utah State','Colorado State'],p:{k:'spread',tm:'Colorado State'},n:['Analysts see Colorado State keeping this close at home.']},
- {t:['Arizona State','BYU'],p:{k:'spread',tm:'Arizona State'},n:['Analysts lean Arizona State to hang around. BYU is coming off an emotional rivalry game and has Utah next, which sets up a flat spot.']},
- {t:['Florida International','Liberty'],p:{k:'spread',tm:'Liberty'},n:['Analysts back Liberty, which is on a roll and has won five straight by 16 or more. FIU’s offense is a liability.']},
- {t:['UTEP','North Dakota State'],p:{k:'total',d:'under'},n:['Analysts lean toward a low-scoring game.']},
- {t:['South Carolina','Oklahoma'],p:{k:'spread',tm:'South Carolina'},n:['Analysts lean South Carolina. Oklahoma quarterback John Mateer has been turning the ball over, and South Carolina’s Dylan Stewart can win against Oklahoma’s offensive line.']},
- {t:['Appalachian State','Georgia Southern'],p:{k:'spread',tm:'Georgia Southern'},n:['Analysts like Georgia Southern coming off a bye.']},
- {t:['Oklahoma State','Iowa State'],p:{k:'tt',tm:'Oklahoma State'},n:['Analysts expect Oklahoma State to score. It has put up 39 or more in five of its last six, and Iowa State’s pass defense ranks outside the top 100.','Quarterback Drew Mestemaker is the player to watch against that secondary.']},
- {t:['Baylor','UCF'],p:{k:'total',d:'over'},n:['Analysts lean toward points on both sides.']},
- {t:['Kent State','Sacramento State'],p:{k:'spread',tm:'Sacramento State'},n:['Analysts back Sacramento State. Kent State has not won on the road and lost to an FCS team, Tarleton State.']},
- {t:['Michigan','Rutgers'],p:{k:'total',d:'over'},n:['Analysts lean to points. Michigan has scored 21 or fewer in five of its last six, but Rutgers allows 33.3 a game (127th) and 199 rushing yards a game, which is the biggest weakness against a run-first Michigan.','Michigan has faced top-20 pass defenses most of the year, which helps explain the thin offense. Who starts at quarterback is still unsettled.']},
- {t:['Utah','Cincinnati'],p:{k:'spread',tm:'Utah'},n:['Analysts lean Utah. It is unbeaten, has an explosive offense and rallied past Houston. It is weaker on the road and has not played clean.','Cincinnati’s offense struggles when it steps up in class, and its defense ranks outside the top 100 in EPA per play and success rate allowed.','Both teams are in tricky spots. Utah has BYU next.']},
- {t:['USC','Ohio State'],p:{k:'ml',tm:'USC'},n:['Analysts see value on USC. Ohio State’s offense is worse with freshman Luke Fahey at quarterback (57th in EPA per rush and rush success).','USC should lean on the run and shorten the game.']},
- {t:['Oregon State','Fresno State'],p:{k:'tt',tm:'Oregon State'},n:['Analysts expect Oregon State to score. It has put up 33 or more in each of its last five (about 51 a game). Fresno State has allowed around 400 yards to San Diego State and more than 500 to Boise State.']},
- {t:['Temple','East Carolina'],p:{k:'spread',tm:'Temple'},n:['Analysts lean Temple off a bye. East Carolina has lost two straight road games in overtime, and its offense ranks 102nd in total offense and 124th in yards per play.','Temple’s defense gave up 449 yards in a loss to Charlotte, and it changed its defensive play-caller.']},
- {t:['Georgia','Florida'],p:{k:'tt',tm:'Georgia'},n:['Analysts expect Georgia to score a lot. Florida allows 34.8 a game in conference play, second most in the SEC, and Auburn, Missouri and South Carolina each scored 38 or more on it.','Florida’s quarterback and lead back are both banged up, which makes the Gators’ own scoring less certain. Georgia is strong coming off a bye.']},
- {t:['Florida State','Clemson'],p:{k:'spread',tm:'Florida State'},n:['Analysts back Florida State. It ran for 281 yards on 6.1 a carry in its last home game, a 38-7 win over Virginia, and Clemson has struggled to defend the run.','Clemson ranks 111th in scoring and 128th in yards per play. Its defense has carried the team. Florida State’s defense is the weak point.']},
- {t:['Arizona','Texas Tech'],p:{k:'spread',tm:'Arizona'},n:['Analysts lean Arizona. It has won three straight conference games by 20 or more, and quarterback Noah Fifita faces a Texas Tech pass defense that ranks 126th of 138 in yards allowed.','Texas Tech has had an easier schedule than its 6-1 record suggests.']},
- {t:['Auburn','Ole Miss'],p:{k:'spread',tm:'Ole Miss'},n:['Analysts back Ole Miss to win big. Auburn’s Byrum Brown can extend plays with his legs, so Ole Miss must contain the quarterback run.','Ole Miss will be without running back Kewan Lacy, though his workload had already shrunk.']},
- {t:['IND','JAX'],p:{k:'spread',tm:'JAX'},n:['Analysts back Jacksonville off the bye. The Jaguars lead the league in EPA per rush and rush success rate allowed.','Indianapolis is on its fourth road game in five weeks, has lost guard Quenton Nelson in a trade, and Daniel Jones leads the league in turnover-worthy plays. The Colts’ secondary has injuries.']},
- {t:['CLE','PIT'],p:{k:'spread',tm:'CLE'},n:['Analysts lean Cleveland. The Browns have the sixth-ranked defense with 20 sacks, and Pittsburgh’s secondary is banged up (Ramsey, Echols, Slaughter).','Cleveland’s offense is the concern: 28th in the league at 19.0 a game and 30th on third down. Tackle Tytus Howard and center Elgton Jenkins missed Wednesday’s practice.','Expect a low-scoring game decided by about a field goal.']},
- {t:['TEN','CIN'],p:{k:'total',d:'under'},n:['Analysts lean to a lower-scoring game. Tennessee is 1-6 and projects for roughly 16 to 19 points, and no opponent has topped 27 against its defense.']},
- {t:['WAS','PHI'],p:{k:'total',d:'over'},n:['Analysts lean to points. Jayden Daniels is back and has 612 yards and four touchdowns in two games, and Philadelphia is the worst in the league at pressuring the quarterback (3.17%).','Philadelphia allows 131.4 rushing yards a game (27th). Saquon Barkley looked hurt but is not expected to miss, and DeVonta Smith is trending toward playing.']},
- {t:['BOS','CHI'],p:{k:'spread',tm:'BOS'},n:['Analysts lean Boston. Chicago has 8 points, a minus-21 goal difference, and ranks 31st in goals scored, 29th in goals allowed and 32nd on the power play.','Boston has lost two straight in regulation while scoring one goal each time.']},
- {t:['TOR','VAN'],p:{k:'ml',tm:'TOR'},n:['Analysts lean Toronto. Vancouver has lost 11 of 12, allows the most goals per game and has the third-worst penalty kill. Toronto is third in goals per game and fourth on the power play.']},
- {t:['COL','CGY'],p:{k:'total',d:'over'},n:['Analysts lean to goals. Colorado has the second-most goals in the league, and the last meeting finished 7-3. Calgary has allowed 3.6 a game over its last five.']}
-];
+
 function expTm(g,side,key){
   var nm=side==='a'?g.an:g.hn,ab=side==='a'?g.a:g.h;
   if(g.lg!=='ncaafb'&&/^[A-Z]{2,4}$/.test(key))return nt(ab)===key;
@@ -10581,7 +10548,7 @@ function injSave(){try{
   localStorage.setItem('hb.inj.v1',JSON.stringify(INJ))}catch(e){}}
 function injOutSt(st){st=String(st||'');return OUT_RE.test(st)||/doubtful/i.test(st)}
 var INJ_THR={npts:[18,'points'],nreb:[9,'rebounds'],nast:[6.5,'assists'],cpass:[180,'passing yards'],crush:[70,'rushing yards'],crec:[60,'receiving yards'],hp:[.9,'points'],hg:[.4,'goals'],hsv:[25,'saves'],mk:[5.5,'strikeouts'],mh:[1.2,'hits'],mhr:[.2,'home runs']};
-var INJ_GRP={QB:'starting quarterback',RB:'lead running back',WR:'top receiver',STAR:'top scorer'};
+
 /* is this player high value? returns {grp, why} or null */
 function injValue(lg,team,name){
   var k=normName(name);
@@ -14932,7 +14899,7 @@ try{
   DATA.tds.asOf='Season touchdowns through Week 9 (read Nov 15), blended with prediction-market prices from Nov 12 where a price exists.';
   DATA.tds.kal={src:'Prediction-market anytime TD prices for Week 10, as of Nov 12. Prices move, so check yours.',rows:Object.keys(KALN180).map(function(k){return [KALN180[k][0],KALN180[k][1],KAL180[k]]})};
 }catch(e){}
-var _td180=null,_td180K='';
+
 
 var legList180=legList;
 legList=function(lg){
@@ -16390,7 +16357,7 @@ function ddForm(g,s){
 }
 
 
-var DDSD={nfl:[13.5,13,14,8],ncaafb:[16,16,17,8],nba:[12.5,18,15,5],ncaamb:[11,15,12,5],nhl:[2.3,2.2,3,1],mlb:[3.6,3.4,4,1]};
+
 
 
 
@@ -19377,7 +19344,7 @@ gradeAuto=function(){
 var RC_MIN293='B-',RC293={},_simWait293=false,_simTry293={k:'',n:0},_pend293=null;
 function rcOk292(l){try{return gradeRank(l)>=gradeRank(RC_MIN293)}catch(e){return false}}
 function bcOf293(lg){var c=pbCats(lg)||[];return c.some(function(x){return x[0]===S.bc})?S.bc:(c[0]?c[0][0]:S.bc)}
-var _inj294={};
+
 
 function ddLetter293(b){return grLetter(((b&&b.score)||0)-50)}
 ddConfPill=function(b){if(!b)return '';return grPill(ddLetter293(b))};
@@ -19815,7 +19782,7 @@ function tidy295(h,g){
    Best 3 track themselves, the record of B grades next to the B or better filters, a shorter Parlays tab, no Angles,
    and expert notes say when the line has moved since they were written. */
 /* ---------- live simulation: the rest of the game from the current score and clock ---------- */
-var LSIM298={};
+
 
 
 
@@ -20011,7 +19978,7 @@ var HBL_CFG={
   nhl:{sm:9,sd:1,em:5,ed:25,win:4,q:'&limit=300',hl:45,lam:10,h0:.2,min:4},
   ncaamb:{sm:10,sd:1,em:3,ed:10,win:2,q:'&groups=50&limit=500',hl:40,lam:4,h0:3.2,min:4}
 };
-var HBL_LGS=['nfl','ncaafb','nba','nhl','ncaamb'],HBL_LAST_W=.4,HBL_WIND0={a:-.45,b:-1.15};
+var HBL_LGS=['nfl','ncaafb','nba','nhl','ncaamb'],HBL_WIND0={a:-.45,b:-1.15};
 var HBL={st:{},m:{},bt:{},busy:false,msg:'',prog:{},log:null,wx:null};
 function hblKey(lg){return 'hb.hbl1.'+lg}
 function hblStore(lg){
@@ -24144,7 +24111,7 @@ function chg385(g){
   var ex=e?'<p class="src" style="margin:8px 0 0">Expert research entered '+esc(typeof EXP_AT!=='undefined'?EXP_AT:'this week')+': '+esc(e.ag||'')+'</p>':'';
   return '<div class="card chg385" style="padding:12px;margin:12px 0"><b>'+esc(head)+'</b>'+body+ex+'</div>';
 }
-var ART385='https://claude.ai/artifact/JQKAvPandAR6AY7iHqS1rx';
+
 (function(){
   /* move Ask Claude next to the pick and add What changed + Top */
   var a0=ask383Html;
