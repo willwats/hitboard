@@ -4289,7 +4289,7 @@ function fetchEspn(lg){
   }
   return next();
 }
-function preloadWx(){wxPreload();return;var seen={},ps=[];(S.feed.nfl||[]).forEach(function(g){if(kind(g)!=='up')return;var k=nt(g.h);if(seen[k])return;seen[k]=1;ps.push(loadWx(k))});Promise.all(ps).then(function(){var ae=document.activeElement;if(ps.length&&!(ae&&ae.tagName==='INPUT')&&!S.sheet)render()})}
+function preloadWx(){wxPreload();return;}
 var ESPN_MSG='Could not reach ESPN. Check your connection and tap Refresh again.';
 function doRefresh(silent){
   if(S.busy)return;
@@ -7633,7 +7633,7 @@ function hbFold(title,html,open,strip){
   if(strip)html=html.replace(/^<h3>.*?<\/h3>/,'');
   return '<details'+(open?' open':'')+' style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><summary style="cursor:pointer;font-weight:600;padding:4px 0">'+esc(title)+'</summary><div style="margin-top:6px">'+html+'</div></details>';
 }
-var sheetHtml80=sheetHtml;
+
 sheetHtml=function(){return ''};
 
 /* v123: college football anytime touchdown scorers, built from this season's touchdown counts */
@@ -13304,31 +13304,7 @@ gradeGame=function(i){
 };
 /* parlays by kickoff slot */
 var _slPool=[];
-function slMixed(lg,legs){
-  try{
-    var C=[];
-    legs.forEach(function(l){C.push({sum:l.sum,letter:l.letter,label:l.label,sub:l.sub,g:l.g,pr:l.pr,p:l.p,prop:false})});
-    _slPool.forEach(function(p){C.push({sum:p.sum,letter:p.G.letter,label:p.o.r.n+' '+p.G.dir+' '+(p.o.ln&&p.o.ln.v!=null?p.o.ln.v:'')+' '+bkCatLabel(lg,p.o.cat).toLowerCase(),sub:'Player prop · '+p.o.r.t,g:p.g,pr:null,p:null,why:p.why,prop:true})});
-    C.sort(function(a,b){return b.sum-a.sum});
-    var out=[],gm={};
-    C.forEach(function(c){if(out.length>=4||gm[c.g.id])return;gm[c.g.id]=1;out.push(c)});
-    if(out.length>=2&&!out.some(function(c){return c.prop})){
-      var pr=C.filter(function(c){return c.prop&&!out.slice(0,out.length-1).some(function(o){return o.g.id===c.g.id})})[0];
-      if(pr)out[out.length-1]=pr;
-    }
-    if(out.length<2||!out.some(function(c){return c.prop}))return '';
-    var tiers=[['Safer',2],['Standard',3],['Reach',4]],h='';
-    tiers.forEach(function(t){
-      if(out.length<t[1])return;
-      var L=out.slice(0,t[1]);if(t[1]<out.length&&!L.some(function(c){return c.prop})){var pc=out.filter(function(c){return c.prop})[0];if(pc)L[L.length-1]=pc}
-      var dec=1,all=true;L.forEach(function(l){if(l.pr!=null&&isFinite(l.pr))dec*=l.pr>0?1+l.pr/100:1+100/-l.pr;else all=false});
-      h+='<div class="card" style="padding:10px 12px;margin-bottom:8px"><b>'+t[0]+' · '+t[1]+' legs</b>'+
-        L.map(function(l,j){return '<div style="margin-top:6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span>'+(j+1)+'. <b>'+esc(l.label)+'</b> <span class="src">'+esc(l.sub)+' · '+esc(l.g.a+' @ '+l.g.h)+(l.pr!=null?' · '+fmtAm(l.pr):'')+'</span></span>'+grPill(l.letter)+'</div>'+(l.why?'<div class="src">'+esc(l.why)+'</div>':'')+'</div>'}).join('')+
-        '<div class="src" style="margin-top:6px">'+(all?'Combined price '+fmtAm(amFromDec(dec))+'.':'Prop legs have no price here, so check your book for the combined price.')+' One leg per game.</div></div>';
-    });
-    return '<p class="src" style="margin:4px 0 6px"><b>Best mix of game lines and props</b></p>'+h;
-  }catch(e){return ''}
-}
+
 function slPropParlay(lg,gs){
   _slPool=[];
   try{
@@ -13356,40 +13332,7 @@ function slPropParlay(lg,gs){
     return h?'<p class="src" style="margin:4px 0 6px"><b>Player props</b></p>'+h:'';
   }catch(e){return ''}
 }
-function slParlays(lg){
-  var now=Date.now(),lim=now+(lg==='nfl'?8:3)*864e5,slots={},order=[];
-  (S.feed[lg]||[]).filter(function(g){return kind(g)==='up'&&g.start>now&&g.start<lim}).sort(function(a,b){return a.start-b.start}).forEach(function(g){
-    var k=gTime(g);if(!slots[k]){slots[k]=[];order.push(k)}slots[k].push(g)});
-  var out='';
-  order.forEach(function(k){
-    var gs=slots[k],legs=[],ph=slPropParlay(lg,gs);
-    gs.forEach(function(g){
-      var best=null,bets=[];try{bets=picksFor(g)||[]}catch(e){}
-      bets.forEach(function(x){var it=gmItem(g,x);if(!it)return;var G=null;try{G=gradeGame(it)}catch(e){}if(!G)return;
-        if(!best||G.sum>best.sum)best={sum:G.sum,letter:G.letter,g:g,label:x.pick,sub:(x.t==='sp'?'Spread':x.t==='tot'?'Total':'Moneyline'),pr:it.assumed?null:it.pr,p:x.p,game:true}});
-      try{gpRows(g).slice(0,3).forEach(function(o){var G=o.gr;if(!G)return;
-        if(!best||G.sum>best.sum+4)best={sum:G.sum,letter:G.letter,g:g,label:o.r.n+' '+G.dir+' '+(o.ln&&o.ln.v!=null?o.ln.v:'')+' '+bkCatLabel(lg,o.cat).toLowerCase(),sub:'Player prop',pr:null,p:null,game:false}})}catch(e){}
-      if(best&&best.sum>=8)legs.push(best);
-    });
-    legs.sort(function(a,b){return b.sum-a.sum});
-    var mx=gs.length>=2?slMixed(lg,legs):'';
-    var head='<h3 style="margin-top:14px">'+esc(lgName(lg))+' · '+esc(k)+' <span class="src">'+gs.length+' game'+(gs.length>1?'s':'')+'</span></h3>';
-    if(gs.length<2){out+=head+'<p class="src" style="margin:0 0 8px">Only one game in this slot. A same-game parlay is in that game’s window.</p>'+ph;return}
-    if(legs.length<2){out+=head+'<p class="src" style="margin:0 0 8px">No two legs grade B- or better in this slot, so no game-line parlay is suggested.</p>'+mx+ph;return}
-    var tiers=[['Safer',2],['Standard',3],['Reach',4]],h='',used={};
-    tiers.forEach(function(t){
-      if(legs.length<t[1]||used[t[1]])return;used[t[1]]=1;
-      var L=legs.slice(0,t[1]),dec=1,pp=1,all=true,allP=true;
-      L.forEach(function(l){if(l.pr!=null&&isFinite(l.pr))dec*=l.pr>0?1+l.pr/100:1+100/-l.pr;else all=false;if(l.p!=null)pp*=l.p;else allP=false});
-      h+='<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>'+t[0]+' · '+t[1]+' legs</b>'+(all?'<span><b>'+fmtAm(amFromDec(dec))+'</b> <span class="src">combined price</span></span>':'')+'</div>'+
-        L.map(function(l,j){return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:6px"><span>'+(j+1)+'. <b>'+esc(l.label)+'</b> <span class="src">'+esc(l.sub)+' · '+esc(l.g.a+' @ '+l.g.h)+(l.pr!=null?' · '+fmtAm(l.pr):'')+'</span></span>'+grPill(l.letter)+'</div>'}).join('')+
-        (allP?'<div class="src" style="margin-top:6px">About '+Math.round(pp*100)+'% to hit all legs, treating the games as separate</div>':'<div class="src" style="margin-top:6px">Player legs have no price here. Check your book for the combined price.</div>')+'</div>';
-    });
-    out+=head+mx+h+ph;
-  });
-  if(!out)return '';
-  return '<h3>Parlays by kickoff</h3><p class="src" style="margin:0 0 8px">For each kickoff time, the best leg from each game in that slot, one leg per game so the legs do not depend on each other. Legs are graded the same way as the game picks and props. Longer parlays hit far less often.</p>'+out;
-}
+
 function vParl(lg){
   var now=Date.now(),lim=now+(lg==='nfl'?8:3)*864e5,slots={},order=[],out='';
   (S.feed[lg]||[]).filter(function(g){return kind(g)==='up'&&g.start>now&&g.start<lim}).sort(function(a,b){return a.start-b.start}).forEach(function(g){var k=gTime(g);if(!slots[k]){slots[k]=[];order.push(k)}slots[k].push(g)});
@@ -13403,19 +13346,7 @@ var vPicks154=vPicks2;
 vPicks2=function(){
   return vPicks154.apply(this,arguments);
 };
-var vPicks154x=function(){
-  var h=vPicks154.apply(this,arguments);
-  try{
-    var v=S.pkv==='parlays'?'parlays':'picks',tabs='<div class="chips" role="group" aria-label="View"><button class="chip" data-act="set" data-k="pkv" data-v="picks" aria-pressed="'+(v==='picks')+'">Picks</button><button class="chip" data-act="set" data-k="pkv" data-v="parlays" aria-pressed="'+(v==='parlays')+'">Parlays</button></div>';
-    var t=h.indexOf('</h2>');if(t>=0)h=h.slice(0,t+5)+tabs+h.slice(t+5);
-    if(v==='picks')return h;
-    var sel=(S.pks==='nfl'||S.pks==='ncaafb')?[S.pks]:['nfl','ncaafb'];
-    var sec=grCache('slp|'+sel.join(),function(){return sel.map(slParlays).join('')});
-    var top=h.slice(0,h.indexOf('<h3>'));
-    return top+(S.pks!=='all'&&S.pks!=='nfl'&&S.pks!=='ncaafb'?'<p class="src" style="margin:0 0 8px">Parlays are built for NFL and college football.</p>':'')+(sec||'<div class="card empty">No NFL or college football slots with enough games in the next few days.</div>')+'<p class="src" style="margin:10px 0 0">Place bets yourself at your sportsbook. Parlays are research, not advice, and every extra leg lowers the chance they all hit.</p>'+foot();
-  }catch(e){}
-  return h;
-};
+
 try{render()}catch(e){}
 
 /* v210: every prop gets a grade, even before game logs load, and a Top graded view lists the best first */
@@ -14259,7 +14190,7 @@ var PROP_X=[
  {lg:'nfl',until:Date.UTC(2026,10,16,11),game:'Raiders at Seahawks',p:'Fernando Mendoza',m:'rushing yards',s:'Over',l:'15',why:'Ran heavily in college and Seattle allows a high yards per play. Relies on him escaping pressure if passing windows close.'},
  {lg:'nfl',until:Date.UTC(2026,10,16,11),game:'Cardinals at Rams',p:'Carson Beck',m:'passing yards',s:'Under',l:'175',why:'The Rams hold passers to a low yards per attempt and completion rate. The writer expects a hard debut.'}
 ];
-var vProps168=vProps;
+
 function xpSec241(lg){
   var now=Date.now(),L=PROP_X.filter(function(x){return x.lg===lg&&now<x.until});
   if(!L.length)return '';
@@ -15511,7 +15442,7 @@ pbLine=function(lg,cat,n,proj){
      counts extra. The effect grows with how pass-heavy the offense is, and it moves the projected score as well as the props.
    - Team tendencies across sports: pass-heavy or run-heavy offenses (football), pace and three-point volume (basketball). */
 S.apos186=S.apos186||{};
-var rosIds186b=rosIds186;
+
 rosIds186=function(lg,id){
   var path={nfl:'football/nfl',nba:'basketball/nba',ncaafb:'football/college-football',ncaamb:'basketball/mens-college-basketball'}[lg];
   if(!path||!id)return Promise.resolve();
@@ -23957,20 +23888,7 @@ function wx383Card(){
 /* ---- line movement chip on cards ---- */
 function lc383(g){
   return '';
-  if(!g||kind(g)!=='up')return '';
-  var cur=null;try{cur=lineFor(g)}catch(e){}if(!cur)return '';
-  var oS=null,oT=null,o=g.dk&&g.dk.open;
-  if(o&&o.spH!=null)oS=+o.spH;if(o&&o.tt!=null)oT=+o.tt;
-  var L=S.lines&&S.lines[g.id];
-  if(oS==null&&L&&L.first)oS=homeSp(L.first);if(oT==null&&L&&L.first&&L.first.tt!=null)oT=+L.first.tt;
-  var nS=homeSp(cur),nT=cur.tt!=null?+cur.tt:null,bits=[],warn=false,agree=null;
-  var dS=oS!=null&&nS!=null?nS-oS:0,dT=oT!=null&&nT!=null?nT-oT:0;
-  var e=null;try{e=expFor(g)}catch(x){}
-  if(Math.abs(dS)>=.5){var tw=dS<0?'h':'a';bits.push('Line moved '+(Math.round(Math.abs(dS)*2)/2)+' toward '+(tw==='h'?g.h:g.a));if(e&&e.cov){agree=tw===e.cov;if(!agree)warn=true}}
-  if(Math.abs(dT)>=1){bits.push('total '+(dT>0?'up ':'down ')+(Math.round(Math.abs(dT)*2)/2));if(e&&e.tot){var ag=(dT<0)===(e.tot==='u');if(agree==null)agree=ag;else agree=agree&&ag;if(!ag)warn=true}}
-  if(!bits.length)return '';
-  var tail=agree==null?'':agree?' · experts agree':' · against the experts';
-  return '<span class="wx314'+(warn?' warn':'')+'"><span class="wx314i" aria-hidden="true">↕</span>'+esc(bits.join(', ')+tail)+'</span>';
+  
 }
 (function(){
   var o=wxChip314;
@@ -23981,13 +23899,7 @@ function lc383(g){
 S.ask383={};var ASK383_OFF=!HB383_CL;
 function ask383Html(g){
   return '';
-  var a=S.ask383[g.id]||{};
-  var b=function(q,t){return '<button class="chip" data-act="ask383" data-q="'+q+'"'+(a.st==='busy'?' disabled':'')+'>'+t+'</button>'};
-  return '<div class="ask383"><h3>Ask Claude about this game</h3><div class="card" style="padding:12px">'+
-    '<div class="chips">'+b('why','Why this pick?')+b('changed','What changed?')+b('risk','Biggest risk?')+'</div>'+
-    '<div style="display:flex;gap:6px;margin-top:8px"><input id="ask383in" type="text" maxlength="300" placeholder="Or ask your own question" style="flex:1;min-width:0"><button class="btn" data-act="ask383" data-q="own"'+(a.st==='busy'?' disabled':'')+'>Ask</button></div>'+
-    '<div id="ask383out" style="white-space:pre-wrap;margin-top:10px;line-height:1.5">'+esc(a.text||'')+'</div>'+
-    '<p class="src" style="margin:8px 0 0">Claude sees only this game’s matchup, lines, injuries, weather and expert notes. Your bets and bankroll are not sent. Answers can be wrong and are not betting advice.</p></div></div>';
+  
 }
 function ask383Ctx(g){
   var out=[],j=function(x){try{return JSON.stringify(x)}catch(e){return ''}};
@@ -24094,21 +24006,7 @@ document.addEventListener('click',function(ev){
 /* ---- compact line chip (replaces the long sentence) ---- */
 lc383=function(g){
   return '';
-  if(!g||kind(g)!=='up')return '';
-  var cur=null;try{cur=lineFor(g)}catch(e){}if(!cur)return '';
-  var oS=null,oT=null,o=g.dk&&g.dk.open;
-  if(o&&o.spH!=null)oS=+o.spH;if(o&&o.tt!=null)oT=+o.tt;
-  var L=S.lines&&S.lines[g.id];
-  if(oS==null&&L&&L.first)oS=homeSp(L.first);if(oT==null&&L&&L.first&&L.first.tt!=null)oT=+L.first.tt;
-  var nS=homeSp(cur),nT=cur.tt!=null?+cur.tt:null,bits=[],warn=false,agree=null,r2=function(v){return (Math.round(Math.abs(v)*2)/2).toString()};
-  var dS=oS!=null&&nS!=null?nS-oS:0,dT=oT!=null&&nT!=null?nT-oT:0;
-  var e=null;try{e=expFor(g)}catch(x){}
-  var dd=null;try{dd=ddCached(g)}catch(x){}var hb=dd&&dd.best&&dd.best.t==='sp'&&dd.best.side?dd.best.side:null,hbt=dd&&dd.best&&dd.best.t==='tot'?dd.best:null,hbAg=null;
-  if(Math.abs(dS)>=.5){var tw=dS<0?'h':'a';bits.push('Line moved '+r2(dS)+' toward '+(tw==='h'?g.h:g.a));if(hb){hbAg=tw===hb;if(!hbAg)warn=true}else if(e&&e.cov){agree=tw===e.cov;if(!agree)warn=true}}
-  if(Math.abs(dT)>=1){bits.push('total '+(dT<0?'down ':'up ')+r2(dT));if(hbt&&/over|under/i.test(hbt.pick||'')){var hu=/under/i.test(hbt.pick)?'u':'o',ag2=(dT<0)===(hu==='u');hbAg=hbAg==null?ag2:(hbAg&&ag2);if(!ag2)warn=true}else if(e&&e.tot){var ag=(dT<0)===(e.tot==='u');agree=agree==null?ag:(agree&&ag);if(!ag)warn=true}}
-  if(!bits.length)return '';
-  var tail=hbAg!=null?(hbAg?' · fits Hitboard’s pick':' · against Hitboard’s pick'):(agree==null?'':agree?' · experts agree':' · vs experts');
-  return '<span class="wx314'+(warn?' warn':'')+'" title="How the betting line has moved since it opened"><span class="wx314i" aria-hidden="true">↕</span>'+esc(bits.join(' · ')+tail)+'</span>';
+  
 };
 
 /* ---- quarterbacks out (from the hand-entered NFL list), for the chip row ---- */
@@ -24252,8 +24150,7 @@ var ART385='https://claude.ai/artifact/JQKAvPandAR6AY7iHqS1rx';
   var a0=ask383Html;
   ask383Html=function(g){
     return '';
-    if(!HB383_CL)return '<div class="ask383"><div class="card" style="padding:12px;margin:12px 0"><b>Ask Claude about this game</b><p class="src" style="margin:4px 0 8px">Asking Claude works in the claude.ai version of Hitboard, which can reach Claude. This phone app cannot.</p><a class="btn" href="'+ART385+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open Hitboard in claude.ai ↗</a></div></div>';
-    return a0.apply(this,arguments);
+    
   };
   var fs=feedSheet;
   feedSheet=function(g){
