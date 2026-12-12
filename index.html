@@ -1905,7 +1905,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v401, Dec 11';
+var BUILD='v402, Dec 11';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25221,6 +25221,29 @@ var ART385='https://claude.ai/artifact/JQKAvPandAR6AY7iHqS1rx';
    ["Steelers at Jaguars","Josh Cameron","touchdown","Yes","anytime","He led Jacksonville with an 88 percent route share last week."]
   ].forEach(function(x){if(!PROP_X.some(function(y){return y.lg==='nfl'&&y.p===x[1]&&y.m===x[2]&&y.until>=PU}))PROP_X.push({lg:'nfl',until:PU,game:x[0],p:x[1],m:x[2],s:x[3],l:x[4],why:x[5]})});
   EXP_AT='Dec 11';
+})();
+/* v402: NFL Week 14 Friday report cleanup. Players carried over from earlier weeks as questionable or doubtful who are not on this week's final report (or practiced fully, or are starting) are removed; out-for-the-season entries stay (entered Dec 11) */
+(function(){
+  var nm=function(s){return normName(String(s).replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))};
+  var add=function(t,s){var T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});T.items=T.items.filter(function(x){return nm(x)!==nm(s)});T.items.push(s)};
+  var drop=function(t,n){var T=KEYOUT.nfl[t];if(T)T.items=T.items.filter(function(x){return nm(x)!==normName(n)})};
+  var D=function(t,a){a.forEach(function(n){drop(t,n)})};
+  D('SEA',['Sam Darnold']);D('NYG',['Malik Nabers']);D('LAR',['Coleman Shelton']);D('GB',['Kevin Zeitler']);D('JAX',['Brenton Strange','Wyatt Milum']);
+  add('DET','CB Ennis Rakestraw Jr.:q');
+  add('TEN','DE John Franklin-Myers:q');add('TEN','G Chandler Zavala:q');add('TEN','G Jackson Slater:q');
+  D('NO',['Travis Etienne','Taliese Fuaga','Asim Richards','Noah Fant']);
+  D('CAR',['Jonathon Brooks','Mike Jackson','Xavier Legette','Jaelan Phillips','Tetairoa McMillan','Monroe Freeling','Rasheed Walker','Bobby Okereke']);
+  D('TB',['Jacob Parrish']);
+  D('BAL',['Nnamdi Madubuike','Jaylinn Hawkins']);add('BAL','G Vega Ioane:q');
+  D('KC',['Jaydn Ott','Mansoor Delane','Trey Smith']);
+  D('CIN',['Andrei Iosivas','Demetrius Knight Jr.']);
+  D('CHI',['Kyler Gordon']);
+  D('MIA',['Chris Bell','Darrell Baker Jr.','Aaron Brewer']);add('MIA','S Dante Trader Jr.:q');
+  D('ATL',['Divine Deablo','James Pearce Jr.','Jahan Dotson','Zachariah Branch']);
+  D('DEN',['RJ Harvey']);
+  D('NYJ',['Garrett Wilson','Adonai Mitchell','Joseph Ossai']);add('NYJ','S Malachi Moore:q');
+  D('HOU',['Wyatt Teller','Marvin Harrison Jr.','Nikko Remigio']);
+  D('IND',['Charvarius Ward','Jalen Travis']);add('IND','CB Charvarius Ward:o');add('IND','OT Jalen Travis:o');
 })();
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 
