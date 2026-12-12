@@ -777,11 +777,7 @@ function nflLadders(idx,intro){
   return '<p class="lede">'+esc(d.asOf)+glogNote('nfl')+' Each cell is games cleared out of games played at the yard mark in the column header. These are fixed marks, not sportsbook lines.</p>'+idx.map(function(i){return ladderHtml(d.ladders[i])}).join('')+
   '<p class="note" style="margin-top:12px">Four games is a small sample. Use Calculator to turn a season average and your book’s line into a probability. Receptions, completions, longest play and other stat props have no public hit-rate data in the sources used.</p>';
 }
-function tdParse(){
-  var out=[];
-  DATA.tds.g.forEach(function(g){g[2].split(';').forEach(function(x){var p=x.split('|');if(avail(p[1],p[0]).show)out.push({gm:g[0],t:p[0],n:p[1],h:+p[2],td:p[3]?+p[3]:null})})});
-  return out;
-}
+
 function nflTD(){
   var d=DATA.tds,all=tdParse();
   var top=all.slice().sort(function(a,b){return b.h-a.h||(b.td||0)-(a.td||0)}).slice(0,30);
@@ -2868,36 +2864,7 @@ function leagueTotal(lg){
   else Object.keys(CFB).forEach(function(k){v.push(CFB[k].off)});
   return v.length?2*v.reduce(function(a,b){return a+b},0)/v.length:null;
 }
-function feedCalc(g){
-  var T=feedTeams(g);if(!T||T.missing)return null;
-  var A=T.A,H=T.H;
-  var sa=(A.pf+H.pa)/2-T.he/2,sh=(H.pf+A.pa)/2+T.he/2;
-  /* v295: the stats half counts who is actually playing (players out, short-handed defenses, NHL goalies); the market half already prices them */
-  try{var J=statAdj295(g,sa,sh);if(J){sa=J.sa;sh=J.sh}}catch(e){}
-  var stP=Phi((sh-sa)/T.sdM),fp=(g.pa!=null&&g.ph!=null)?g.ph/(g.pa+g.ph):null;
-  var p=fp!=null?0.3*stP+0.7*fp:stP,ln=lineFor(g);
-  var pModel=p,mkH=(ln&&ln.mlP!=null)?ln.mlP:null;if(mkH!=null){var wM=mktW(g.lg);p=wM*mkH+(1-wM)*p}
-  var wxa=g.lg==='nfl'?wxAdj(T.H.k,g.start):{adj:0,pu:0},mkM=(ln&&ln.pts!=null)?(ln.fav==='h'?ln.pts:-ln.pts):null,total=sa+sh;if(ln&&ln.tt!=null)total=0.1*total+0.9*ln.tt;total+=wxa.adj;
-  /* v295: in hockey the puck line (always 1.5) is not the expected margin; the market's margin comes from the moneyline, as in the simulation */
-  var mkMg=mkM;if(g.lg==='nhl'&&ln&&ln.mlP!=null){mkMg=Math.sqrt(ln.tt||6)*.9*invPhi(Math.max(.03,Math.min(.97,ln.mlP)))}
-  var margin=mkMg!=null?(0.3*(sh-sa)+0.7*mkMg):T.sdM*invPhi(p);
-  if(mkM!=null)p=Phi(margin/T.sdM);
-  var rawM=margin,rawT=total,LN=learnTm(g);
-  if(LN.n){margin+=LN.dm;total+=LN.dt;p=Phi(margin/T.sdM)}
-  var bets=[],ws=p>=.5?g.h:g.a,wpp=p>=.5?p:1-p;
-  bets.push({t:'ml',side:p>=.5?'h':'a',mk:'Moneyline',pick:ws+' to win',p:wpp,conf:wpp>=.7?'high':wpp>=.6?'medium':'low',why:'Blended win chance '+pc(wpp)+'%'+(fp!=null?'; the feed alone says '+pc(p>=.5?fp:1-fp)+'%.':'. No feed win probability, so this is team stats only.')});
-  if(ln&&ln.pts!=null){
-    var edge=margin-mkM,side=edge>=0?g.h:g.a,mm=Math.abs(mkM);
-    var lineTxt=edge>=0?(mkM>=0?'-':'+')+mm.toFixed(1):(mkM>=0?'+':'-')+mm.toFixed(1);
-    bets.push({t:'sp',side:edge>=0?'h':'a',num:parseFloat(lineTxt),mk:g.lg==='nhl'?'Puck line':'Spread',pick:side+' '+lineTxt,p:calibCover(Phi(Math.abs(edge)/T.sdM)),conf:confOf(edge/(T.sdM/13.5)),why:'Blended margin '+(margin>=0?g.h:g.a)+' by '+Math.abs(margin).toFixed(1)+' versus the listed '+ln.sp+'.'});
-  }
-  if(ln&&ln.tt!=null){
-    var te=total-ln.tt;
-    bets.push({t:'tot',over:te>=0,num:ln.tt,mk:'Total',pick:(te>=0?'Over ':'Under ')+ln.tt,p:calibTotal(Phi(Math.abs(te)/T.sdT),te<0,wxa),conf:'low',why:'Blended total '+total.toFixed(1)+' versus the listed '+ln.tt+'.'});
-  }
-  bets.forEach(function(b){b.p0=b.p;b.p=(g.lg==='nhl'&&b.t==='sp')?Math.max(.3,Math.min(.8,b.p+(LN.dp.sp||0))):learnP(LN,b.t,b.p);b.rm=rawM;b.fm=margin;b.rt=rawT;b.pmH=pModel;b.mkH=mkH;b.src=ln&&ln.srcs?ln.srcs.join(', '):null});
-  return {T:T,p:p,fp:fp,ln:ln,total:total,margin:margin,bets:bets,LN:LN};
-}
+
 function matchupText(g,Ra,Rh){
   var pairs=g.lg==='nfl'?[[0,1],[2,4],[3,5]]:[[0,1]],c=[];
   pairs.forEach(function(q){
@@ -3903,26 +3870,7 @@ function gsChips(){
   return '<div class="chips" role="group" aria-label="Sport">'+[['all','All sports']].concat(LG).map(function(l){return '<button class="chip" data-act="set" data-k="gs" data-v="'+l[0]+'" aria-pressed="'+(S.gs===l[0])+'">'+l[1]+'</button>'}).join('')+'</div>';
 }
 function dayKey(ms){var d=new Date(ms);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
-function vGames(){
-  var all=[];
-  LG.forEach(function(l){if(S.gs==='all'||S.gs===l[0])(S.feed[l[0]]||[]).forEach(function(g){all.push(g)})});
-  var now=Date.now(),k0=dayKey(now),k1=dayKey(now+864e5);
-  var live=all.filter(function(g){return kind(g)==='live'}).sort(function(a,b){return a.start-b.start});
-  var up=all.filter(function(g){return kind(g)==='up'}).sort(function(a,b){return a.start-b.start});
-  var cnt={today:up.filter(function(g){return dayKey(g.start)===k0}).length,tomorrow:up.filter(function(g){return dayKey(g.start)===k1}).length,week:up.length};
-  var prevL=all.filter(function(g){return kind(g)==='final'&&g.sa!=null}),sel=S.gd||(cnt.today?'today':cnt.tomorrow?'tomorrow':'week');cnt.prev=prevL.length;
-  if(sel==='prev'){var hp='<h2>Games</h2>'+gsChips()+modeSwitch('games')+refreshBar()+'<div class="chips" role="group" aria-label="Day">'+[['prev','Previous'],['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+' ('+cnt[m[0]]+')</button>'}).join('')+'</div>';return hp+picksSummary(prevL.filter(function(g){return g.start>now-7*864e5}))+finalsBySport(all,sel)+foot()}
-  var list=sel==='today'?up.filter(function(g){return dayKey(g.start)===k0}):sel==='tomorrow'?up.filter(function(g){return dayKey(g.start)===k1}):up;
-  var h='<h2>Games</h2>'+gsChips()+modeSwitch('games')+refreshBar();
-  h+='<div class="chips" role="group" aria-label="Day">'+[['prev','Previous'],['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+' ('+cnt[m[0]]+')</button>'}).join('')+'</div>';
-  if(!all.length)return h+'<div class="card empty">No games in the data feed for this selection. Tap Refresh to check again.</div>'+foot();
-  if(live.length)h+='<h3>Live now</h3><div class="feed">'+live.map(feedCard).join('')+'</div>';
-  h+=picksSummary(all.filter(function(g){return dayKey(g.start)===k0}));
-  if(S.gs==='all'||(S.gs!=='mlb'&&S.gs!=='ncaamb'))h+=discoverHtml();
-  if(list.length)h+='<p class="lede" style="margin-top:12px">'+list.length+' game'+(list.length>1?'s':'')+' '+(sel==='today'?'still to play today':sel==='tomorrow'?'tomorrow':'in the next week')+'. Tap a game for the model’s picks, player props and a full breakdown. Finished games are under Final scores.</p>'+groupDays(list,feedCard);
-  else if(!live.length)h+='<div class="card empty">No games '+(sel==='today'?'left today':sel==='tomorrow'?'tomorrow':'this week')+' for this selection. Try another day, or open Final scores.</div>';
-  return h+foot();
-}
+
 function vScores(){
   var all=[];
   LG.forEach(function(l){if(S.gs==='all'||S.gs===l[0])(S.feed[l[0]]||[]).forEach(function(g){all.push(g)})});
@@ -5007,64 +4955,7 @@ function pvEnsure(g){
   });
 }
 function pvTeam(g,t){var n=t&&(t.displayName||''),ab=t&&t.abbreviation;if(n===g.hn||ab===g.h)return g.h;if(n===g.an||ab===g.a)return g.a;return ab||n||''}
-function pvHtml(g){
-  if(!g||!g.sid)return '';
-  if(window.claude&&window.claude.use)return '<h3>Game Preview</h3><p class="note" style="margin-top:0">The ESPN preview loads in the installed app, not in this preview.</p>';
-  pvEnsure(g);
-  var c=S.box[g.id],j=c&&c.j,h='<h3>Game Preview</h3>';
-  var link='https://www.espn.com/'+(ESPN_WEB[g.lg]||g.lg)+'/game/_/gameId/'+encodeURIComponent(g.sid);
-  if(!j)return h+'<p class="note" style="margin-top:0">Loading ESPN’s preview data…</p><p class="src"><a href="'+link+'" target="_blank" rel="noopener">Open the full preview on ESPN</a></p>';
-  var out=[],tn=function(t){return esc(pvTeam(g,t))};
-  // matchup predictor vs DraftKings
-  var pr=j.predictor;
-  if(pr&&pr.homeTeam&&pr.awayTeam&&pr.homeTeam.gameProjection&&pr.awayTeam.gameProjection){
-    var ph=parseFloat(pr.homeTeam.gameProjection),pa=parseFloat(pr.awayTeam.gameProjection),s=ph+pa;
-    if(s>0){ph=ph/s;pa=pa/s;
-      var line='ESPN’s Matchup Predictor gives '+esc(g.a)+' '+Math.round(pa*100)+'% and '+esc(g.h)+' '+Math.round(ph*100)+'% to win.';
-      if(g.dk&&g.dk.ml){var mh=nov(g.dk.ml.a,g.dk.ml.h),df=ph-mh;line+=' DraftKings’ price implies '+esc(g.h)+' '+Math.round(mh*100)+'%, '+(Math.abs(df)<.03?'about the same.':'so ESPN is '+Math.round(Math.abs(df)*100)+' points '+(df>0?'higher':'lower')+' on '+esc(g.h)+'. A gap this size is worth a second look at injuries and lineups.')}
-      out.push('<li>'+line+'</li>')}
-  }
-  // last five
-  var l5=j.lastFiveGames;
-  if(Array.isArray(l5)&&l5.length){
-    l5.forEach(function(t){
-      var ev=t.events||[];if(!ev.length)return;
-      var w=ev.filter(function(e){return e.gameResult==='W'}).length;
-      out.push('<li><b>'+tn(t.team)+' last '+ev.length+':</b> '+w+'-'+(ev.length-w)+'. '+ev.slice(0,5).map(function(e){return esc(e.gameResult||'')+' '+esc(e.atVs||'')+' '+esc((e.opponent&&e.opponent.abbreviation)||'')+' '+esc(e.score||'')}).join(', ')+'</li>');
-    });
-  }
-  // leaders
-  var Ld=j.leaders;
-  if(Array.isArray(Ld)&&Ld.length){
-    Ld.forEach(function(t){
-      var cats=(t.leaders||[]).slice(0,4).map(function(cat){var x=(cat.leaders||[])[0];return x&&x.athlete?esc(cat.displayName||cat.name||'')+': '+esc(x.athlete.displayName||x.athlete.shortName||'')+(x.displayValue?' ('+esc(x.displayValue)+')':''):''}).filter(Boolean);
-      if(cats.length)out.push('<li><b>'+tn(t.team)+' leaders:</b> '+cats.join('; ')+'</li>');
-    });
-  }
-  // against the spread (when ESPN fills it in)
-  var at=j.againstTheSpread;
-  if(Array.isArray(at)){
-    at.forEach(function(t){var rs=(t.records||[]).filter(function(r){return r&&(r.summary||r.displayValue)}).slice(0,3).map(function(r){return esc(r.type||r.name||'')+' '+esc(r.summary||r.displayValue)});
-      if(rs.length)out.push('<li><b>'+tn(t.team)+' against the spread:</b> '+rs.join('; ')+'</li>')});
-  }
-  // injuries with returns
-  var inj=j.injuries;
-  if(Array.isArray(inj)&&inj.length){
-    inj.forEach(function(t){
-      var L=(t.injuries||[]).filter(function(x){return x.athlete}).slice(0,6).map(function(x){var d=x.details||{};return esc(x.athlete.displayName||x.athlete.fullName)+' ('+esc((x.athlete.position&&x.athlete.position.abbreviation)||'')+') '+esc(x.status||'')+(d.type&&d.type!=='Not Specified'?', '+esc(d.type):'')+(d.returnDate?', est. return '+esc(d.returnDate):'')});
-      if(L.length)out.push('<li><b>'+tn(t.team)+' injuries:</b> '+L.join('; ')+'</li>');
-    });
-  }
-  // venue and weather if present
-  var gi=j.gameInfo||{},ven=gi.venue&&gi.venue.fullName;
-  if(ven||gi.weather){var wx=gi.weather?(gi.weather.displayValue||'')+(gi.weather.temperature!=null?', '+gi.weather.temperature+'°':''):'';out.push('<li><b>Venue:</b> '+esc(ven||'')+(gi.venue&&gi.venue.address&&gi.venue.address.city?', '+esc(gi.venue.address.city):'')+(wx?'. <b>Weather:</b> '+esc(wx):'')+'</li>')}
-  // headlines that mention either team
-  var nw=((j.news&&j.news.articles)||[]).filter(function(a){var t=(a.headline||'')+' '+(a.description||''),w1=String(g.an||'').split(' ').pop(),w2=String(g.hn||'').split(' ').pop();return (w1&&t.indexOf(w1)>=0)||(w2&&t.indexOf(w2)>=0)}).slice(0,3);
-  nw.forEach(function(a){var hr=a.links&&a.links.web&&a.links.web.href;out.push('<li><b>ESPN story:</b> '+(hr?'<a href="'+esc(hr)+'" target="_blank" rel="noopener">'+esc(a.headline)+'</a>':esc(a.headline))+(a.description?'. '+esc(a.description):'')+'</li>')});
-  if(!out.length)h+='<p class="note" style="margin-top:0">ESPN has not posted preview data for this game yet.</p>';
-  else h+='<ul class="pts">'+out.join('')+'</ul>';
-  return h+'<p class="src">ESPN data loaded '+esc(fmtClock(c.t||Date.now()))+'. ESPN’s own written preview article is not in its public data, so the write-up above is generated by this app. <a href="'+link+'" target="_blank" rel="noopener">Read the full preview on ESPN</a>.</p>';
-}
+
 
 function research(g){
   var r=researchK0(g);if(!r||!g||!g.dk)return r;
@@ -6207,15 +6098,8 @@ function gamesBest(lg){
   h+='</div><div class="actions" style="margin-top:8px"><button class="btn" data-act="hbgo" data-lg="'+lg+'" data-m="sp">All '+esc(name)+' picks</button><button class="btn" data-act="hbgo" data-lg="'+lg+'" data-m="props">Prop sheet</button></div>';
   return h;
 }
-var vGames1=vGames;
-vGames=function(){
-  var h=vGames1();
-  if(S.gd==='prev')return h;
-  var key='aria-label="Day">',i=h.indexOf(key);if(i<0)return h;
-  var j=h.indexOf('</div>',i);if(j<0)return h;j+=6;
-  var panel='';try{panel=gamesBest(S.gs||'all')}catch(e){}
-  return h.slice(0,j)+panel+h.slice(j);
-};
+
+
 
 
 /* ---------- block62: give every team on the slate props, built from its own recent box scores when the league tables skip it ---------- */
@@ -6663,16 +6547,8 @@ function gwHtml(g){
   return '<div class="card" style="margin:6px 0 10px;line-height:1.5">'+P.join('')+'<p class="src" style="margin-bottom:0">Written by the app from team stats, the last five box scores, season player averages and the ESPN data below. It describes what the numbers say, not what will happen.</p></div>';
 }
 /* wrap the ESPN preview: heading becomes Game Preview and the write-up goes first */
-var pvHtml1=pvHtml;
-pvHtml=function(g){
-  var h=pvHtml1(g);
-  if(!g||!g.sid)return h;
-  var i=h.indexOf('</h3>');if(i<0)return h;
-  var w='';try{w=gwHtml(g)}catch(e){w=''}
-  var tail=h.slice(i+5);
-  var mark=(tail.indexOf('<ul class="pts">')>=0)?'<div class="src" style="margin:8px 0 2px"><b>ESPN game data</b></div>':'';
-  return h.slice(0,i+5)+w+mark+tail;
-};
+
+
 
 /* "Why this pick": the case in words */
 function gwWhy(g,b){
@@ -6818,18 +6694,8 @@ function outHtml(g){
   return h;
 }
 /* put outside reporting right after the app’s write-up */
-var pvHtml2=pvHtml;
-pvHtml=function(g){
-  var h=pvHtml2(g),o='';
-  try{o=outHtml(g)}catch(e){o=''}
-  if(!o)return h;
-  var i=h.indexOf('<div class="src" style="margin:8px 0 2px"><b>ESPN game data</b></div>');
-  if(i<0){var j=h.indexOf('</h3>');if(j<0)return h;
-    // find end of the write-up card: it is the first card after the heading
-    var k=h.indexOf('</div>',h.indexOf('Written by the app',j));
-    return k>=0?h.slice(0,k+6)+o+h.slice(k+6):h+o}
-  return h.slice(0,i)+o+h.slice(i);
-};
+
+
 /* Why this pick: what the outside sources say about this side */
 function outWhy(g,b){
   var o=outFor(g);if(!o)return '';
@@ -6859,7 +6725,7 @@ gwWhy=function(g,b){
 };
 
 /* ---------- block68: prediction and detailed case at the top of every game; ESPN data list removed ---------- */
-pvHtml=function(g){return ''};
+function pvHtml(g){return ''}
 var feedSheet2=feedSheet;
 feedSheet=function(g){
   var sh=S.sheet&&S.sheet.id===g.id?S.sheet:null,why=null,up=false;
@@ -7042,15 +6908,8 @@ function schHtml(){
   });
   return h;
 }
-var vGames3=vGames;
-vGames=function(){
-  var h=vGames3();
-  if(S.gd==='prev')return h;
-  var i=h.indexOf('<p class="lede" style="margin-top:12px">'),j=h.lastIndexOf('<p class="foot">');
-  if(i<0||j<i)return h;
-  var s='';try{s=schHtml()}catch(e){s=''}
-  return s?h.slice(0,i)+s+h.slice(j):h;
-};
+
+
 /* odds detail at the top of a game’s sheet */
 function oddsDetail(g){
   var d=g.dk;if(!d||kind(g)==='final')return '';
@@ -7114,19 +6973,8 @@ function gqResults(){
   });
   return h;
 }
-var vGames4=vGames;
-vGames=function(){
-  var h=vGames4();
-  if(S.gd==='prev')return h;
-  var key='aria-label="Day">',i=h.indexOf(key);if(i<0)return h;
-  var j=h.indexOf('</div>',i);if(j<0)return h;j+=6;
-  var box='<div style="margin:10px 0 4px"><input type="search" id="gsq" placeholder="Search a player, team or city" value="'+esc(S.gq||'')+'" autocomplete="off" autocapitalize="none" aria-label="Search players and teams" style="width:100%"></div><div id="gsr">'+(S.gq?gqResults():'')+'</div>';
-  if(String(S.gq||'').trim()){
-    var f=h.lastIndexOf('<p class="foot">');
-    return h.slice(0,j)+box+(f>=j?h.slice(f):'');
-  }
-  return h.slice(0,j)+box+h.slice(j);
-};
+
+
 document.addEventListener('input',function(e){
   var t=e.target;if(!t||t.id!=='gsq')return;
   S.gq=t.value;
@@ -7198,7 +7046,7 @@ document.addEventListener('click',function(e){
 });
 
 /* ---------- block74: header search (magnifier on every tab); search removed from Games ---------- */
-vGames=vGames4;
+
 (function(){
   var st=document.createElement('style');
   st.textContent='#srchBtn{background:none;border:1px solid var(--line);border-radius:10px;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink,inherit);padding:0}#srchBtn svg{width:20px;height:20px}'+
@@ -9091,8 +8939,8 @@ nflNext=function(t){
   if((S.feed.nfl||[]).length>0){var n=nextOpp(nt(t));return n?{id:null,txt:n.txt,opp:n.opp}:null}
   return nflNext0(t);
 };
-var tdParse94=tdParse;
-tdParse=function(){return tdParse94().filter(function(r){try{return !!nextOpp(nt(r.t))}catch(e){return true}})};
+
+
 var avail94=avail;
 avail=function(name,team){
   var r=avail94(name,team);
@@ -11710,19 +11558,8 @@ foot=function(){
   try{if(S.tab!=='today')h=h.replace(/<br><span class="src">Display[\s\S]*?<\/span><br><span class="src">Rosters[\s\S]*?<\/span>/,'')}catch(e){}
   return h;
 };
-var vGames120=vGames;
-vGames=function(){
-  var h=vGames120();
-  try{
-    /* the same games already appear in best bets and the schedule */
-    var a=h.indexOf('<h3>Top model leans, next 36 hours</h3>');
-    if(a>=0){var b=h.indexOf('<h3>',a+10);if(b>a)h=h.slice(0,a)+h.slice(b)}
-    /* an empty props card just repeats the Props tab */
-    h=h.replace(/<div class="card" style="margin-top:8px"><div class="src" style="margin:0 0 6px"><b>Best player props<\/b>[^<]*<\/div><p class="src" style="margin:0">No props to suggest[^<]*<\/p><\/div>/,'');
-    h=h.replace('All all sports picks','All picks');
-  }catch(e){}
-  return h;
-};
+
+
 
 /* v165: every window keeps one Close button pinned at the top */
 (function(){var st=document.createElement('style');st.textContent='.sheet .sh-head .x[data-act="close"]{display:none}.sheet .shclose{position:sticky;top:-14px;z-index:6;display:flex;justify-content:flex-end;margin:-14px -16px 8px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}.sheet .shclose button{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:20px;font:inherit;font-weight:600;cursor:pointer}';document.head.appendChild(st)})();
@@ -12002,12 +11839,8 @@ vPicks=function(){
   }catch(e){h=h.replace('<h2>My bets</h2>','<h2>My slip</h2>')}
   return h;
 };
-var vGames125=vGames;
-vGames=function(){
-  var h=vGames125();
-  try{var a=h.indexOf('<h3>Best bets:');if(a>=0){var b=h.indexOf('<h3>',a+10);if(b>a)h=h.slice(0,a)+h.slice(b)}}catch(e){}
-  return h;
-};
+
+
 var foot125=foot;
 foot=function(){var h=foot125();try{if(S.tab==='props'||S.tab==='games'||S.tab==='players'||S.tab==='injuries')h=h.replace(/<br><span class="src">Display[\s\S]*?<\/span><br><span class="src">Rosters[\s\S]*?<\/span>/,'')}catch(e){}return h};
 TOUR.length=0;
@@ -15411,21 +15244,7 @@ try{
   DATA.tds.kal={src:'Prediction-market anytime TD prices for Week 10, as of Nov 12. Prices move, so check yours.',rows:Object.keys(KALN180).map(function(k){return [KALN180[k][0],KALN180[k][1],KAL180[k]]})};
 }catch(e){}
 var _td180=null,_td180K='';
-tdParse=function(){
-  var key=(S.feedAt||0)+'|'+((S.feed.nfl||[]).length)+'|'+(S.rosLAt||0);if(_td180&&_td180K===key)return _td180;
-  var out=[],seen={};
-  TD180.split(';').forEach(function(x){
-    var p=x.split('|');if(p.length<5)return;var n=p[0],t=teamNow180(n)||p[1],g=+p[2],tds=+p[3]+(+p[4]),k=normName(n);
-    if(seen[k])return;seen[k]=1;
-    try{if(!avail(n,t).show)return}catch(e){}
-    var nx=nextOpp(nt(t));if(!nx)return;
-    var lam=(tds+.3)/(g+1),pm=1-Math.exp(-lam),m=KAL180[k],pr=m!=null?.5*pm+.5*m/100:pm;
-    out.push({gm:nx.key||'',t:nt(t),n:n,h:pr*10,td:tds,g:g,cur:1,mk:m==null?null:m,rt:+p[3],ct:+p[4]});
-  });
-  Object.keys(KAL180).forEach(function(k){if(seen[k])return;var q=KALN180[k],nx=nextOpp(nt(q[1]));if(!nx)return;try{if(!avail(q[0],q[1]).show)return}catch(e){}
-    out.push({gm:nx.key||'',t:nt(q[1]),n:q[0],h:KAL180[k]/10,td:null,g:null,cur:1,mk:KAL180[k]})});
-  _td180=out;_td180K=key;return out;
-};
+
 var legList180=legList;
 legList=function(lg){
   var L=legList180(lg);
@@ -15441,7 +15260,7 @@ legList=function(lg){
 /* v239 (part 2): market prices matched by full name, and what each trade does to both teams */
 var KALM181={};Object.keys(KALN180).forEach(function(k){KALM181[normName(KALN180[k][0])]=KAL180[k]});
 var _td181=null,_td181K='';
-tdParse=function(){
+function tdParse(){
   var key=(S.feedAt||0)+'|'+((S.feed.nfl||[]).length)+'|'+(S.rosLAt||0);if(_td181&&_td181K===key)return _td181;
   var out=[],seen={};
   TD180.split(';').forEach(function(x){
@@ -15455,7 +15274,7 @@ tdParse=function(){
   Object.keys(KALN180).forEach(function(k0){var q=KALN180[k0],k=normName(q[0]);if(seen[k])return;seen[k]=1;var t=teamNow180(q[0])||q[1],nx=nextOpp(nt(t));if(!nx)return;try{if(!avail(q[0],t).show)return}catch(e){}
     out.push({gm:nx.key||'',t:nt(t),n:q[0],h:KAL180[k0]/10,td:null,g:null,cur:1,mk:KAL180[k0]})});
   _td181=out;_td181K=key;return out;
-};
+}
 
 /* every trade since the season started (positions and dates as reported) */
 var TRL181=[
@@ -16916,12 +16735,8 @@ var vParl257=vParl;
 
 /* ---------- Games: no separate "top leans" box; every card already shows its best bet ---------- */
 (function(){
-  var vg=vGames;
-  vGames=function(){
-    var h=vg.apply(this,arguments);
-    try{var a=h.indexOf('<h3>Top model leans');if(a>=0){var b=h.indexOf('<h3',a+10),c=h.indexOf('<details class="sx256"',a),e=[b,c].filter(function(x){return x>a});var z=e.length?Math.min.apply(null,e):-1;if(z>a)h=h.slice(0,a)+h.slice(z)}}catch(e){}
-    return h;
-  };
+  
+  
 })();
 
 /* ---------- players ruled out never appear as prop suggestions ---------- */
@@ -21218,32 +21033,7 @@ setInterval(function(){try{
    simulated games come only from Hitboard's own numbers: team scoring and defense, home edge, who is playing, weather and
    what it has learned from past results. The line is used only afterwards, to say which side of the spread and total
    Hitboard's score lands on and how often each bet hits in the simulation. */
-feedCalc=function(g){
-  var T=feedTeams(g);if(!T||T.missing)return null;
-  var A=T.A,H=T.H;
-  var sa=(A.pf+H.pa)/2-T.he/2,sh=(H.pf+A.pa)/2+T.he/2;
-  try{var J=statAdj295(g,sa,sh);if(J){sa=J.sa;sh=J.sh}}catch(e){}
-  var ln=lineFor(g),mkH=(ln&&ln.mlP!=null)?ln.mlP:null;
-  var wxa=g.lg==='nfl'?wxAdj(T.H.k,g.start):{adj:0,pu:0};
-  var mkM=(ln&&ln.pts!=null)?(ln.fav==='h'?ln.pts:-ln.pts):null;
-  var margin=sh-sa,total=sa+sh+wxa.adj;
-  var rawM=margin,rawT=total,LN=learnTm(g);
-  if(LN.n){margin+=LN.dm;total+=LN.dt}
-  var p=Phi(margin/T.sdM),pModel=p;
-  var bets=[],ws=p>=.5?g.h:g.a,wpp=p>=.5?p:1-p;
-  bets.push({t:'ml',side:p>=.5?'h':'a',mk:'Moneyline',pick:ws+' to win',p:wpp,conf:wpp>=.7?'high':wpp>=.6?'medium':'low',why:'Hitboard’s own win chance '+pc(wpp)+'%, from its projected score (the betting line is not used).'});
-  if(ln&&ln.pts!=null){
-    var edge=margin-mkM,side=edge>=0?g.h:g.a,mm=Math.abs(mkM);
-    var lineTxt=edge>=0?(mkM>=0?'-':'+')+mm.toFixed(1):(mkM>=0?'+':'-')+mm.toFixed(1);
-    bets.push({t:'sp',side:edge>=0?'h':'a',num:parseFloat(lineTxt),mk:g.lg==='nhl'?'Puck line':'Spread',pick:side+' '+lineTxt,p:calibCover(Phi(Math.abs(edge)/T.sdM)),conf:confOf(edge/(T.sdM/13.5)),why:'Hitboard’s own margin is '+(margin>=0?g.h:g.a)+' by '+Math.abs(margin).toFixed(1)+'; the line is '+(mkM>=0?g.h:g.a)+' by '+mm.toFixed(1)+'.'});
-  }
-  if(ln&&ln.tt!=null){
-    var te=total-ln.tt;
-    bets.push({t:'tot',over:te>=0,num:ln.tt,mk:'Total',pick:(te>=0?'Over ':'Under ')+ln.tt,p:calibTotal(Phi(Math.abs(te)/T.sdT),te<0,wxa),conf:'low',why:'Hitboard’s own total is '+total.toFixed(1)+'; the listed total is '+ln.tt+'.'});
-  }
-  bets.forEach(function(b){b.p0=b.p;b.p=(g.lg==='nhl'&&b.t==='sp')?Math.max(.3,Math.min(.8,b.p+(LN.dp.sp||0))):learnP(LN,b.t,b.p);b.rm=rawM;b.fm=margin;b.rt=rawT;b.pmH=pModel;b.mkH=mkH;b.src=ln&&ln.srcs?ln.srcs.join(', '):null});
-  return {T:T,p:p,fp:null,ln:ln,total:total,margin:margin,bets:bets,LN:LN,noLine302:1};
-};
+
 /* one projected score per game even when no spread is posted yet */
 one295=function(g){
   if(g.lg!=='nfl'&&g.lg!=='ncaafb'&&g.lg!=='nba'&&g.lg!=='nhl')return null;
@@ -21388,34 +21178,7 @@ one295=function(g){
 function hblW306(g){
   try{var B=hblBacktest(g.lg);if(!B||!(B.n>=20))return 0;return .5*Math.min(1,B.n/150)}catch(e){return 0}
 }
-feedCalc=function(g){
-  var T=feedTeams(g);if(!T||T.missing)return null;
-  var A=T.A,H=T.H;
-  var sa=(A.pf+H.pa)/2-T.he/2,sh=(H.pf+A.pa)/2+T.he/2;
-  try{var J=statAdj295(g,sa,sh);if(J){sa=J.sa;sh=J.sh}}catch(e){}
-  var lw=0,LP=null;try{LP=hblPredict(g);if(LP&&isFinite(LP.a)&&isFinite(LP.h)){lw=hblW306(g);if(lw>0){sa=(1-lw)*sa+lw*LP.a;sh=(1-lw)*sh+lw*LP.h}}}catch(e){lw=0}
-  var ln=lineFor(g),mkH=(ln&&ln.mlP!=null)?ln.mlP:null;
-  var wxa=g.lg==='nfl'?wxAdj(T.H.k,g.start):{adj:0,pu:0};
-  if(lw>0&&LP&&LP.wt)wxa={adj:wxa.adj*(1-lw),pu:wxa.pu};
-  var mkM=(ln&&ln.pts!=null)?(ln.fav==='h'?ln.pts:-ln.pts):null;
-  var margin=sh-sa,total=sa+sh+wxa.adj;
-  var rawM=margin,rawT=total,LN=learnTm(g);
-  if(LN.n){margin+=LN.dm;total+=LN.dt}
-  var p=Phi(margin/T.sdM),pModel=p;
-  var bets=[],ws=p>=.5?g.h:g.a,wpp=p>=.5?p:1-p,lrn=lw>0?' Includes what Hitboard has learned from past results ('+Math.round(lw*100)+'% weight).':'';
-  bets.push({t:'ml',side:p>=.5?'h':'a',mk:'Moneyline',pick:ws+' to win',p:wpp,conf:wpp>=.7?'high':wpp>=.6?'medium':'low',why:'Hitboard’s own win chance '+pc(wpp)+'%, from its projected score (the betting line is not used).'+lrn});
-  if(ln&&ln.pts!=null){
-    var edge=margin-mkM,side=edge>=0?g.h:g.a,mm=Math.abs(mkM);
-    var lineTxt=edge>=0?(mkM>=0?'-':'+')+mm.toFixed(1):(mkM>=0?'+':'-')+mm.toFixed(1);
-    bets.push({t:'sp',side:edge>=0?'h':'a',num:parseFloat(lineTxt),mk:g.lg==='nhl'?'Puck line':'Spread',pick:side+' '+lineTxt,p:calibCover(Phi(Math.abs(edge)/T.sdM)),conf:confOf(edge/(T.sdM/13.5)),why:'Hitboard’s own margin is '+(margin>=0?g.h:g.a)+' by '+Math.abs(margin).toFixed(1)+'; the line is '+(mkM>=0?g.h:g.a)+' by '+mm.toFixed(1)+'.'});
-  }
-  if(ln&&ln.tt!=null){
-    var te=total-ln.tt;
-    bets.push({t:'tot',over:te>=0,num:ln.tt,mk:'Total',pick:(te>=0?'Over ':'Under ')+ln.tt,p:calibTotal(Phi(Math.abs(te)/T.sdT),te<0,wxa),conf:'low',why:'Hitboard’s own total is '+total.toFixed(1)+'; the listed total is '+ln.tt+'.'});
-  }
-  bets.forEach(function(b){b.p0=b.p;b.p=(g.lg==='nhl'&&b.t==='sp')?Math.max(.3,Math.min(.8,b.p+(LN.dp.sp||0))):learnP(LN,b.t,b.p);b.rm=rawM;b.fm=margin;b.rt=rawT;b.pmH=pModel;b.mkH=mkH;b.src=ln&&ln.srcs?ln.srcs.join(', '):null});
-  return {T:T,p:p,fp:null,ln:ln,total:total,margin:margin,bets:bets,LN:LN,noLine302:1,lw306:lw};
-};
+
 hblCard=function(){return ''};
 if(S.pkb==='hbl'||S.pkb==='b'||S.pkb==='best')S.pkb='sp';
 (function(){
@@ -21660,7 +21423,7 @@ function mxPump(){
 setTimeout(function(){try{mxGrade();mxQueue();mxPump()}catch(e){}},6000);
 setInterval(function(){try{mxGrade();mxQueue();mxPump()}catch(e){}},90000);
 /* Hitboard's predicted score: scoring averages + matchup model + learned ratings; players out, weather and learning on top */
-feedCalc=function(g){
+function feedCalc(g){
   var T=feedTeams(g);if(!T||T.missing)return null;
   try{mxSeasonBase(g,T)}catch(e){}
   var A=T.A,H=T.H;
@@ -21689,7 +21452,7 @@ feedCalc=function(g){
   }
   bets.forEach(function(b){b.p0=b.p;b.p=(g.lg==='nhl'&&b.t==='sp')?Math.max(.3,Math.min(.8,b.p+(LN.dp.sp||0))):learnP(LN,b.t,b.p);b.rm=rawM;b.fm=margin;b.rt=rawT;b.pmH=pModel;b.mkH=mkH;b.src=ln&&ln.srcs?ln.srcs.join(', '):null});
   return {T:T,p:p,fp:null,ln:ln,total:total,margin:margin,bets:bets,LN:LN,noLine302:1,lw306:lw,parts309:{st:st0,mx:MXP,wm:wm,lp:LP,lw:lw,season:!!T.season309}};
-};
+}
 /* the pick card says what the score is built from, with the biggest unit mismatches */
 (function(){
   var pk=pick284;
@@ -22231,7 +21994,7 @@ function card316(g,d,budget){
   if(o&&leg){try{h+='<div style="display:flex;justify-content:flex-end;margin-top:8px">'+addBtn293(o)+'</div>'}catch(e){}}
   return h+'</div>';
 }
-vGames=function(){
+function vGames(){
   RC293={};
   var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},sort='time';
   var k0=dayKey(now);
@@ -22262,7 +22025,7 @@ vGames=function(){
   if(!live.length&&!up.length&&!fin.length)h+='<div class="card empty">No games for this selection. Try another day or sport, or <button class="linkbtn" data-act="refresh">refresh the scores</button>.</div>';
   if(budget.pend){clearTimeout(_g316.t);_g316.t=setTimeout(function(){try{var ae=document.activeElement;if(S.tab==='games'&&!S.sheet&&!(ae&&ae.tagName==='INPUT')&&Date.now()-HB_LAST_TOUCH>1200)render();else if(S.tab==='games'&&!S.sheet){clearTimeout(_g316.t);_g316.t=setTimeout(function(){try{if(S.tab==='games'&&!S.sheet)render()}catch(e){}},1500)}}catch(e){}},350)}
   return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
-};
+}
 
 /* v317 (user): weather carries real weight in football. Before, only wind of 15+ mph moved the score (about 1 to 2
    points) and rain and cold were ignored. Now the kickoff forecast (steady wind, gusts, rain or snow and how heavy, and
