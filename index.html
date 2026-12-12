@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v404, Dec 12';
+var BUILD='v405, Dec 12';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -18053,24 +18053,93 @@ function sim404Cv(lg,cat,name,C,m){
   }catch(e){}
   return Math.max(.05,Math.min(1.2,cv));
 }
+/* v405 (user: props and the game "are a tandem"): one shared simulated game. Each player's average stays on his matchup
+   projection and his spread stays his own (sim404Cv), but his ups and downs follow his team's simulated game by an amount
+   measured from the app's own game logs (rho405): how much a player's stat moves when his team has a big or small game
+   (team points in basketball, team scrimmage yards in football, team goals in hockey). Only the team's standardized
+   result in each simulated game is used, never the predicted score itself, so the averages stay with the matchups. */
+var RHO405={},RHO405K='',DEF405={nfl:.3,ncaafb:.3,nba:.3,ncaamb:.3,nhl:.35};
+function rho405(lg,cat){
+  var key=S.dlV+'|'+dlN();if(RHO405K!==key){RHO405={};RHO405K=key}
+  var k=lg+'|'+cat;if(RHO405[k]!=null)return RHO405[k];
+  var def=DEF405[lg]!=null?DEF405[lg]:.3,rho=def;
+  try{
+    var C=DL_LG[lg]||DL_NHL[lg],ix=C&&C.ix[cat];if(ix==null)throw 0;
+    var env=lg==='nba'||lg==='ncaamb'?[C.ix.npts]:lg==='nhl'?[C.ix.hg]:lg==='nfl'?[C.ix.rush,C.ix.rec]:[C.ix.crush,C.ix.crec];
+    var I=pbIdx(lg),pm={};
+    Object.keys(I.P).forEach(function(nm){var vs=I.P[nm].map(function(x){return x.v[ix]}).filter(function(v){return v!=null&&isFinite(v)});
+      if(vs.length>=5){var m=vs.reduce(function(s,v){return s+v},0)/vs.length;if(m>0)pm[nm]=m}});
+    var sxy=0,sxx=0,syy=0,n=0;
+    Object.keys(I.T).forEach(function(t){
+      var E=I.T[t].map(function(ent){var tot=0;Object.keys(ent.pres||{}).forEach(function(nm){var v=ent.pres[nm];env.forEach(function(e){var q=v&&v[e];if(q!=null&&isFinite(q))tot+=q})});return tot});
+      if(E.length<4)return;var tm=E.reduce(function(s,x){return s+x},0)/E.length;if(!(tm>0))return;
+      I.T[t].forEach(function(ent,j){var e=E[j]/tm-1;Object.keys(ent.pres||{}).forEach(function(nm){var v=ent.pres[nm],q=v&&v[ix];if(q==null||!isFinite(q)||!pm[nm])return;var r=q/pm[nm]-1;sxy+=r*e;sxx+=r*r;syy+=e*e;n++})});
+    });
+    if(n>=30&&sxx>0&&syy>0){var obs=sxy/Math.sqrt(sxx*syy);rho=(n*obs+300*def)/(n+300)}
+  }catch(e){}
+  return RHO405[k]=Math.max(0,Math.min(.9,rho));
+}
+/* the team's result in each simulated game, standardized (mean 0, spread 1) */
+function sim405Z(X,side){
+  X.z405=X.z405||{};if(X.z405[side])return X.z405[side];
+  var O=X.O,a=O&&(side==='a'?O.a:O.h);if(!a||!a.length)return null;
+  var N=a.length,m=0,v=0,i;for(i=0;i<N;i++)m+=a[i];m/=N;for(i=0;i<N;i++)v+=(a[i]-m)*(a[i]-m);var sd=Math.sqrt(v/N);
+  var z=new Float32Array(N);if(sd>0)for(i=0;i<N;i++)z[i]=(a[i]-m)/sd;
+  return X.z405[side]=z;
+}
 function simVec276(g,X,side,cat,mu,name){
   var key=side+'|'+cat+'|'+normName(name||'')+'|'+(+mu).toFixed(3);X.pv=X.pv||{};if(X.pv[key])return X.pv[key];
   var C=SIM_CAT276[cat];if(!C||!(mu>0))return null;
   var I=X.I,N=X.N,T=simTools276(simRng276(simHash276(g.id+'|'+key))),v=new Float32Array(N),i;
   var m=mu*((C.wx&&I.wx&&I.wx[C.wx])||1);
-  if(C.nhl){
-    /* goals, points and assists: counts at his own rate; shots and saves with a little extra spread */
-    var ex=C.nhl==='s'?.2:C.nhl==='sv'?.18:0;
-    for(i=0;i<N;i++){
-      if(C.nhl==='sv')v[i]=Math.max(0,Math.round(m*T.mix(ex)));
-      else v[i]=T.poi(ex?m*T.mix(ex):m);
-    }
-  }else{
-    var cv=sim404Cv(g.lg,cat,name,C,m);
-    for(i=0;i<N;i++){var x=m*T.mix(cv);v[i]=C.cnt?T.poi(x):Math.round(x)}
-  }
+  if(C.nhl==='sv'){for(i=0;i<N;i++)v[i]=Math.max(0,Math.round(m*T.mix(.18)));X.pv[key]=v;return v}
+  var cv=C.nhl?(C.nhl==='s'?.2:.4):sim404Cv(g.lg,cat,name,C,m),s=Math.sqrt(Math.log(1+cv*cv));
+  var z=sim405Z(X,side),rho=z?rho405(g.lg,cat):0,rr=Math.sqrt(1-rho*rho),F=new Float64Array(N),fs=0;
+  for(i=0;i<N;i++){var u=rho*(z?z[i]:0)+rr*T.n(),f=Math.exp(s*u-s*s/2);F[i]=f;fs+=f}
+  var sc=fs>0?N/fs:1; /* the average stays exactly on the matchup projection */
+  for(i=0;i<N;i++){var x=m*F[i]*sc;v[i]=(C.cnt||C.nhl)?T.poi(x):Math.round(x)}
   X.pv[key]=v;return v;
 }
+/* v405: NBA, players vs team. In the two days before each tip-off the app keeps saving its team-model score and the score its player
+   projections imply (the team's season scoring times its players' projected over season points), then grades both
+   after the final. Nothing is blended yet: once enough games are graded, the record shows which side misses less. */
+var REC405={};try{REC405=JSON.parse(localStorage.getItem('hb.rec405')||'{}')||{}}catch(e){REC405={}}
+function rec405Save(){try{var now=Date.now();Object.keys(REC405).forEach(function(k){if(now-(REC405[k].st||0)>60*864e5)delete REC405[k]});localStorage.setItem('hb.rec405',JSON.stringify(REC405))}catch(e){}}
+function rec405Implied(g,side){
+  var team=side==='a'?g.a:g.h,T=NBAT[team];if(!T||!(T.PF>0))return null;
+  var rows=[];try{rows=pbRows('nba','npts')||[]}catch(e){}
+  var sp=0,sa=0,n=0,ab=dlAb('nba',team);
+  rows.forEach(function(o){var r=o.r||{};if(dlAb('nba',r.t)!==ab)return;var mu=+r.proj;if(!(mu>0))return;
+    var R=null;try{R=pbCalc('nba','npts',r.n)}catch(e){}var avg=R&&R.s&&R.s.avg;if(!(avg>0))return;sp+=mu;sa+=avg;n++});
+  if(n<5||!(sa>0))return null;
+  return {pl:T.PF*sp/sa,n:n};
+}
+function rec405Tick(){
+  var ch=false;
+  try{(S.feed.nba||[]).forEach(function(g){
+    var k=kind(g),R=REC405[g.id];
+    if(k==='up'&&g.start-Date.now()<48*36e5){
+      var o=null;try{o=one295(g)}catch(e){}if(!o)return;
+      var a=rec405Implied(g,'a'),h=rec405Implied(g,'h');if(!a||!h)return;
+      REC405[g.id]={st:g.start,ab:[g.a,g.h],a:{tm:o.a,pl:a.pl},h:{tm:o.h,pl:h.pl}};ch=true;
+    }else if(k==='final'&&R&&R.fa==null&&g.sa!=null&&g.sh!=null){R.fa=+g.sa;R.fh=+g.sh;ch=true}
+  })}catch(e){}
+  if(ch)rec405Save();
+}
+function rec405Stats(){
+  var n=0,et=0,ep=0;Object.keys(REC405).forEach(function(k){var R=REC405[k];if(R.fa==null)return;
+    [['a','fa'],['h','fh']].forEach(function(q){var x=R[q[0]];if(!x)return;et+=Math.abs(x.tm-R[q[1]]);ep+=Math.abs(x.pl-R[q[1]]);n++})});
+  return n?{n:n,tm:et/n,pl:ep/n}:null;
+}
+setTimeout(function(){try{rec405Tick()}catch(e){}},20000);setInterval(function(){try{rec405Tick()}catch(e){}},5*60000);
+(function(){
+  var hp=hblPanel;
+  hblPanel=function(){
+    var h=hp.apply(this,arguments);
+    try{var R=rec405Stats();if(R)h+='<div class="card" style="padding:12px;margin:10px 0"><b>NBA: players vs team model</b><div class="src" style="margin-top:4px">'+R.n+' team scores graded. Average miss: team model '+R.tm.toFixed(1)+' points, player projections '+R.pl.toFixed(1)+' points. Once enough games are graded, the side that misses less will get more say.</div></div>'}catch(e){}
+    return h;
+  };
+})();
 function simStats276(v,line){
   var N=v.length,s=Array.prototype.slice.call(v).sort(function(a,b){return a-b}),sum=0,ov=0,un=0;
   for(var j=0;j<N;j++){sum+=v[j];if(line!=null){if(v[j]>line)ov++;else if(v[j]<line)un++}}
