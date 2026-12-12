@@ -1,5 +1,6 @@
 # Hitboard nightly data job: GitHub runs this on its own servers three times a day (and any time from the Actions tab).
-# It builds small team-ratings files (scripts/build-data.mjs) and saves them on the "data" branch, which the app reads.
+# It builds small team-ratings files (scripts/build-data.mjs), saves Hitboard's pre-game NFL scores (scripts/capture-preds.mjs),
+# reviews finished NFL games (scripts/build-reviews.mjs) and saves them on the "data" branch, which the app reads.
 # It never touches the main branch, so it can't clash with app updates.
 name: Nightly data
 on:
@@ -24,10 +25,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Previous pre-game scores
+        run: |
+          mkdir -p "$RUNNER_TEMP/prev"
+          git fetch -q origin data || true
+          git show origin/data:pred_nfl.json > "$RUNNER_TEMP/prev/pred_nfl.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/pred_nfl.json"
+      - name: Install headless browser
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cp scripts/capture-preds.mjs "$RUNNER_TEMP/pw/"
+          cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.49.1 && npx playwright install --with-deps chromium
+      # Opens the app the way the phone does and saves Hitboard's pre-game score for every upcoming NFL game
+      - name: Capture pre-game scores
+        continue-on-error: true
+        run: node "$RUNNER_TEMP/pw/capture-preds.mjs" "$GITHUB_WORKSPACE/index.html" "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev/pred_nfl.json"
+      - name: Keep the previous pre-game scores if the capture failed
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          [ -f "$RUNNER_TEMP/out/pred_nfl.json" ] || cp "$RUNNER_TEMP/prev/pred_nfl.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
       - name: Build data files
         run: node --max-old-space-size=4096 scripts/build-data.mjs "$RUNNER_TEMP/out"
         env:
           CFBD_KEY: ${{ secrets.CFBD_KEY }}
+      # Reviews every finished NFL game from the play-by-play: earned points, luck, offense against expectation
+      - name: Build game reviews
+        continue-on-error: true
+        run: node --max-old-space-size=4096 scripts/build-reviews.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/out/pred_nfl.json"
       - name: Build team profiles
         continue-on-error: true
         run: node --max-old-space-size=4096 scripts/build-profiles.mjs "$RUNNER_TEMP/out"

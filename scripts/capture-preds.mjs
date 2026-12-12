@@ -1,0 +1,65 @@
+// Hitboard pre-game capture. Runs on GitHub's servers from .github/workflows/data.yml, never on the phone.
+// It opens the app in a headless browser the way the phone does, waits for the data to load, and saves Hitboard's own
+// predicted score and best bet for every upcoming NFL game, so the nightly reviews (build-reviews.mjs) can compare
+// what Hitboard expected with what happened and what the play-by-play says each team earned. A game's entry is
+// overwritten on each run until kickoff and then kept, so the last pre-game number is the one graded.
+//
+//   usage: node scripts/capture-preds.mjs <index.html> <out-dir> [previous pred_nfl.json] [chrome path]
+//   writes <out-dir>/pred_nfl.json  { at, games: { "AWY@HOM|YYYY-MM-DD": { a, h, pick, line, total, at } } }
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const [, , APP = 'index.html', OUT = 'out', PREV = '', CHROME = ''] = process.argv;
+fs.mkdirSync(OUT, { recursive: true });
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+// the phone app runs in Safari on iPhone; ESPN turns away browsers that call themselves headless
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
+
+let prev = {};
+if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
+
+const src = fs.readFileSync(APP, 'utf8');
+if (src.split(HOOK_AT).length !== 2) throw new Error('cannot find the app closure');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hb-'));
+// a temporary copy gets one read-only line so the script can read Hitboard's numbers inside the app
+fs.writeFileSync(path.join(dir, 'index.html'), src.replace(HOOK_AT, HOOK_AT + 'window.__hbEval=function(c){return eval(c)};\n'));
+
+const browser = await chromium.launch(CHROME ? { executablePath: CHROME, args: ['--no-sandbox'] } : { args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ userAgent: UA, viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/New_York', locale: 'en-US' });
+const page = await ctx.newPage();
+let inflight = 0, last = Date.now();
+page.on('request', r => { if (r.url().startsWith('http')) { inflight++; last = Date.now(); } });
+const done = r => { if (r.url().startsWith('http')) { inflight = Math.max(0, inflight - 1); last = Date.now(); } };
+page.on('requestfinished', done); page.on('requestfailed', done);
+await page.goto('file://' + path.join(dir, 'index.html'));
+// wait until the network has been quiet for 8 seconds (at most 4 minutes)
+const t0 = Date.now();
+while (Date.now() - t0 < 240000) { await page.waitForTimeout(1000); if (inflight === 0 && Date.now() - last > 8000) break; }
+log('capture: loaded in', Math.round((Date.now() - t0) / 1000), 's');
+
+const got = await page.evaluate(() => {
+  const S = __hbEval('S'), kind = __hbEval('kind'), one = __hbEval('one295'), dd = __hbEval('ddFor'), lineFor = __hbEval('lineFor');
+  const day = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const out = {}, now = Date.now();
+  (S.feed.nfl || []).forEach(g => {
+    if (kind(g) !== 'up' || !(g.start > now) || g.start > now + 8 * 864e5) return;
+    let o = null; try { o = one(g); } catch (e) {}
+    if (!o || !isFinite(o.a) || !isFinite(o.h)) return;
+    let best = null; try { const d = dd(g); best = d && d.best ? d.best.pick : null; } catch (e) {}
+    let ln = null; try { ln = lineFor(g); } catch (e) {}
+    out[g.a + '@' + g.h + '|' + day(g.start)] = { a: o.a, h: o.h, pick: best, line: ln && ln.sp || null, total: ln && ln.tt != null ? ln.tt : null, start: g.start, at: now };
+  });
+  return out;
+});
+await browser.close();
+
+// keep entries for games that have started; replace upcoming ones with today's numbers
+const games = {};
+const now = Date.now();
+Object.keys(prev).forEach(k => { const p = prev[k]; if (p.start && p.start <= now && now - p.start < 400 * 864e5) games[k] = p; });
+Object.keys(got).forEach(k => { games[k] = got[k]; });
+fs.writeFileSync(path.join(OUT, 'pred_nfl.json'), JSON.stringify({ at: new Date().toISOString(), games }));
+log('capture: saved', Object.keys(got).length, 'upcoming games,', Object.keys(games).length, 'in all');

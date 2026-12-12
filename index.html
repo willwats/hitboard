@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v405, Dec 12';
+var BUILD='v406, Dec 12';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25679,6 +25679,101 @@ document.addEventListener('click',function(e){var el=e.target&&e.target.closest?
 render();
 setTimeout(function(){doRefresh(true)},600);
 if(!(window.claude&&window.claude.use)){setInterval(function(){if(document.visibilityState==='visible')doRefresh(true)},30000);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')doRefresh(true)})}
+
+/* v406 (user: "help bridge the gap to understand how a team is doing with expectation of what they did and the projection
+   and what they actually did"): nightly NFL game reviews from the data branch (reviews_nfl.json, built on GitHub from the
+   nflverse play-by-play by scripts/build-reviews.mjs, with Hitboard's pre-game scores from scripts/capture-preds.mjs).
+   Each finished game shows Hitboard's pre-game score, the final, the points each team earned (the score minus fumble
+   luck, return touchdowns, garbage-time points and red-zone luck) and how its offense played against what its earlier
+   games and this defense predicted. Upcoming games show each team's last three games the same way. The nudge that moves
+   a team's next prediction by how it did against the last call now uses earned points, the part that repeats. */
+var REV406={o:null,busy:0,ix:null};
+function rev406Load(){
+  if(REV406.busy||typeof fetch!=='function')return;REV406.busy=1;
+  fetch(HBD_URL333+'reviews_nfl.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    REV406.busy=0;if(!o||!o.games)return;
+    if(!REV406.o||REV406.o.at!==o.at){REV406.o=o;REV406.ix=null;try{HBD333.v++}catch(e){}try{if(!S.sheet)softRender();else renderSheet()}catch(e){}}
+  }).catch(function(){REV406.busy=0});
+}
+setTimeout(rev406Load,2500);setInterval(rev406Load,60*60000);
+function rev406Day(ms){try{return new Date(ms).toLocaleDateString('en-CA',{timeZone:'America/New_York'})}catch(e){return ''}}
+function rev406For(g){return REV406.o&&g&&g.lg==='nfl'?REV406.o.games[g.a+'@'+g.h+'|'+rev406Day(g.start)]||null:null}
+/* the feed game a review belongs to (for the device's own saved pre-game score) */
+function rev406Game(R){var out=null;try{(S.feed.nfl||[]).forEach(function(g){if(g.a===R.a&&g.h===R.h&&rev406Day(g.start)===R.date)out=g})}catch(e){}return out}
+function rev406Pred(R,g){
+  if(R.pred)return {a:R.pred.a,h:R.pred.h,src:'saved before kickoff'};
+  g=g||rev406Game(R);var s=g&&S.snap&&S.snap[g.id];
+  if(s&&s.pa!=null&&s.ph!=null)return {a:s.pa,h:s.ph,src:'saved on this device before kickoff'};
+  return null;
+}
+/* a team's reviewed games, oldest first */
+function rev406Team(ab){
+  if(!REV406.o)return [];
+  if(!REV406.ix){var ix={};Object.keys(REV406.o.games).forEach(function(k){var R=REV406.o.games[k];[R.a,R.h].forEach(function(t){(ix[t]=ix[t]||[]).push(R)})});
+    Object.keys(ix).forEach(function(t){ix[t].sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0})});REV406.ix=ix}
+  return REV406.ix[ab]||[];
+}
+function rev406Sg(v){v=Math.round(v);return (v>0?'+':v<0?'−':'')+Math.abs(v)}
+/* one team's line in a game: scored, earned, offense against expectation */
+function rev406Row(R,t){
+  var x=R.t[t];if(!x)return '';var e=x.eff&&x.eff.effPts!=null?x.eff.effPts:null;
+  return '<tr><td><b>'+esc(t)+'</b></td><td>'+Math.round(x.pts)+'</td><td>'+Math.round(x.earned)+'</td><td>'+(e==null?'—':rev406Sg(e))+'</td></tr>';
+}
+function rev406Final(g,R){
+  var p=rev406Pred(R,g),na=nick282(g,'a'),nh=nick282(g,'h');
+  var h='<h3>How it played out</h3><div class="card" style="padding:12px">';
+  h+='<div>Final: <b>'+esc(na)+' '+R.sa+', '+esc(nh)+' '+R.sh+'</b></div>';
+  if(p)h+='<div class="src" style="margin-top:2px">Hitboard before kickoff: '+esc(na)+' '+Math.round(p.a)+', '+esc(nh)+' '+Math.round(p.h)+' ('+esc(p.src)+')</div>';
+  else h+='<div class="src" style="margin-top:2px">No pre-game score was saved for this game.</div>';
+  h+='<div class="tblwrap" style="margin-top:8px"><table><thead><tr><th></th><th>Scored</th><th>Earned</th><th>Offense vs expected</th></tr></thead><tbody>'+rev406Row(R,R.a)+rev406Row(R,R.h)+'</tbody></table></div>';
+  var L=[];[R.a,R.h].forEach(function(t){var x=R.t[t];if(!x)return;(x.luck||[]).forEach(function(q){L.push('<li>'+esc(t)+' '+esc(q.t)+' ('+rev406Sg(q.p)+')</li>')})});
+  if(L.length)h+='<div class="src" style="margin-top:8px"><b>Not likely to repeat</b></div><ul class="pts" style="margin:2px 0 0">'+L.join('')+'</ul>';
+  h+='<details class="tip393"><summary>How this works</summary><p class="src" style="margin:6px 0 0">Earned is the score minus the parts that do not repeat: fumble bounces (a loose ball goes either way about half the time), return and defensive touchdowns, half the points scored after the game was decided, and half the gap between red-zone touchdowns and the league rate. Offense vs expected is how many points better or worse the offense played, per play, than its earlier games and this defense predicted. Built each night from the play-by-play.</p></details>';
+  return h+'</div>';
+}
+function rev406Form(g){
+  var rows=[];
+  [g.a,g.h].forEach(function(t){
+    var L=rev406Team(t).slice(-3);if(!L.length)return;
+    rows.push('<div style="margin-top:6px"><b>'+esc(t)+'</b></div>'+L.map(function(R){
+      var me=R.t[t],op=R.a===t?R.h:R.a,o=R.t[op];if(!me||!o)return '';
+      var res=(me.pts>o.pts?'W ':me.pts<o.pts?'L ':'T ')+Math.round(me.pts)+'-'+Math.round(o.pts),p=rev406Pred(R),pm='';
+      if(p){var mine=R.a===t?p.a:p.h,theirs=R.a===t?p.h:p.a;pm=' · Hitboard had '+Math.round(mine)+'-'+Math.round(theirs)}
+      var e=me.eff&&me.eff.effPts!=null?' · offense '+rev406Sg(me.eff.effPts)+' vs expected':'';
+      return '<div class="src">Wk '+R.week+' '+(R.a===t?'at ':'vs ')+esc(op)+': '+res+' · earned '+Math.round(me.earned)+'-'+Math.round(o.earned)+pm+e+'</div>';
+    }).join(''));
+  });
+  if(!rows.length)return '';
+  return '<h3>Recent games vs expectation</h3><div class="card" style="padding:12px">'+rows.join('')+'<details class="tip393"><summary>How this works</summary><p class="src" style="margin:6px 0 0">Earned is the score minus fumble bounces, return touchdowns, garbage-time points and red-zone luck. Offense vs expected is how many points better or worse the offense played than its earlier games and that defense predicted.</p></details></div>';
+}
+(function(){
+  var fs0=feedSheet;
+  feedSheet=function(g){
+    var h=fs0.apply(this,arguments);
+    try{
+      if(!g||g.lg!=='nfl'||!REV406.o)return h;
+      var k=kind(g),add='',re;
+      if(k==='final'){var R=rev406For(g);if(R)add=rev406Final(g,R);re=/<h2[^>]*>\s*1 · /}
+      else if(k==='up'){add=rev406Form(g);re=/<h2[^>]*>\s*2 · /}
+      if(!add)return h;
+      var m=re.exec(h);
+      return m?h.slice(0,m.index)+add+h.slice(m.index):h+add;
+    }catch(e){return h}
+  };
+  /* the nudge from recent games: earned margin against Hitboard's pre-game margin (falls back to the old rule) */
+  var la=lessAvg;
+  lessAvg=function(lg,ab){
+    try{
+      if(lg==='nfl'&&REV406.o){
+        var d=[];rev406Team(ab).forEach(function(R){var p=rev406Pred(R);if(!p)return;var op=R.a===ab?R.h:R.a,me=R.t[ab],o=R.t[op];if(!me||!o)return;
+          var pm=R.a===ab?p.a-p.h:p.h-p.a;d.push((me.earned-o.earned)-pm)});
+        d=d.slice(-3);if(d.length)return d.reduce(function(s,x){return s+x},0)/d.length;
+      }
+    }catch(e){}
+    return la.apply(this,arguments);
+  };
+})();
+
 })();
 
 /* v393: long explanations fold into one quiet line (tap to read) */
