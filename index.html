@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v418, Dec 13';
+var BUILD='v419, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26441,6 +26441,148 @@ function auto418(x){
 /* keep417 also keeps props (they are tracked props now) */
 (function(){var k0=keep417;keep417=function(){PREV418={};return k0.apply(this,arguments)}})();
 setTimeout(function(){try{(S.slip||[]).forEach(function(l){PREV418[l.key]=l})}catch(e){}},3000);
+
+
+/* v419 (user: Anytime TD should be "a group of players who you think will score based off of matchups and usage",
+   with defenses that could score too): Props > Anytime TD for the NFL shows the next game day as groups, not
+   percentages.
+   - Players: Hitboard's expected touchdowns for each team (its predicted points x the league's touchdowns per point),
+     split by each player's share of his team's scoring chances (carries and targets inside the 20, touches inside the
+     10 and touchdowns; this season and the last 4 games, from nflverse play-by-play built on GitHub: td_nfl.json),
+     blended with the yards the app expects him to gain. Grouped as Most likely, Strong chance and Worth a look.
+   - Defenses: the chance of a defensive or return touchdown from how often the opponent turns the ball over, how
+     often the defense takes it away, and its defensive and return touchdowns this season.
+   - Each player can be tracked (Over 0.5 touchdowns, graded from the box score). */
+var TD419={o:null,busy:0};
+function td419Load(){
+  if(TD419.busy||typeof fetch!=='function')return;TD419.busy=1;
+  fetch(HBD_URL333+'td_nfl.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){TD419.busy=0;if(o&&o.players){var ch=!TD419.o;TD419.o=o;if(ch&&S.bc==='atd'&&!S.sheet)try{render()}catch(e){}}}).catch(function(){TD419.busy=0});
+}
+setTimeout(td419Load,5000);setInterval(td419Load,3*36e5);
+function td419Key(full){
+  var w=String(full||'').replace(/\b(Jr|Sr|II|III|IV)\.?$/i,'').trim().split(/\s+/);if(w.length<2)return null;
+  var f=w[0].toLowerCase().replace(/[^a-z]/g,''),l=w.slice(1).join('').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
+  return f&&l?f[0]+'.'+l:null;
+}
+function td419T(o,t){if(!o||o.teams[t])return t;var A={WAS:'WSH',WSH:'WAS',LA:'LAR',LAR:'LA',JAC:'JAX',JAX:'JAC'};return A[t]&&o.teams[A[t]]?A[t]:t}
+function td419Rank(o,key,desc){var T=o.teams,ks=Object.keys(T).filter(function(t){return T[t].g});ks.sort(function(a,b){var x=T[a][key]/T[a].g,y=T[b][key]/T[b].g;return desc?y-x:x-y});return function(t){return ks.indexOf(t)+1}}
+function td419Slate(){
+  var now=Date.now(),G=(S.feed.nfl||[]).filter(function(g){return kind(g)==='up'&&g.start>now}).sort(function(a,b){return a.start-b.start});
+  if(!G.length)return [];var d0=dayKey(G[0].start);
+  return G.filter(function(g){return dayKey(g.start)===d0});
+}
+function td419Rows(){
+  var o=TD419.o,G=td419Slate(),Y=ATD_Y.nfl,out=[],D=[];if(!G.length)return {P:out,D:D,G:G};
+  var pre={rush:[],rec:[]};try{pre.rush=pbRows('nfl','rush');pre.rec=pbRows('nfl','rec')}catch(e){}
+  var L=o&&o.lg,rRush=o?td419Rank(o,'rTdA',true):null,rRec=o?td419Rank(o,'cTdA',true):null,rGive=o?td419Rank(o,'give',true):null,rTake=o?td419Rank(o,'take',true):null;
+  G.forEach(function(g){
+    var ta=nt(String(g.a).toUpperCase()),th=nt(String(g.h).toUpperCase()),pr=null;try{pr=one295(g)}catch(e){}
+    var pts={};pts[ta]=pr&&isFinite(pr.a)?pr.a:Y.avg;pts[th]=pr&&isFinite(pr.h)?pr.h:Y.avg;
+    var P={};
+    ['rush','rec'].forEach(function(k){(pre[k]||[]).forEach(function(x){
+      var t=nt(String(x.r.t||'').toUpperCase());if(t!==ta&&t!==th)return;
+      var nk=normName(x.r.n),e=P[nk]=P[nk]||{n:x.r.n,t:t,pos:x.r.pos||'',lamY:0,opp:t===ta?th:ta};
+      e.lamY+=(x.r.proj||0)/Y[k];
+    })});
+    Object.keys(P).forEach(function(nk){
+      var e=P[nk],env=Math.max(.8,Math.min(1.3,pts[e.t]/Y.avg)),lamY=e.lamY*Math.sqrt(env),lam=lamY,why=[],u=null;
+      if(o){
+        var TT=td419T(o,e.t),key=td419Key(e.n),tm=o.teams[TT];u=key&&o.players[TT+'|'+key];if(!u&&tm)lam=.7*lamY;
+        if(u&&tm&&tm.g){
+          var sS=(u.rz+u.i10+2*u.td)/Math.max(1,tm.rz+tm.i10+2*tm.otd),sR=tm.rz4>=10?(u.rz4+u.i104+2*u.td4)/Math.max(1,tm.rz4+tm.i104+2*tm.td4):sS;
+          var share=.5*sS+.5*sR,E=pts[e.t]*(L.otdPerPt||.106),lamU=E*share;
+          lam=.6*lamU+.4*lamY;
+          if(tm.rz4>=10&&u.rz4+u.i104>0)why.push('Gets '+Math.round(sR*100)+'% of '+e.t+'’s scoring chances lately ('+u.rz4+' carries and targets inside the 20, '+u.i104+' inside the 10, last 4 games)');
+          else why.push('Gets '+Math.round(sS*100)+'% of '+e.t+'’s scoring chances this season ('+u.rz+' inside the 20, '+u.i10+' inside the 10)');
+          if(u.td)why.push(u.td+' touchdown'+(u.td>1?'s':'')+' in '+u.g+' games'+(u.td4?', '+u.td4+' in the last 4':''));
+        }
+      }
+      var ot=o&&o.teams[td419T(o,e.opp)],run=u?u.car>=u.tgt:e.pos==='RB'||e.pos==='QB';
+      if(ot&&ot.g){var rk=run?rRush(e.opp):rRec(e.opp),v=(run?ot.rTdA:ot.cTdA)/ot.g;if(rk<=10)why.push(e.opp+' allows '+v.toFixed(1)+' '+(run?'rushing':'receiving')+' touchdowns a game ('+ordn(rk)+' most)');else if(rk>=24)why.push('Tough matchup: '+e.opp+' allows only '+v.toFixed(1)+' '+(run?'rushing':'receiving')+' touchdowns a game')}
+      why.push('Hitboard has '+e.t+' scoring '+Math.round(pts[e.t]));
+      var p=1-Math.exp(-lam);if(p<.2)return;
+      out.push({g:g,n:e.n,t:e.t,pos:e.pos,opp:e.opp,p:Math.min(.85,p),why:why,id:'nfl|'+g.id+'|'+nk+'|td'});
+    });
+    /* defenses and returns */
+    if(o&&L&&L.nonOffPg)[[ta,th],[th,ta]].forEach(function(s){
+      var me=o.teams[td419T(o,s[0])],op=o.teams[td419T(o,s[1])];if(!me||!op||!me.g||!op.g)return;
+      var gv=op.give/op.g,tk=me.take/me.g,rate=(me.nonOff+L.nonOffPg*8)/(me.g+8);
+      var lam=L.nonOffPg*Math.pow(gv/L.givePg,.8)*Math.pow(tk/L.takePg,.5)*Math.pow(rate/L.nonOffPg,.4);
+      var why=[s[1]+' turns the ball over '+gv.toFixed(1)+' times a game ('+ordn(rGive(td419T(o,s[1])))+' most)',s[0]+' takes it away '+tk.toFixed(1)+' times a game ('+ordn(rTake(td419T(o,s[0])))+' most)'];
+      if(me.nonOff)why.push(me.nonOff+' defensive or return touchdown'+(me.nonOff>1?'s':'')+' this season');
+      D.push({g:g,t:s[0],opp:s[1],lam:lam,why:why});
+    });
+  });
+  out.sort(function(a,b){return b.p-a.p});D.sort(function(a,b){return b.lam-a.lam});
+  return {P:out,D:D,G:G};
+}
+function td419View(){
+  var R=td419Rows(),o=TD419.o;
+  var h='<p class="src" style="margin:4px 0 10px">Who Hitboard thinks will score on the next game day, grouped instead of percentages. Built from how much of his team’s scoring chances each player gets (carries and targets inside the 20 and the 10, touchdowns, recent games weigh more), the defense he faces, how many points Hitboard expects his team to score, and the yards it expects him to gain.</p>';
+  if(!R.G.length)return h+'<div class="card empty">No NFL games coming up.</div>';
+  if(!o)h+='<p class="src">Usage data from GitHub has not loaded yet, so this uses expected yards only.</p>';
+  var T=[['Most likely to score',.45,1],['Strong chance',.33,.45],['Worth a look',.24,.33]];
+  var row=function(r){
+    var on=!!TRK185[r.id],g=r.g;
+    return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div data-act="fgame" data-id="'+esc(g.id)+'" style="cursor:pointer;min-width:0"><b>'+esc(r.n)+'</b> <span class="src">'+esc(r.t)+(r.pos?' · '+esc(r.pos):'')+' vs '+esc(r.opp)+' · '+esc(gTime(g))+'</span></div>'+
+      '<button class="btn'+(on?' primary':'')+'" style="flex:none;padding:5px 9px;font-size:12.5px" data-act="trk185" data-id="'+esc(r.id)+'" data-gid="'+esc(g.id)+'" data-n="'+esc(r.n)+'" data-t="'+esc(r.t)+'" data-cat="td" data-ln="0.5" data-dir="Over" data-unit="touchdowns">'+(on?'Tracking ✓':'Track')+'</button></div>'+
+      '<ul class="pts" style="margin:4px 0 0">'+r.why.slice(0,3).map(function(w){return '<li>'+esc(w)+'</li>'}).join('')+'</ul></div>';
+  };
+  T.forEach(function(t){
+    var L=R.P.filter(function(r){return r.p>=t[1]&&r.p<t[2]}).slice(0,10);if(!L.length)return;
+    h+='<div class="card" style="padding:10px 14px;margin:0 0 10px"><b>'+t[0]+'</b>'+L.map(row).join('')+'</div>';
+  });
+  if(!R.P.length)h+='<div class="card empty">No touchdown estimates yet. They appear once the app has read this season’s box scores.</div>';
+  if(R.D.length){
+    h+='<div class="card" style="padding:10px 14px;margin:0 0 10px"><b>Best shots at a defense or return touchdown</b><p class="src" style="margin:2px 0 0">Long shots by nature (about one game in thirteen has one), so these are the best spots, not likely ones.</p>'+
+      R.D.slice(0,5).map(function(d){return '<div style="padding:8px 0;border-top:1px solid var(--line)" data-act="fgame" data-id="'+esc(d.g.id)+'"><b>'+esc(d.t)+' defense</b> <span class="src">vs '+esc(d.opp)+' · '+esc(gTime(d.g))+'</span><ul class="pts" style="margin:4px 0 0">'+d.why.map(function(w){return '<li>'+esc(w)+'</li>'}).join('')+'</ul></div>'}).join('')+'</div>';
+  }
+  h+='<p class="src">Tracked players are graded from the box score (rushing or receiving touchdown). Usage numbers come from nflverse play-by-play, rebuilt on GitHub three times a day'+(o&&o.at?'; last built '+esc(new Date(o.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})):'')+'.</p>';
+  return h;
+}
+(function(){var va=vAtd;vAtd=function(lg){if(lg!=='nfl')return va.apply(this,arguments);try{return td419View()}catch(e){return va.apply(this,arguments)}}})();
+
+
+/* v420 (user's scanned 8-pick parlay was read as 3 legs): slips that list legs as "CAR Panthers -5.5" (team code,
+   nickname, spread), "CAR Panthers Moneyline" or "CAR Panthers ML" are now read leg by leg anywhere in the text,
+   across line breaks, and matched to today's games by code and nickname. When this finds more legs than the older
+   reader, its legs are used, so every leg is followed live and graded on the final. */
+function legs420(raw){
+  var t=String(raw||'').replace(/[−–—]/g,'-').replace(/\s+/g,' '),out=[],seen={};
+  var G=[];Object.keys(S.feed||{}).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)!=='final'||Date.now()-g.start<12*36e5)G.push(g)})});
+  var find2=function(ab,nick){
+    var n=normName(nick),hit=null;
+    G.forEach(function(g){[['a',g.a,g.an],['h',g.h,g.hn]].forEach(function(x){if(hit)return;var full=' '+normName(x[2]||'')+' ';if(String(x[1]).toUpperCase()===ab&&n&&full.indexOf(' '+n+' ')>=0)hit={g:g,side:x[0]}})});
+    if(!hit)G.forEach(function(g){[['a',g.a,g.an],['h',g.h,g.hn]].forEach(function(x){if(hit)return;var full=' '+normName(x[2]||'')+' ';if(n&&n.length>3&&full.indexOf(' '+n+' ')>=0)hit={g:g,side:x[0]}})});
+    return hit;
+  };
+  var re=/\b([A-Z]{2,4})\s+((?:[A-Z][A-Za-z.']+|\d{2}ers)(?:\s+[A-Z][a-z]+)?)\s+(?:([+-]\d{1,2}(?:\.[05])?)(?![\d.])|(Moneyline|ML|to win)\b)/g,m;
+  while((m=re.exec(t))){
+    var ab=m[1],nick=m[2],num=m[3]!=null?parseFloat(m[3]):null,h=find2(ab,nick.split(' ').pop());if(!h)continue;
+    var tt=num!=null?'sp':'ml',k=h.g.id+'|'+tt;if(seen[k])continue;seen[k]=1;
+    var tm=h.side==='a'?h.g.a:h.g.h;
+    out.push({gid:h.g.id,lg:h.g.lg,t:tt,side:h.side,num:num,over:null,pick:tt==='sp'?tm+' '+(num>0?'+':'')+num:tm+' to win'});
+  }
+  return out;
+}
+(function(){
+  var ps0=parseSlip;
+  parseSlip=function(raw){
+    var P=ps0.apply(this,arguments);
+    try{
+      var L=legs420(raw),n0=((P&&P.glegs)||[]).length+((P&&P.legs)||[]).length;
+      if(L.length>=2&&L.length>((P&&P.glegs)||[]).length&&L.length>=n0){
+        P=P||{};P.type='parlay';P.glegs=L;P.legs=P.legs||[];P.games=P.games||[];
+        L.forEach(function(l){if(P.games.indexOf(l.gid)<0)P.games.push(l.gid)});
+        var t=String(raw||'').replace(/[−–—]/g,'-');
+        if(P.expect==null){var ex=t.match(/(\d{1,2})\s*pick\s*parlay/i);if(ex)P.expect=parseInt(ex[1],10)}
+        var ho=t.match(/parlay\s*[|!Il\s]{0,4}([+-]\d{3,6})\b/i);if(ho)P.odds=parseInt(ho[1],10);
+        if(P.stake==null){var w=t.match(/wager(?:\s*amount)?:?\s*\$?\s*([\d,]+(?:\.\d\d)?)/i);if(w)P.stake=parseFloat(w[1].replace(/,/g,''))}
+      }
+    }catch(e){}
+    return P;
+  };
+})();
 
 })();
 

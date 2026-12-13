@@ -50,6 +50,10 @@ jobs:
           [ -f "$RUNNER_TEMP/out/picks_log.json" ] || cp "$RUNNER_TEMP/prev/picks_log.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
           [ -f "$RUNNER_TEMP/out/record.json" ] || cp "$RUNNER_TEMP/prev/record.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
       # Grades the Best bets record (only bets that were on the Best bets card) once their games are final; kept forever
+      # Touchdown usage for the Anytime TD groups (red-zone chances, touchdowns, giveaways and takeaways)
+      - name: Build touchdown usage
+        continue-on-error: true
+        run: node scripts/build-td.mjs "$RUNNER_TEMP/out"
       - name: Grade the Best bets record
         continue-on-error: true
         run: '[ -f "$RUNNER_TEMP/out/record.json" ] && node scripts/grade-record.mjs "$RUNNER_TEMP/out/record.json" || echo "no record yet"'
