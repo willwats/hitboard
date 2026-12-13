@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v407, Dec 12';
+var BUILD='v408, Dec 12';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25893,6 +25893,84 @@ function pk407Load(){
 }
 setTimeout(pk407Load,6000);setInterval(pk407Load,60*60000);
 setInterval(function(){try{if(!document.hidden)pk407Merge()}catch(e){}},5*60000);
+
+
+/* v408 (user: "make a pick for the games but only grade the picks under best bets", and keep the history on GitHub):
+   Every game still gets its picks, but the record now grades only the bets on the Best bets card. GitHub's job reads the
+   card three times a day (scripts/capture-preds.mjs; the last read before a game decides it), grades the bets after the
+   finals from ESPN (scripts/grade-record.mjs) and keeps them for good in record.json on the data branch. The Record
+   screen, the record at a glance and the line on Best bets all read that file. The app still checks every pick on the
+   phone in the background so its learning adjustments keep working; those are not shown as a record. */
+var REC408={o:null,busy:0};
+function rec408Load(){
+  if(REC408.busy||typeof fetch!=='function')return;REC408.busy=1;
+  fetch(HBD_URL333+'record.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    REC408.busy=0;if(!o||!o.bets)return;
+    var ch=!REC408.o||REC408.o.at!==o.at||REC408.o.graded!==o.graded;REC408.o=o;
+    if(ch&&!S.sheet)try{softRender()}catch(e){}
+  }).catch(function(){REC408.busy=0});
+}
+setTimeout(rec408Load,3000);setInterval(rec408Load,60*60000);
+function rec408List(lg){
+  var o=REC408.o;if(!o)return null;
+  return Object.keys(o.bets).map(function(k){return o.bets[k]}).filter(function(b){return b&&(!lg||lg==='all'||b.lg===lg)}).sort(function(a,b){return b.st-a.st});
+}
+function rec408Units(b){var pr=b.pr!=null&&isFinite(b.pr)&&b.pr!==0?b.pr:-110;return b.res==='W'?(pr>0?pr/100:100/-pr):b.res==='L'?-1:0}
+function rec408Sum(L){
+  var w=0,l=0,p=0,u=0;L.forEach(function(b){if(b.res==='W')w++;else if(b.res==='L')l++;else if(b.res==='P')p++;u+=rec408Units(b)});
+  return {w:w,l:l,p:p,u:u,n:w+l};
+}
+function rec408Wl(s){return s.w+'-'+s.l+(s.p?'-'+s.p:'')}
+function rec408Pc(s){return s.n?Math.round(100*s.w/s.n)+'%':'—'}
+function rec408U(u){return (u>=0?'+':'−')+Math.abs(u).toFixed(1)+' u'}
+function rec408Day(ms){try{return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'})}catch(e){return ''}}
+function rec408Body(lg){
+  var L=rec408List(lg);
+  if(!L)return '<div class="card empty">The Best bets record is kept on GitHub and has not loaded yet. It needs a connection'+(window.claude?', and this claude.ai copy cannot reach GitHub, so open the phone app to see it':'')+'.</div>';
+  var D=L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'}),O=L.filter(function(b){return !b.res}),s=rec408Sum(D);
+  var h='<div class="card" style="padding:12px 14px"><div class="facts"><span>Record <b>'+rec408Wl(s)+'</b></span><span>Hit <b>'+rec408Pc(s)+'</b></span><span>Flat 1 unit <b>'+(s.n?rec408U(s.u):'—')+'</b></span><span>Waiting <b>'+O.length+'</b></span></div>'+
+    '<p class="src" style="margin:6px 0 0">Only bets that were on the Best bets card are graded: one bet per game, at most '+CAP377+' a day, at the price shown. A bet at −110 needs 52.4% to break even. Every game still gets picks; they are just not counted here.</p></div>';
+  if(!L.length)return h+'<div class="card empty">No Best bets have been recorded'+(lg&&lg!=='all'?' for this sport':'')+' yet. GitHub reads the card three times a day, so bets start appearing here before the next games.</div>';
+  var row=function(lab,A){var t=rec408Sum(A);return t.n||t.p?'<tr><td>'+lab+'</td><td>'+rec408Wl(t)+'</td><td>'+rec408Pc(t)+'</td><td>'+rec408U(t.u)+'</td></tr>':''};
+  var gr=['A','B','C'].map(function(G){return row(G+' grades',D.filter(function(b){return String(b.grade||'').charAt(0)===G}))}).join('');
+  var ty=row('Game lines',D.filter(function(b){return b.type==='game'}))+row('Props',D.filter(function(b){return b.type==='prop'}));
+  var sp='';if(!lg||lg==='all')['nfl','ncaafb','nba','ncaamb','nhl'].forEach(function(x){sp+=row(esc(lgName(x)),D.filter(function(b){return b.lg===x}))});
+  if(D.length)h+='<div class="tblwrap"><table><thead><tr><th></th><th>W-L</th><th>Hit</th><th>Units</th></tr></thead><tbody>'+sp+ty+gr+'</tbody></table></div>';
+  var item=function(b){
+    var r=b.res==='W'?'<b style="color:var(--good,#5bd08a)">Won</b>':b.res==='L'?'<b style="color:var(--bad,#e5735a)">Lost</b>':b.res==='P'?'<b>Push</b>':b.res==='V'?'<span class="src">Void</span>':'<span class="src">Waiting</span>';
+    return '<div style="padding:7px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(b.pick)+'</b><span>'+r+'</span></div>'+
+      '<div class="src">'+esc(rec408Day(b.st)+' · '+lgName(b.lg)+' · '+b.a+' @ '+b.h+' · grade '+(b.grade||'—')+(b.pr!=null?' · '+(b.pr>0?'+':'')+b.pr:'')+(b.act?' · '+(b.type==='prop'?'had ':'final ')+b.act:''))+'</div></div>';
+  };
+  if(O.length)h+='<h3>Waiting on results</h3><div class="card" style="padding:4px 14px">'+O.slice(0,20).map(item).join('')+'</div>';
+  var R=L.filter(function(b){return b.res});
+  if(R.length)h+='<h3>Results</h3><div class="card" style="padding:4px 14px">'+R.slice(0,S.rec408All?400:25).map(item).join('')+'</div>'+
+    (R.length>25?'<div style="margin:6px 0 12px"><button class="btn" data-act="set" data-k="rec408All" data-v="'+(S.rec408All?'':'1')+'">'+(S.rec408All?'Show the last 25':'Show all '+R.length)+'</button></div>':'');
+  return h+'<p class="src">Kept on GitHub (record.json on the data branch), so it is the same on every device and never drops old bets. Void means the player did not play or the game was not played.</p>';
+}
+vRecord=function(){
+  var lg=S.sport,name=(LG.filter(function(l){return l[0]===lg})[0]||[lg,lgName(lg)])[1];
+  var h='<h2>'+esc(name)+' Best bets record</h2>'+sportChips()+modeSwitch('record')+refreshBar();
+  if(lg==='mlb')return h+'<div class="card empty">The app makes no baseball picks, so there are no baseball Best bets to grade.</div>'+foot();
+  return h+rec408Body(lg)+foot();
+};
+glance274=function(){
+  var L=rec408List('all');
+  if(!L)return '<div class="card" style="padding:8px 10px"><p class="note" style="margin:0">The Best bets record is kept on GitHub and has not loaded yet.</p></div>';
+  var D=L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'}),s=rec408Sum(D);
+  var h='<div class="card" style="padding:8px 10px"><div style="margin-bottom:6px"><span class="src">Best bets </span><span style="font-size:18px;font-weight:700">'+rec408Wl(s)+(s.n?' <span style="font-size:13px;font-weight:400">'+rec408Pc(s)+' · '+rec408U(s.u)+'</span>':'')+'</span></div>';
+  if(!D.length)return h+'<p class="note" style="margin:0">No graded Best bets yet. Results fill in as games finish.</p></div>';
+  var gc=[['A','A'],['B','B'],['C','C'],['all','All']],sD=['nfl','ncaafb','nba','ncaamb','nhl'].filter(function(x){return D.some(function(b){return b.lg===x})});
+  h+=rgTable274('Best bets by grade',gc,sD.concat(sD.length>1?['all']:[]),function(lg,g){var w=0,l=0;D.forEach(function(b){if((lg==='all'||b.lg===lg)&&(g==='all'||String(b.grade||'').charAt(0)===g)){if(b.res==='W')w++;else if(b.res==='L')l++}});return [w,l]});
+  return h+'<p class="src" style="margin:8px 0 0">Wins-losses, pushes left out. Only bets that were on the Best bets card are graded.</p></div>';
+};
+bbRec353=function(){
+  try{
+    var L=rec408List('all');if(!L)return '';
+    var D=L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'}),s=rec408Sum(D);
+    if(!s.n)return '<div class="src" style="margin:0 0 8px">Best bets record: graded on GitHub once games finish (only bets on this card count).</div>';
+    return '<div class="src" style="margin:0 0 8px">Best bets record: <b>'+rec408Wl(s)+'</b> ('+rec408Pc(s)+', '+rec408U(s.u)+' at the prices shown). A bet at −110 needs 52.4% to break even.</div>';
+  }catch(e){return ''}
+};
 
 })();
 

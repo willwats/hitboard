@@ -45,6 +45,22 @@ const t0 = Date.now();
 while (Date.now() - t0 < 240000) { await page.waitForTimeout(1000); if (inflight === 0 && Date.now() - last > 8000) break; }
 log('capture: loaded in', Math.round((Date.now() - t0) / 1000), 's');
 
+// today's Best bets card for all sports, exactly as the Best bets screen builds it (only these bets are graded in the record)
+const card = await page.evaluate(async () => {
+  __hbEval('pick377=(function(f){return function(){var r=f.apply(this,arguments);window.__card=r;return r}})(pick377)');
+  const S = __hbEval('S'); S.gs = 'all'; S.bbk = 'all'; S.gd = 'today';
+  for (let i = 0; i < 30; i++) { let h = ''; try { h = __hbEval('vBest328')(); } catch (e) {} if (!/Grading /.test(h)) break; await new Promise(r => setTimeout(r, 4000)); }
+  const c = window.__card; if (!c || !c.card) return null;
+  const now = Date.now(), attr = (pk, k) => { const m = String(pk || '').match(new RegExp('data-' + k + '="([^"]*)"')); return m ? m[1] : null; };
+  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now).map(x => {
+    const g = x.g, o = { type: x.type, lg: g.lg, gid: g.id, sid: g.sid || null, a: g.a, h: g.h, an: g.an, hn: g.hn, st: g.start,
+      pick: x.pick, grade: x.l, p: x.p == null ? null : x.p, pr: x.pr == null ? null : x.pr };
+    if (x.type === 'game') { const b = x.x || {}; o.t = b.t; o.side = b.side || null; o.num = b.num == null ? null : b.num; o.over = b.over == null ? null : b.over;
+      if (o.t === 'tot' && o.num == null) { const m = String(x.pick).match(/(Over|Under)\s+([\d.]+)/); if (m) { o.over = m[1] === 'Over'; o.num = +m[2]; } } }
+    else { o.cat = attr(x.pk, 'cat'); o.name = attr(x.pk, 'n'); o.team = attr(x.pk, 'team');
+      const m = String(x.pick).match(/\b(Over|Under)\s+([\d.]+)/); if (m) { o.over = m[1] === 'Over'; o.num = +m[2]; } }
+    return o; }) };
+});
 const res = await page.evaluate(() => {
   const S = __hbEval('S'), kind = __hbEval('kind'), one = __hbEval('one295'), dd = __hbEval('ddFor'), lineFor = __hbEval('lineFor');
   const day = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -79,3 +95,13 @@ Object.keys(prevPicks).forEach(k => { const p = prevPicks[k]; if (p && p.st && p
 Object.keys(res.picks).forEach(k => { allPicks[k] = res.picks[k]; });
 fs.writeFileSync(path.join(OUT, 'picks_log.json'), JSON.stringify({ at: new Date().toISOString(), picks: allPicks }));
 log('capture: saved', Object.keys(res.picks).length, 'upcoming picks,', Object.keys(allPicks).length, 'in all');
+
+// the Best bets record: kept forever. Bets for games that have started stay as they were; for games still to come the
+// record holds whatever is on today's card at this run (the last run before a game decides it). Graded by grade-record.mjs.
+let prevRec = {};
+if (PREV) { try { prevRec = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'record.json'), 'utf8')).bets || {}; } catch (e) { log('capture: no previous record file'); } }
+const bets = {};
+Object.keys(prevRec).forEach(k => { const b = prevRec[k]; if (b && (b.st <= now || b.res)) bets[k] = b; else if (b && !card) bets[k] = b; });
+if (card) card.bets.forEach(b => { const k = b.gid + '|' + b.pick; const old = prevRec[k]; bets[k] = Object.assign({ k, first: old && old.first || now }, b, { last: now, res: null }); });
+fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ at: new Date().toISOString(), bar: card && card.bar || null, bets }));
+log('capture: Best bets card', card ? card.bets.length + ' upcoming bets (bar ' + card.bar + ')' : 'not read', '·', Object.keys(bets).length, 'bets in the record');
