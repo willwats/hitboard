@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v411, Dec 13';
+var BUILD='v412, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26129,6 +26129,25 @@ function pc410Run(){
     }catch(e){return h}
   };
 })();
+
+
+/* v412 (user: the missing bets were tracked through the app): My bets opens on the list that has bets. App-tracked picks
+   sit under "App picks" and the list used to open on "My slips", which looked empty; until the user picks a tab, the
+   list opens on App picks when there are no slips (or when the newest bet is an app pick). */
+S.mineSet=false;
+(function(){
+  var mh=mineHtml;
+  mineHtml=function(){
+    try{
+      if(!S.mineSet&&S.mine&&S.mine.length){
+        var app=S.mine.filter(function(x){return srcOf(x)==='app'}),sl=S.mine.length-app.length,last=S.mine[S.mine.length-1];
+        if(app.length&&(!sl||srcOf(last)==='app'))S.mineView='app';
+      }
+    }catch(e){}
+    return mh.apply(this,arguments);
+  };
+})();
+document.addEventListener('click',function(ev){var el=ev.target&&ev.target.closest?ev.target.closest('[data-act="mview"]'):null;if(el)S.mineSet=true},true);
 
 })();
 
