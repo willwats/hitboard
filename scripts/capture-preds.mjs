@@ -24,6 +24,8 @@ const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
 let prev = {};
 if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
 let prevPicks = {};
+let prevAll = {};
+if (PREV) { try { prevAll = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'pred_all.json'), 'utf8')).games || {}; } catch (e) { log('capture: no previous all-sport scores'); } }
 if (PREV) { try { prevPicks = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'picks_log.json'), 'utf8')).picks || {}; } catch (e) { log('capture: no previous picks file'); } }
 
 const src = fs.readFileSync(APP, 'utf8');
@@ -76,7 +78,15 @@ const res = await page.evaluate(() => {
   // the app logs every pick it shows for an upcoming game when it loads (trackPicks); keep the ones for games not started
   const picks = {};
   (S.log || []).forEach(x => { if (x && x.k && x.st > now && x.res == null) picks[x.k] = x; });
-  return { out, picks };
+  // every sport: Hitboard's pre-game score for games in the next 2 days (the self-correction compares these with the finals)
+  const all = {};
+  Object.keys(S.feed || {}).forEach(lg => (S.feed[lg] || []).forEach(g => {
+    if (kind(g) !== 'up' || g.start < now || g.start > now + 2 * 864e5) return;
+    let o = null; try { o = one(g); } catch (e) {}
+    let sc = null; try { const C = __hbEval('feedCalc')(g); sc = C && C.parts309 && C.parts309.sc; } catch (e) {}
+    if (o && isFinite(o.a) && isFinite(o.h)) all[g.id] = { lg: g.lg, sid: g.sid || null, a: g.a, h: g.h, pa: Math.round(o.a * 10) / 10, ph: Math.round(o.h * 10) / 10, sca: sc ? Math.round(sc.a * 100) / 100 : 0, sch: sc ? Math.round(sc.h * 100) / 100 : 0, st: g.start, at: now };
+  }));
+  return { out, picks, all };
 });
 await browser.close();
 
@@ -105,3 +115,10 @@ Object.keys(prevRec).forEach(k => { const b = prevRec[k]; if (b && (b.st <= now 
 if (card) card.bets.forEach(b => { const k = b.gid + '|' + b.pick; const old = prevRec[k]; bets[k] = Object.assign({ k, first: old && old.first || now }, b, { last: now, res: null }); });
 fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ at: new Date().toISOString(), bar: card && card.bar || null, bets }));
 log('capture: Best bets card', card ? card.bets.length + ' upcoming bets (bar ' + card.bar + ')' : 'not read', '·', Object.keys(bets).length, 'bets in the record');
+
+// every sport's pre-game scores: kept 120 days; a game's last capture before it starts is the one that counts
+const allG = {};
+Object.keys(prevAll).forEach(k => { const x = prevAll[k]; if (x && (x.st > now || now - x.st < 120 * 864e5)) allG[k] = x; });
+Object.keys(res.all || {}).forEach(k => { allG[k] = res.all[k]; });
+fs.writeFileSync(path.join(OUT, 'pred_all.json'), JSON.stringify({ at: new Date().toISOString(), games: allG }));
+log('capture: pre-game scores', Object.keys(res.all || {}).length, 'upcoming,', Object.keys(allG).length, 'kept');

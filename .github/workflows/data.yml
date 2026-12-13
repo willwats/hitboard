@@ -33,6 +33,8 @@ jobs:
           git show origin/data:pred_nfl.json > "$RUNNER_TEMP/prev/pred_nfl.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/pred_nfl.json"
           git show origin/data:picks_log.json > "$RUNNER_TEMP/prev/picks_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/picks_log.json"
           git show origin/data:record.json > "$RUNNER_TEMP/prev/record.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/record.json"
+          git show origin/data:corrections.json > "$RUNNER_TEMP/prev/corrections.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/corrections.json"
+          git show origin/data:reviews_nfl.json > "$RUNNER_TEMP/prev/reviews_nfl.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/reviews_nfl.json"
       - name: Install headless browser
         continue-on-error: true
         run: |
@@ -68,6 +70,13 @@ jobs:
       - name: Build team profiles
         continue-on-error: true
         run: node --max-old-space-size=4096 scripts/build-profiles.mjs "$RUNNER_TEMP/out"
+      # Self-correction: compares every final with Hitboard's pre-game score (earned points in the NFL) and keeps a
+      # correction for each team's offense and defense, with the strength fitted on past games once a league has 40
+      - name: Build self-correction
+        continue-on-error: true
+        run: |
+          [ -f "$RUNNER_TEMP/out/reviews_nfl.json" ] || cp "$RUNNER_TEMP/prev/reviews_nfl.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
+          node scripts/build-corrections.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
       - name: Save to the data branch
         run: |
           set -e
