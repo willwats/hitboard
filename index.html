@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v422, Dec 13';
+var BUILD='v423, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26650,7 +26650,7 @@ function corr422Card(g){
   var sc=sc422(g),na=nick282(g,'a'),nh=nick282(g,'h'),u=g.lg==='nhl'?'goals':'points',f=function(v){return (v>=0?'+':'−')+Math.abs(v).toFixed(g.lg==='nhl'?2:1)};
   var team=function(T,nm,ab){
     if(!T||!T.last.length)return '';
-    var rows=T.last.map(function(x){var e=x.earned!=null?' (earned '+Math.round(x.earned)+')':'';return '<li>'+esc(x.d.slice(5).replace('-','/'))+' '+(x.home?'vs ':'at ')+esc(x.opp)+': Hitboard had '+esc(ab)+' scoring '+Math.round(x.pred)+', they scored '+Math.round(x.act)+e+'; '+esc(x.opp)+' '+Math.round(x.predA)+' expected, '+Math.round(x.actA)+' scored'+(x.earnedA!=null?' (earned '+Math.round(x.earnedA)+')':'')+'.</li>'}).join('');
+    var rows=T.last.map(function(x){var e=x.earned!=null?' (earned '+Math.round(x.earned)+')':'';return '<li>'+esc(x.d.slice(5).replace('-','/'))+' '+(x.home?'vs ':'at ')+esc(x.opp)+': '+(x.r?'replayed forecast had ':'Hitboard had ')+esc(ab)+' scoring '+Math.round(x.pred)+', they scored '+Math.round(x.act)+e+'; '+esc(x.opp)+' '+Math.round(x.predA)+' expected, '+Math.round(x.actA)+' scored'+(x.earnedA!=null?' (earned '+Math.round(x.earnedA)+')':'')+'.</li>'}).join('');
     var dir=[];if(Math.abs(T.off)>=.3)dir.push('the offense has scored '+f(T.off)+' '+u+' a game against Hitboard’s forecasts'+(T.off>0?' (it was underrating them)':' (it was overrating them)'));
     if(Math.abs(T.def)>=.3)dir.push('the defense has allowed '+f(T.def)+(T.def>0?' (worse than forecast)':' (better than forecast)'));
     return '<div style="margin-top:6px"><b>'+esc(nm)+'</b><ul class="pts" style="margin:2px 0 0">'+rows+'</ul>'+(dir.length?'<div class="src">Lately '+dir.join('; ')+'.</div>':'<div class="src">Recent results have matched the forecasts closely.</div>')+'</div>';
@@ -26658,7 +26658,7 @@ function corr422Card(g){
   var h='<div class="card" style="padding:12px 14px;margin:10px 0"><div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">What Hitboard learned from recent games</div>';
   h+=team(A,na,g.a)+team(H,nh,g.h);
   h+='<div style="margin-top:8px">'+(sc?'Self-correction in this game’s score: <b>'+esc(na)+' '+f(sc.a)+', '+esc(nh)+' '+f(sc.h)+'</b> '+u+'.':'No self-correction in this game’s score yet.')+'</div>';
-  h+='<details class="tip393"><summary>How this works</summary><p class="src">After every final, Hitboard compares its pre-game score with what happened'+(g.lg==='nfl'?', using earned points (fumble bounces, return touchdowns and garbage time taken out)':'')+'. Each team keeps a running number for how its offense and defense have beaten or missed the forecasts, with recent games weighing more and few games counting less. That number is applied at '+Math.round((L?L.alpha:.5)*100)+'% strength'+(L&&L.fitted?' (the strength that would have missed past finals by the fewest points)':' until '+(L?40-L.n:40)+' more '+lgName(g.lg)+' games have been compared; then the strength is fitted on them')+', capped at '+(L?L.cap:3)+' '+u+' per team.</p></details></div>';
+  h+='<details class="tip393"><summary>How this works</summary><p class="src">After every final, Hitboard compares its pre-game score with what happened (for games before December 12, when it started saving forecasts, a replay of its forecast made only from the games before that day)'+(g.lg==='nfl'?', using earned points (fumble bounces, return touchdowns and garbage time taken out)':'')+'. Each team keeps a running number for how its offense and defense have beaten or missed the forecasts, with recent games weighing more and few games counting less. That number is applied at '+Math.round((L?L.alpha:.5)*100)+'% strength'+(L&&L.fitted?' (the strength that would have missed past finals by the fewest points)':' until '+(L?40-L.n:40)+' more '+lgName(g.lg)+' games have been compared; then the strength is fitted on them')+', capped at '+(L?L.cap:3)+' '+u+' per team.</p></details></div>';
   return h;
 }
 (function(){
@@ -26673,7 +26673,7 @@ function corr422Card(g){
     var h=gl.apply(this,arguments);
     try{
       var o=CORR422.o;if(!o||!o.lg)return h;var ks=['nfl','ncaafb','nba','ncaamb','nhl'].filter(function(k){return o.lg[k]});if(!ks.length)return h;
-      h+='<div class="card" style="padding:8px 10px;margin-top:8px"><span class="src">Self-correction</span><ul class="pts" style="margin:4px 0 0">'+ks.map(function(k){var L=o.lg[k];return '<li><b>'+esc(lgName(k))+':</b> '+L.n+' finals compared; average miss per team '+L.maeRaw.toFixed(1)+(L.fitted?', '+L.maeCorr.toFixed(1)+' with the correction (strength '+Math.round(L.alpha*100)+'%)':' (strength fitted after 40 games)')+'.</li>'}).join('')+'</ul></div>';
+      h+='<div class="card" style="padding:8px 10px;margin-top:8px"><span class="src">Self-correction</span><ul class="pts" style="margin:4px 0 0">'+ks.map(function(k){var L=o.lg[k];return '<li><b>'+esc(lgName(k))+':</b> '+L.n+' finals compared'+(L.live!=null?' ('+L.live+' with forecasts Hitboard saved, the rest replayed)':'')+'; average miss per team '+L.maeRaw.toFixed(1)+(L.fitted?(L.alpha?', '+L.maeCorr.toFixed(1)+' with the correction at '+Math.round(L.alpha*100)+'% strength':'; correcting did not lower it, so it is off for now'):' (strength fitted after 40 games)')+'.</li>'}).join('')+'</ul></div>';
     }catch(e){}
     return h;
   };
