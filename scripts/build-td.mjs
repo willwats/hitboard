@@ -46,12 +46,15 @@ export function nvKey(n) {
   return first && last ? first[0] + '.' + last : null;
 }
 
-export function buildTd(text) {
+export function buildTd(text, POS) {
+  POS = POS || {};
   const want = ['game_id', 'season_type', 'week', 'home_team', 'away_team', 'home_score', 'away_score', 'posteam', 'defteam', 'play_type', 'yardline_100',
     'rusher_player_name', 'receiver_player_name', 'rush_attempt', 'pass_attempt', 'two_point_attempt', 'touchdown', 'td_team', 'td_player_name',
-    'rush_touchdown', 'pass_touchdown', 'return_touchdown', 'interception', 'fumble_lost', 'complete_pass', 'yards_gained'];
+    'rush_touchdown', 'pass_touchdown', 'return_touchdown', 'interception', 'fumble_lost', 'complete_pass', 'yards_gained', 'receiver_player_id', 'rusher_player_id', 'td_player_id'];
   const rows = parseCSV(text, want);
   const num = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; };
+  const A = {}, allow = (t, p) => { const x = A[t] || (A[t] = {}); return x[p] || (x[p] = { tgt: 0, car: 0, yds: 0, td: 0 }); };
+  const posGroup = p => p === 'WR' ? 'WR' : p === 'TE' ? 'TE' : (p === 'RB' || p === 'FB' || p === 'HB') ? 'RB' : null;
   const games = {}, T = {}, P = {}, lgZ = { c10: 0, t10: 0, c20: 0, t20: 0, yds: 0, dc10: 0, dt10: 0, dc20: 0, dt20: 0, dLong: 0 };
   const team = t => T[t] || (T[t] = { g: {}, otd: 0, pts: 0, rz: 0, i10: 0, rTdA: 0, cTdA: 0, give: 0, take: 0, nonOff: 0 });
   rows.forEach(r => {
@@ -64,7 +67,7 @@ export function buildTd(text) {
       const who = r.play_type === 'run' ? r.rusher_player_name : r.receiver_player_name;
       const k = nvKey(who);
       if (k && (num(r.rush_attempt) || num(r.pass_attempt))) {
-        const p = P[o + '|' + k] || (P[o + '|' + k] = { n: who, t: o, g: {}, car: 0, tgt: 0, rz: 0, i10: 0, td: 0, w: {} });
+        const p = P[o + '|' + k] || (P[o + '|' + k] = { n: who, t: o, pos: posGroup(POS[r.play_type === 'run' ? r.rusher_player_id : r.receiver_player_id]) || '', g: {}, car: 0, tgt: 0, rz: 0, i10: 0, td: 0, w: {} });
         p.g[gid] = +r.week;
         const run = r.play_type === 'run', yds = run || num(r.complete_pass) ? num(r.yards_gained) : 0;
         if (run) p.car++; else p.tgt++;
@@ -79,6 +82,11 @@ export function buildTd(text) {
         if (isFinite(yl) && yl <= 10) { p.i10++; wk.i10++; team(o).i10++; }
       }
     }
+    // what each defense gives up to each position (targets and receiving yards, touchdowns below)
+    if (o && d && !two && (r.play_type === 'run' || r.play_type === 'pass')) {
+      const pid = r.play_type === 'run' ? r.rusher_player_id : r.receiver_player_id, pos = posGroup(POS[pid]);
+      if (pos) { const a = allow(d, pos); if (r.play_type === 'pass') { a.tgt++; if (num(r.complete_pass)) a.yds += num(r.yards_gained); } else a.car++; }
+    }
     // touchdowns: who scored them, and the ones that came without an offensive drive
     if (num(r.touchdown) && r.td_team) {
       const tt = ab(r.td_team);
@@ -88,6 +96,7 @@ export function buildTd(text) {
         team(tt).otd++;
         const opp = tt === games[gid].a ? games[gid].h : games[gid].a;
         if (num(r.rush_touchdown)) team(opp).rTdA++; else if (num(r.pass_touchdown)) team(opp).cTdA++;
+        { const pos = posGroup(POS[r.td_player_id]); if (pos) allow(opp, pos).td++; }
         const k = nvKey(r.td_player_name);
         if (k) { const p = P[tt + '|' + k]; if (p) { p.td++; const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0, c10: 0, t10: 0, c20: 0, t20: 0, yds: 0 }); wk.td++; } }
       }
@@ -115,7 +124,7 @@ export function buildTd(text) {
     Object.keys(p.g).forEach(g => { if (last4[g]) g4++; });
     tmX[p.t] = tmX[p.t] || { x: 0, x4: 0 }; tmX[p.t].x += x; tmX[p.t].x4 += x4;
     if (p.rz + p.td < 2 && x < 1) return;
-    players[k] = { n: p.n, t: p.t, g: Object.keys(p.g).length, car: p.car, tgt: p.tgt, yds: Math.round(yds), rz: p.rz, i10: p.i10, rzT: z.t10 + z.t20, i10T: z.t10, td: p.td, g4, rz4, i104, td4, x: r3(x), x4: r3(x4) };
+    players[k] = { n: p.n, t: p.t, pos: p.pos, g: Object.keys(p.g).length, car: p.car, tgt: p.tgt, yds: Math.round(yds), rz: p.rz, i10: p.i10, rzT: z.t10 + z.t20, i10T: z.t10, td: p.td, g4, rz4, i104, td4, x: r3(x), x4: r3(x4) };
   });
   // team red-zone chances in the last 4 games (denominator for the recent share)
   Object.keys(teams).forEach(t => {
@@ -123,7 +132,12 @@ export function buildTd(text) {
     let rz4 = 0, i104 = 0, td4 = 0;
     Object.keys(P).forEach(k => { const p = P[k]; if (p.t !== t) return; Object.keys(p.w).forEach(g => { if (L4[g]) { rz4 += p.w[g].rz; i104 += p.w[g].i10; td4 += p.w[g].td; } }); });
     Object.assign(teams[t], { rz4, i104, td4, x: r3((tmX[t] || {}).x || 0), x4: r3((tmX[t] || {}).x4 || 0) }); delete teams[t].last4;
+    const al = {}; Object.keys(A[t] || {}).forEach(p => { const v = A[t][p]; al[p] = { tgt: r3(v.tgt / teams[t].g), yds: r3(v.yds / teams[t].g), td: r3(v.td / teams[t].g) }; });
+    teams[t].allow = al;
   });
+  // league average allowed per position per team-game
+  const la = {}; ['WR', 'TE', 'RB'].forEach(p => { let tg = 0, y = 0, td = 0, n = 0; Object.keys(teams).forEach(t => { const v = teams[t].allow && teams[t].allow[p]; if (v) { tg += v.tgt; y += v.yds; td += v.td; n++; } }); la[p] = { tgt: r3(tg / Math.max(1, n)), yds: r3(y / Math.max(1, n)), td: r3(td / Math.max(1, n)) }; });
+  L.allow = la;
   return { lg: L, teams, players };
 }
 
@@ -134,7 +148,13 @@ async function main() {
   const r = await fetch(url, { headers: { 'user-agent': 'hitboard-data' }, redirect: 'follow' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const text = zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString('utf8');
-  const out = buildTd(text);
+  const POS = {};
+  try {
+    const rr = await fetch(`https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_${season}.csv`, { headers: { 'user-agent': 'hitboard-data' }, redirect: 'follow' });
+    if (rr.ok) parseCSV(await rr.text(), ['gsis_id', 'position']).forEach(x => { if (x.gsis_id) POS[x.gsis_id] = x.position; });
+    log('td: roster positions', Object.keys(POS).length);
+  } catch (e) { log('td: no roster', e.message); }
+  const out = buildTd(text, POS);
   out.at = now.toISOString(); out.season = season;
   fs.writeFileSync(OUT + '/td_nfl.json', JSON.stringify(out));
   log('td:', Object.keys(out.teams).length, 'teams,', Object.keys(out.players).length, 'players · league', JSON.stringify(out.lg));
