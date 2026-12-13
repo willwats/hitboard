@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v412, Dec 13';
+var BUILD='v413, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26148,6 +26148,63 @@ S.mineSet=false;
   };
 })();
 document.addEventListener('click',function(ev){var el=ev.target&&ev.target.closest?ev.target.closest('[data-act="mview"]'):null;if(el)S.mineSet=true},true);
+
+
+/* v413 (user's bets tracked on Dec 12 were gone the next morning): the phone's local storage was full. One fresh load
+   already fills about 2.9 million characters, and Safari allows about 5 MB, so saving a tracked bet failed without a
+   word and the bet only lived until the app closed. Fixes:
+   - The four biggest stores, all rebuilt or re-downloaded by the app (prop prediction ledger hb.trk.v1, injury tracker
+     hb.inj.v1, season results hitboard.sres.v1, player game logs hb.pbl182; about two thirds of the space), now live in
+     the app's IndexedDB database instead, which has far more room. Existing copies move over on the first open.
+   - Your own data (tracked bets, betslip, tracked props, prop slip) is also copied to IndexedDB on every save and put
+     back if the local copy is ever missing.
+   - If one of your saves still fails, the app says so instead of failing silently. */
+var MV413=['hb.trk.v1','hb.inj.v1','hitboard.sres.v1','hb.pbl182'];
+var MINE413=['hitboard.mine.v1','hitboard.slip.v1','hb.trk185','hitboard.picks.v2'];
+function toast413(msg){
+  try{var d=document.getElementById('toast413');if(!d){d=document.createElement('div');d.id='toast413';d.setAttribute('role','status');
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9999;background:#3a2412;color:#ffd9b3;border:1px solid #7a4a1e;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4';
+    document.body.appendChild(d)}
+    d.textContent=msg;d.style.display='block';clearTimeout(toast413._t);toast413._t=setTimeout(function(){d.style.display='none'},8000)}catch(e){}
+}
+(function(){
+  if(!IDB_OK311)return;
+  var P=Storage.prototype,set1=P.setItem,pend={};
+  var idbPut=function(k,v){pend[k]=v;if(pend._t)return;pend._t=setTimeout(function(){var q=pend;pend={};Object.keys(q).forEach(function(x){if(x!=='_t')idbSet311('ls.'+x,q[x])})},800)};
+  P.setItem=function(k,v){
+    if(this===window.localStorage){
+      if(MV413.indexOf(k)>=0){idbPut(k,String(v));try{this.removeItem(k)}catch(e){}return}
+      if(MINE413.indexOf(k)>=0){idbSet311('ls.'+k,String(v));try{return set1.call(this,k,v)}catch(e){toast413('Your phone’s storage for this app is full, so this was saved to the backup copy only. It is kept, but tell Claude if it goes missing.');return}}
+    }
+    return set1.call(this,k,v);
+  };
+  /* move what is already in local storage, then fold the stored copies back into the running app */
+  MV413.forEach(function(k){try{var v=localStorage.getItem(k);if(v!=null){idbSet311('ls.'+k,v);localStorage.removeItem(k)}}catch(e){}});
+  var merge=function(cur,old){if(!old||!cur)return;['p','g'].forEach(function(s){if(!old[s])return;cur[s]=cur[s]||{};Object.keys(old[s]).forEach(function(x){if(cur[s][x]===undefined)cur[s][x]=old[s][x]})})};
+  idbGet311('ls.hb.trk.v1').then(function(v){try{if(v){var o=JSON.parse(v);merge(TRK,o);TRK_DIRTY=true}}catch(e){}});
+  idbGet311('ls.hb.inj.v1').then(function(v){try{if(v)merge(INJ,JSON.parse(v))}catch(e){}});
+  idbGet311('ls.hitboard.sres.v1').then(function(v){try{if(!v)return;var o=JSON.parse(v);Object.keys(SR263).forEach(function(lg){var c=SR263[lg];if(o[lg]&&(!c||(Array.isArray(c)?!c.length:!Object.keys(c).length)))SR263[lg]=o[lg]})}catch(e){}});
+  idbGet311('ls.hb.pbl182').then(function(v){try{if(!v)return;var o=JSON.parse(v),now=Date.now();Object.keys(o).forEach(function(x){if(!PBL182[x]&&o[x]&&o[x].exp>now)PBL182[x]=o[x]})}catch(e){}});
+  /* your own data: back up what is here now, and put back anything the local copy lost */
+  MINE413.forEach(function(k){
+    var here=null;try{here=localStorage.getItem(k)}catch(e){}
+    idbGet311('ls.'+k).then(function(v){
+      try{
+        var emptyHere=here==null||here==='[]'||here==='{}';
+        if(emptyHere&&v&&v!=='[]'&&v!=='{}'){
+          var o=JSON.parse(v);
+          if(k==='hitboard.mine.v1'&&Array.isArray(o)&&!S.mine.length){S.mine=o}
+          else if(k==='hitboard.slip.v1'&&Array.isArray(o)&&!S.slip.length){S.slip=o}
+          else if(k==='hb.trk185'&&o&&typeof o==='object'&&!Object.keys(TRK185).length){Object.keys(o).forEach(function(x){TRK185[x]=o[x]})}
+          else if(k==='hitboard.picks.v2'&&Array.isArray(o)&&!S.picks.length){S.picks=o}
+          else return;
+          try{set1.call(localStorage,k,v)}catch(e){}
+          try{if(!S.sheet)render()}catch(e){}
+        }else if(here!=null&&!emptyHere)idbSet311('ls.'+k,here);
+      }catch(e){}
+    });
+  });
+})();
 
 })();
 
