@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v410, Dec 12';
+var BUILD='v411, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24733,7 +24733,7 @@ function trkBtn365(lg,o,cat,dir,big){
 
 /* v369: My bets > My slip and bets opens with the props you are tracking: your projection, the line, the live number, then hit or missed. */
 function trkCard365(){
-  var ts=Object.keys(TRK185).map(function(k){return TRK185[k]});
+  var now0=Date.now(),ts=Object.keys(TRK185).map(function(k){return TRK185[k]}).filter(function(t){return t&&!(t.res&&t.start&&now0-t.start>2*864e5)});/* v411: finished props drop off two days after their game */
   if(!ts.length)return '';
   var open=ts.filter(function(t){return !t.res}).sort(function(a,b){return a.start-b.start}),done=ts.filter(function(t){return t.res}).sort(function(a,b){return b.start-a.start}).slice(0,6);
   var hit=ts.filter(function(t){return t.res==='hit'}).length,miss=ts.filter(function(t){return t.res==='miss'}).length,loading=false;
@@ -26104,6 +26104,29 @@ function pc410Run(){
       if(L.ml==null)L.ml='n/a';L.srcTxt='Sources: '+L.srcs.join(', ')+'.';
     }catch(e){}
     return L;
+  };
+})();
+
+
+/* v411 (user, Dec 13: "I put bets in yesterday to track and I don't see them and the bet I put in days ago is still showing"):
+   - Since v385 put the scan form behind a button, the replacement dropped the list of tracked bets (mineHtml), so bets saved
+     with Track bet, a tracked betslip or a scanned slip were kept on the phone but shown nowhere. They are back on My bets,
+     under the Add a bet button, with the betslip (legs added with + Add / + Slip but not yet tracked) above them.
+   - Props you are tracking: finished props drop off two days after their game; open ones stay until they are graded. */
+(function(){
+  var sh=scanHtml;
+  scanHtml=function(){
+    var h=sh.apply(this,arguments);
+    try{
+      if(h.indexOf('add385')<0)return h;/* the full form already ends with the list */
+      var sl='';
+      if(S.slip&&S.slip.length){
+        sl='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Your betslip</b><span class="src">'+S.slip.length+' pick'+(S.slip.length===1?'':'s')+' · not tracked yet</span></div>'+
+          S.slip.map(function(l){var t=l.kind==='game'?l.pick:(l.name||'')+(l.mk?' '+l.mk:'');return '<div style="border-top:1px solid var(--line);padding:7px 0">'+esc(t||l.pick||'')+'</div>'}).join('')+
+          '<div style="margin-top:8px"><button class="btn primary" data-act="slipopen">Open the betslip to track it</button></div></div>';
+      }
+      return h+sl+mineHtml();
+    }catch(e){return h}
   };
 })();
 
