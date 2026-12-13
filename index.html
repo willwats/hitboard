@@ -1363,7 +1363,7 @@ function discoverHtml(){
   var now=Date.now(),items=[];
   ['nfl','nba','ncaafb','nhl'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
     if(kind(g)!=='up'||g.start>now+36*36e5)return;
-    var b=picksFor(g);if(!b)return;
+    var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;
     b.forEach(function(x){if(x.p>=.52)items.push({g:g,x:x})});
   })});
   items.sort(function(a,b){return b.x.p-a.x.p});
@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v408, Dec 12';
+var BUILD='v409, Dec 12';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2200,7 +2200,7 @@ function straightList(lg){
   // game picks, best two per game
   (S.feed[lg]||[]).forEach(function(g){
     if(kind(g)!=='up'||g.start>now+5*864e5)return;
-    var b=picksFor(g);if(!b)return;var ps=projScore(g);
+    var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;var ps=projScore(g);
     b.filter(function(x){return x.p>=.5}).sort(function(a,c){return c.p-a.p}).slice(0,3).forEach(function(x){
       var why=[(x.mk?x.mk+'. ':'')+'The model gives this '+Math.round(x.p*100)+'%.'];
       if(ps)why.push('Projected score '+g.a+' '+Math.round(ps.a)+', '+g.h+' '+Math.round(ps.h)+' (total '+ps.total.toFixed(1)+').');
@@ -2694,7 +2694,7 @@ function trackPicks(){
   S.log.forEach(function(x){have[x.k]=1});
   ['nfl','nba','ncaafb','nhl','ncaamb'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){
     if(kind(g)==='up'&&g.start>now){
-      var b=picksFor(g);if(!b)return;
+      var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;
       b.forEach(function(x){
         if(!x.t)return;var k=g.id+'|'+x.t;if(have[k])return;
         S.log.push({k:k,gid:g.id,lg:lg,t:x.t,side:x.side||null,over:x.over==null?null:x.over,num:x.num==null?null:x.num,p:x.p,kc:x.kc==null?1:x.kc,p0:x.p0==null?x.p:x.p0,rm:x.rm==null?null:x.rm,rt:x.rt==null?null:x.rt,pick:x.pick,game:g.a+' @ '+g.h,a:g.a,h:g.h,at:now,st:g.start,pmH:x.pmH==null?null:x.pmH,mkH:x.mkH==null?null:x.mkH,src:x.src||null,res:null});changed=true;
@@ -3935,7 +3935,7 @@ function builderLegs(lg){
   }
   if(lg!=='mlb'&&lg!=='ncaamb')(S.feed[lg]||[]).forEach(function(g){
     if(kind(g)!=='up'||g.start>now+5*864e5)return;
-    var b=picksFor(g);if(!b)return;
+    var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;
     b.forEach(function(x){out.push({lg:lg,kind:'game',name:x.pick,team:'',mk:x.mk||'Game bet',p:x.p,src:'Model chance for the game',nx:{txt:g.a+' @ '+g.h+' · '+gTime(g)},gid:g.id,t:x.t,side:x.side||null,num:x.num==null?null:x.num,over:x.over==null?null:x.over,pick:x.pick})});
   });
   out.forEach(function(l){l.key=legKey(l)});
@@ -5477,7 +5477,7 @@ function sheetItems(lg,t){
   var now=Date.now(),out=[];
   (S.feed[lg]||[]).forEach(function(g){
     if(kind(g)!=='up'||!(g.start>now)||g.start>now+36*36e5)return;
-    var b=picksFor(g);if(!b)return;var px=(g.dk&&g.dk.px)||{},ml=(g.dk&&g.dk.ml)||{};
+    var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;var px=(g.dk&&g.dk.px)||{},ml=(g.dk&&g.dk.ml)||{};
     b.forEach(function(x){
       if(!x.t||x.p==null||(t&&x.t!==t))return;
       var pr=x.t==='sp'?(x.side==='h'?px.sh:px.sa):x.t==='tot'?(x.over?px.to:px.tu):(x.side==='h'?ml.h:ml.a),assumed=false;
@@ -5948,7 +5948,7 @@ function coverList(lg,T){
   var now=Date.now(),out=[];T=T||gdTest();
   (lg==='all'?TD_LG:[lg]).forEach(function(L){(S.feed[L]||[]).forEach(function(g){
     if(kind(g)!=='up'||!(g.start>now)||g.start>now+7*864e5||!T.ok(g))return;
-    var b=picksFor(g);if(!b)return;var px=(g.dk&&g.dk.px)||{};
+    var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;var px=(g.dk&&g.dk.px)||{};
     b.forEach(function(x){
       if(x.t!=='sp'||x.p==null)return;
       var pr=x.side==='h'?px.sh:px.sa,assumed=false;if(pr==null||!isFinite(pr)){pr=-110;assumed=true}
@@ -11617,7 +11617,7 @@ function pkGame(lg){
   var now=Date.now(),out=[];
   (S.feed[lg]||[]).forEach(function(g){
     if(kind(g)!=='up'||!(g.start>now)||g.start>now+8*864e5)return;
-    var b=picksFor(g);if(!b)return;var px=(g.dk&&g.dk.px)||{},ml=(g.dk&&g.dk.ml)||{};
+    var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;var px=(g.dk&&g.dk.px)||{},ml=(g.dk&&g.dk.ml)||{};
     b.forEach(function(x){
       if(!x.t||x.p==null||x.rough)return;
       var pr=x.t==='sp'?(x.side==='h'?px.sh:px.sa):x.t==='tot'?(x.over?px.to:px.tu):(x.side==='h'?ml.h:ml.a),assumed=false;
@@ -13847,8 +13847,8 @@ vResults=function(){
   var ap={W:0,L:0},ew={W:0,L:0},ec={W:0,L:0};
   D.forEach(function(o){o.app.forEach(function(x){if(x.res==='W'||x.res==='L')ap[x.res]++});if(o.ex&&o.ex.res){var r=o.ex.res;if(r.w==='W'||r.w==='L')ew[r.w]++;if(r.c==='W'||r.c==='L')ec[r.c]++}});
   var rt=function(c){var n=c.W+c.L;return c.W+'-'+c.L+(n?' ('+Math.round(c.W/n*100)+'%)':'')};
-  var h='<h2>Results</h2><p class="src" style="margin:0 0 8px">Each finished game with the app’s picks and the expert picks side by side. Picks are saved before the game and graded on the final score.</p>';
-  h+='<div class="facts"><span>App picks <b>'+rt(ap)+'</b></span><span>Experts: winner <b>'+rt(ew)+'</b></span><span>Experts: cover <b>'+rt(ec)+'</b></span></div>';
+  var h='<h2>Results</h2><p class="src" style="margin:0 0 8px">Each finished game with the app’s picks and the expert picks side by side. Every game keeps its picks and grades; only the Best bets are scored as hits or misses (the full record is under Track record).</p>';
+  h+='<div class="facts"><span>Best bets <b>'+rec409Rt()+'</b></span><span>Experts: winner <b>'+rt(ew)+'</b></span><span>Experts: cover <b>'+rt(ec)+'</b></span></div>';
   if(lgs.length>2)h+='<div class="chips" role="group" aria-label="Sport" style="margin:8px 0">'+lgs.map(function(l){return '<button class="chip" data-act="set" data-k="rsl" data-v="'+l+'" aria-pressed="'+(sf===l)+'">'+(l==='all'?'All':esc(lgName(l)))+'</button>'}).join('')+'</div>';
   if(!D.length)h+='<p class="src" style="margin:0 0 6px">No finished '+(sf==='all'?'':esc(lgName(sf))+' ')+'games with saved picks yet. The app saves its picks before a game starts and grades them on the final score, so this fills in as games finish.</p>';
   h+='<h3>By game</h3><div class="chips" role="group" aria-label="Group by grade" style="margin:4px 0 6px"><span class="src" style="align-self:center;margin-right:4px">Group by grade</span>'+[['day','None'],['ex','Expert'],['hb','Hitboard']].map(function(c){return '<button class="chip" data-act="set" data-k="rgb" data-v="'+c[0]+'" aria-pressed="'+((S.rgb||'day')===c[0])+'">'+c[1]+'</button>'}).join('')+'</div>';
@@ -13861,7 +13861,7 @@ vResults=function(){
     DD.forEach(function(o){
       var day=_labf(o);
       if(day!==lastDay){h+=bandHd(day,_cnt[day]);lastDay=day}
-      var apps=o.app.slice().sort(function(a,b){return ['ml','sp','tot'].indexOf(a.t)-['ml','sp','tot'].indexOf(b.t)}).map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">'+TL[x.t]+': '+esc(x.pick||'')+'</span><span>'+((S.glog[o.gid]&&S.glog[o.gid][x.t])?grPill(S.glog[o.gid][x.t])+' ':'')+rsBadge(x.res==='P'?'P':x.res)+'</span></div>'}).join('');
+      var apps=o.app.slice().sort(function(a,b){return ['ml','sp','tot'].indexOf(a.t)-['ml','sp','tot'].indexOf(b.t)}).map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">'+TL[x.t]+': '+esc(x.pick||'')+'</span><span>'+((S.glog[o.gid]&&S.glog[o.gid][x.t])?grPill(S.glog[o.gid][x.t])+' ':'')+rec409Badge(o.gid,x)+'</span></div>'}).join('');
       var ex='';
       if(o.ex){var e=o.ex,nm=function(s){return s==='a'?e.na:e.nh};
         ex='<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">Winner: '+(e.win?esc(nm(e.win)):'no pick')+'</span>'+rsBadge(e.res&&e.res.w)+'</div>'+
@@ -25971,6 +25971,59 @@ bbRec353=function(){
     return '<div class="src" style="margin:0 0 8px">Best bets record: <b>'+rec408Wl(s)+'</b> ('+rec408Pc(s)+', '+rec408U(s.u)+' at the prices shown). A bet at −110 needs 52.4% to break even.</div>';
   }catch(e){return ''}
 };
+
+
+/* v409 (user: "a lot of picks still show up waiting and the game has been over for weeks"):
+   - Results by game: an app pick now shows a result only if it was a Best bet (from the GitHub record); other picks keep
+     their grade with no "waiting" label, since only Best bets are graded. The summary shows the Best bets record.
+   - Background checks for learning: one game whose picks failed to build no longer stops every other game from being
+     checked, and picks whose game has left the feed are checked against ESPN's scoreboard for that day (last 60 days). */
+function rec409Bet(gid,t){
+  var o=REC408.o;if(!o||!o.bets)return null;var hit=null;
+  Object.keys(o.bets).forEach(function(k){var b=o.bets[k];if(b&&b.gid===gid&&b.type==='game'&&b.t===t)hit=b});
+  return hit;
+}
+function rec409Badge(gid,x){
+  var b=rec409Bet(gid,x.t);if(!b)return '';
+  var r=b.res==='W'?'<b style="color:#3ecf8e">Hit</b>':b.res==='L'?'<b style="color:#ff7a7a">Miss</b>':b.res==='P'?'<b style="color:#9aa">Push</b>':b.res==='V'?'<span class="src">void</span>':'<span class="src">grading</span>';
+  return '<span class="src">Best bet</span> '+r;
+}
+function rec409Rt(){
+  var L=rec408List('all');if(!L)return '—';var s=rec408Sum(L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'}));
+  return rec408Wl(s)+(s.n?' ('+rec408Pc(s)+')':'');
+}
+var BF409={busy:0};
+function bf409Grade(x,g){
+  var r=null,mh=g.sh-g.sa;
+  if(x.t==='ml')r=mh===0?'P':((x.side==='h')===(mh>0)?'W':'L');
+  else if(x.t==='sp'&&x.num!=null){var v=(x.side==='h'?mh:-mh)+x.num;r=v===0?'P':v>0?'W':'L'}
+  else if(x.t==='tot'&&x.num!=null){var tot=g.sa+g.sh;r=tot===x.num?'P':((tot>x.num)===x.over?'W':'L')}
+  if(r){x.res=r;x.am=mh;x.atot=g.sa+g.sh;x.score=g.a+' '+g.sa+', '+g.h+' '+g.sh;return true}
+  return false;
+}
+function bf409(){
+  if(BF409.busy||typeof fetch!=='function'||window.claude)return;
+  var now=Date.now(),day=function(ms){try{return new Date(ms).toLocaleDateString('en-CA',{timeZone:'America/New_York'}).replace(/-/g,'')}catch(e){return ''}};
+  var Q={},n=0;
+  (S.log||[]).forEach(function(x){
+    if(x.res||!x.gid||!x.st||x.st>now-4*36e5||x.st<now-60*864e5||!/^(ml|sp|tot)$/.test(x.t)||!ESPN[x.lg])return;
+    if(find(x.gid))return;/* still in the feed: the usual check grades it */
+    var k=x.lg+'|'+day(x.st);(Q[k]=Q[k]||[]).push(x);
+  });
+  var keys=Object.keys(Q).slice(0,12);if(!keys.length)return;BF409.busy=1;
+  var ch=false;
+  Promise.all(keys.map(function(k){
+    var p=k.split('|'),lg=p[0],q=lg==='ncaafb'?'&groups=80&limit=300':lg==='ncaamb'?'&groups=50&limit=300':'&limit=200';
+    return fetch('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg]+'/scoreboard?dates='+p[1]+q).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(!j||!j.events)return;var G=[];try{G=espnNorm(lg,j.events)}catch(e){G=[]}
+      Q[k].forEach(function(x){
+        var g=G.filter(function(z){return z.id===x.gid})[0]||G.filter(function(z){return z.a===x.a&&z.h===x.h})[0];
+        if(g&&g.status==='closed'&&g.sa!=null&&g.sh!=null&&bf409Grade(x,g))ch=true;
+      });
+    }).catch(function(){});
+  })).then(function(){BF409.busy=0;if(ch){try{saveLog()}catch(e){}}});
+}
+setTimeout(bf409,25000);setInterval(function(){try{if(!document.hidden)bf409()}catch(e){}},30*60000);
 
 })();
 
