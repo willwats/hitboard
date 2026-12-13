@@ -49,10 +49,10 @@ export function nvKey(n) {
 export function buildTd(text) {
   const want = ['game_id', 'season_type', 'week', 'home_team', 'away_team', 'home_score', 'away_score', 'posteam', 'defteam', 'play_type', 'yardline_100',
     'rusher_player_name', 'receiver_player_name', 'rush_attempt', 'pass_attempt', 'two_point_attempt', 'touchdown', 'td_team', 'td_player_name',
-    'rush_touchdown', 'pass_touchdown', 'return_touchdown', 'interception', 'fumble_lost'];
+    'rush_touchdown', 'pass_touchdown', 'return_touchdown', 'interception', 'fumble_lost', 'complete_pass', 'yards_gained'];
   const rows = parseCSV(text, want);
   const num = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; };
-  const games = {}, T = {}, P = {};
+  const games = {}, T = {}, P = {}, lgZ = { c10: 0, t10: 0, c20: 0, t20: 0, yds: 0, dc10: 0, dt10: 0, dc20: 0, dt20: 0, dLong: 0 };
   const team = t => T[t] || (T[t] = { g: {}, otd: 0, pts: 0, rz: 0, i10: 0, rTdA: 0, cTdA: 0, give: 0, take: 0, nonOff: 0 });
   rows.forEach(r => {
     if (r.season_type && r.season_type !== 'REG' && r.season_type !== 'POST') return;
@@ -66,8 +66,15 @@ export function buildTd(text) {
       if (k && (num(r.rush_attempt) || num(r.pass_attempt))) {
         const p = P[o + '|' + k] || (P[o + '|' + k] = { n: who, t: o, g: {}, car: 0, tgt: 0, rz: 0, i10: 0, td: 0, w: {} });
         p.g[gid] = +r.week;
-        if (r.play_type === 'run') p.car++; else p.tgt++;
-        const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0 });
+        const run = r.play_type === 'run', yds = run || num(r.complete_pass) ? num(r.yards_gained) : 0;
+        if (run) p.car++; else p.tgt++;
+        const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0, c10: 0, t10: 0, c20: 0, t20: 0, yds: 0 });
+        wk.yds += yds;
+        const z = !isFinite(yl) ? '' : yl <= 10 ? '10' : yl <= 20 ? '20' : '';
+        if (z) { wk[(run ? 'c' : 't') + z]++; lgZ[(run ? 'c' : 't') + z]++; }
+        lgZ.yds += yds;
+        const isTd = num(r.touchdown) && !num(r.return_touchdown) && nvKey(r.td_player_name) === k;
+        if (isTd) { if (z) lgZ['d' + (run ? 'c' : 't') + z]++; else lgZ.dLong++; }
         if (isFinite(yl) && yl <= 20) { p.rz++; wk.rz++; team(o).rz++; }
         if (isFinite(yl) && yl <= 10) { p.i10++; wk.i10++; team(o).i10++; }
       }
@@ -82,7 +89,7 @@ export function buildTd(text) {
         const opp = tt === games[gid].a ? games[gid].h : games[gid].a;
         if (num(r.rush_touchdown)) team(opp).rTdA++; else if (num(r.pass_touchdown)) team(opp).cTdA++;
         const k = nvKey(r.td_player_name);
-        if (k) { const p = P[tt + '|' + k]; if (p) { p.td++; const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0 }); wk.td++; } }
+        if (k) { const p = P[tt + '|' + k]; if (p) { p.td++; const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0, c10: 0, t10: 0, c20: 0, t20: 0, yds: 0 }); wk.td++; } }
       }
     }
     if (o && d && (num(r.interception) || num(r.fumble_lost))) { team(o).give++; team(d).take++; }
@@ -95,24 +102,27 @@ export function buildTd(text) {
     const last4 = Object.keys(x.g).sort((a, b) => x.g[b] - x.g[a]).slice(0, 4);
     teams[t] = { g: gN, otd: x.otd, pts: x.pts, rz: x.rz, i10: x.i10, rTdA: x.rTdA, cTdA: x.cTdA, give: x.give, take: x.take, nonOff: x.nonOff, last4 };
   });
-  const L = { otdPg: r3(lg.otd / lg.n), ptsPg: r3(lg.pts / lg.n), givePg: r3(lg.give / lg.n), takePg: r3(lg.take / lg.n), nonOffPg: r3(lg.nonOff / lg.n), rTdAPg: r3(lg.rTdA / lg.n), cTdAPg: r3(lg.cTdA / lg.n), otdPerPt: r3(lg.otd / lg.pts) };
+  const RT = { c10: lgZ.dc10 / Math.max(1, lgZ.c10), t10: lgZ.dt10 / Math.max(1, lgZ.t10), c20: lgZ.dc20 / Math.max(1, lgZ.c20), t20: lgZ.dt20 / Math.max(1, lgZ.t20), yd: lgZ.dLong / Math.max(1, lgZ.yds) };
+  const xv = o => o.c10 * RT.c10 + o.t10 * RT.t10 + o.c20 * RT.c20 + o.t20 * RT.t20 + o.yds * RT.yd;
+  const L = { otdPg: r3(lg.otd / lg.n), ptsPg: r3(lg.pts / lg.n), givePg: r3(lg.give / lg.n), takePg: r3(lg.take / lg.n), nonOffPg: r3(lg.nonOff / lg.n), rTdAPg: r3(lg.rTdA / lg.n), cTdAPg: r3(lg.cTdA / lg.n), otdPerPt: r3(lg.otd / lg.pts), rt: { c10: r3(RT.c10), t10: r3(RT.t10), c20: r3(RT.c20), t20: r3(RT.t20), yd: Math.round(RT.yd * 1e5) / 1e5 } };
   // players with a share of their team's scoring chances, season and last 4 team games
-  const players = {};
+  const players = {}, tmX = {};
   Object.keys(P).forEach(k => {
     const p = P[k], tm = teams[p.t]; if (!tm) return;
     const last4 = {}; tm.last4.forEach(g => { last4[g] = 1; });
-    let rz4 = 0, i104 = 0, td4 = 0, g4 = 0;
-    Object.keys(p.w).forEach(g => { if (last4[g]) { rz4 += p.w[g].rz; i104 += p.w[g].i10; td4 += p.w[g].td; } });
+    let rz4 = 0, i104 = 0, td4 = 0, g4 = 0, x = 0, x4 = 0, yds = 0, z = { c10: 0, t10: 0, c20: 0, t20: 0 };
+    Object.keys(p.w).forEach(g => { const w = p.w[g], v = xv(w); x += v; yds += w.yds; ['c10', 't10', 'c20', 't20'].forEach(q => { z[q] += w[q]; }); if (last4[g]) { rz4 += w.rz; i104 += w.i10; td4 += w.td; x4 += v; } });
     Object.keys(p.g).forEach(g => { if (last4[g]) g4++; });
-    if (p.rz + p.td < 2) return;
-    players[k] = { n: p.n, t: p.t, g: Object.keys(p.g).length, car: p.car, tgt: p.tgt, rz: p.rz, i10: p.i10, td: p.td, g4, rz4, i104, td4 };
+    tmX[p.t] = tmX[p.t] || { x: 0, x4: 0 }; tmX[p.t].x += x; tmX[p.t].x4 += x4;
+    if (p.rz + p.td < 2 && x < 1) return;
+    players[k] = { n: p.n, t: p.t, g: Object.keys(p.g).length, car: p.car, tgt: p.tgt, yds: Math.round(yds), rz: p.rz, i10: p.i10, rzT: z.t10 + z.t20, i10T: z.t10, td: p.td, g4, rz4, i104, td4, x: r3(x), x4: r3(x4) };
   });
   // team red-zone chances in the last 4 games (denominator for the recent share)
   Object.keys(teams).forEach(t => {
     const L4 = {}; teams[t].last4.forEach(g => { L4[g] = 1; });
     let rz4 = 0, i104 = 0, td4 = 0;
     Object.keys(P).forEach(k => { const p = P[k]; if (p.t !== t) return; Object.keys(p.w).forEach(g => { if (L4[g]) { rz4 += p.w[g].rz; i104 += p.w[g].i10; td4 += p.w[g].td; } }); });
-    Object.assign(teams[t], { rz4, i104, td4 }); delete teams[t].last4;
+    Object.assign(teams[t], { rz4, i104, td4, x: r3((tmX[t] || {}).x || 0), x4: r3((tmX[t] || {}).x4 || 0) }); delete teams[t].last4;
   });
   return { lg: L, teams, players };
 }
