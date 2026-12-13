@@ -1635,7 +1635,7 @@ function mineHtml(){
   var h='<h3>My bets</h3>'+tabs+blurb+'<div class="facts"><span>Record <b>'+w+'-'+(D.length-w)+'</b></span><span>Hit <b>'+(D.length?Math.round(100*w/D.length)+'%':'—')+'</b></span><span>Model said <b>'+(np?Math.round(100*ap/np)+'%':'—')+'</b></span><span>1u bets <b>'+(u>=0?'+':'')+u.toFixed(1)+' u</b></span></div><div class="list" style="margin-top:8px">';
   h+=M.slice().reverse().map(function(x){var i=all.indexOf(x);
     return '<div class="card bcard"><div class="teams">'+esc(x.pick)+'</div>'+(x.legs?'<ul class="pts" style="margin:4px 0">'+x.legs.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+'<div class="src">'+esc(x.game||'')+' · '+fo(x.odds)+' · '+(x.p!=null?'model '+(x.p*100).toFixed(1)+'%'+(x.partial?' (priced legs only)':''):'no model chance')+'</div>'+liveHtml(x)+mineWhyHtml(x)+(x.score?'<div class="src">Final '+esc(x.score)+'</div>':'')+
-      '<div class="facts">'+(x.res?'<span>Result <b>'+(x.res==='W'?'Won':x.res==='L'?'Lost':'Push')+'</b></span>':(x.type==='prop'||x.type==='manual'||x.type==='parlay'||x.type==='rprop'?'<button class="btn" data-act="mres" data-i="'+i+'" data-r="W">Won</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="L">Lost</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="P">Push</button>':'<span>Waiting for the game to end</span>'))+'<button class="btn" data-act="mydel" data-i="'+i+'">Remove</button></div></div>';
+      '<div class="facts">'+(x.res?'<span>Result <b>'+(x.res==='W'?'Won':x.res==='L'?'Lost':'Push')+'</b></span>':(x.type==='prop'||x.type==='manual'||(x.type==='parlay'&&!(x.builder&&!(x.manual&&x.manual.length)))||(x.type==='rprop'&&!x.rec)?'<button class="btn" data-act="mres" data-i="'+i+'" data-r="W">Won</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="L">Lost</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="P">Push</button>':'<span>Waiting for the game to end</span>'))+'<button class="btn" data-act="mydel" data-i="'+i+'">Remove</button></div></div>';
   }).join('')+'</div>';
   return h;
 }
@@ -1739,7 +1739,7 @@ function liveHtml(x){
 function gradeMine(){
   var ch=false;
   S.mine.forEach(function(x){
-    if(x.res||x.type==='prop'||x.type==='manual'||x.type==='parlay'||x.type==='rprop')return;var g=find(x.gid);if(!g||kind(g)!=='final'||g.sa==null)return;
+    if(x.res||x.type==='prop'||x.type==='manual'||x.type==='parlay'||x.type==='rprop')return;var g=find(x.gid)||(typeof FIN416!=='undefined'&&FIN416[x.gid])||null;if(!g||kind(g)!=='final'||g.sa==null)return;
     var mh=g.sh-g.sa,r=null;
     if(x.type==='ml')r=mh===0?'P':((x.side==='h')===(mh>0)?'W':'L');
     else if(x.type==='sp'){var tm=x.side==='h'?mh:-mh,v=tm+x.line;r=v===0?'P':v>0?'W':'L'}
@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v415, Dec 13';
+var BUILD='v416, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -4053,7 +4053,7 @@ function builderSave(){
   var od=parseFloat(String(S.bo).replace(/[−–]/g,'-')),st=parseFloat(S.bs)||null;
   var hasO=Math.abs(od)>=100;if(!hasO){od=null;st=null}
   var NBK={Points:['pts','Points'],Rebounds:['reb','Rebounds'],Assists:['ast','Assists'],Threes:['tpm','Threes']};
-  var ent={id:String(Date.now())+Math.floor(Math.random()*1000),at:Date.now(),type:'parlay',builder:true,lg:'mixed',side:null,line:null,odds:od,oddsGiven:hasO,stake:st,p:slipProb(),partial:false,legs:[],pick:n+'-leg parlay',game:'',res:null,legD:[],glegs:[],manual:[],games:[],whyLegs:[]};
+  var ent={id:String(Date.now())+Math.floor(Math.random()*1000),at:Date.now(),type:'parlay',builder:true,lg:'mixed',side:null,line:null,odds:od,oddsGiven:hasO,stake:st,p:slipProb(),partial:false,legs:[],pick:n===1?(legs[0].kind==='game'?legs[0].pick:(legs[0].name||'')+(legs[0].mk?' '+legs[0].mk:'')):n+'-leg parlay',game:'',res:null,legD:[],glegs:[],manual:[],games:[],whyLegs:[]};
   legs.forEach(function(l){
     ent.legs.push(l.kind==='game'?l.pick+' ('+l.mk+')':l.name+' '+l.mk+' ('+pc(l.p)+'%)');
     if(l.gid&&ent.games.indexOf(l.gid)<0)ent.games.push(l.gid);
@@ -5038,7 +5038,7 @@ function bStates(x){
   var out=[];
   (x.legD||[]).forEach(function(l){var s=legState(l,x.games||[]);out.push({t:l.n+' '+l.thr+'+ '+l.stat.toLowerCase(),st:s.st,cur:s.cur,thr:l.thr})});
   (x.glegs||[]).forEach(function(l){
-    var g=find(l.gid),ps=g&&g.sa!=null?pickState(g,{t:l.t,side:l.side,num:l.num,over:l.over}):null,fin=g&&kind(g)==='final',st;
+    var g=find(l.gid)||(typeof FIN416!=='undefined'&&FIN416[l.gid])||null,ps=g&&g.sa!=null?pickState(g,{t:l.t,side:l.side,num:l.num,over:l.over}):null,fin=g&&kind(g)==='final',st;
     if(!g)st='none';else if(kind(g)==='up')st='wait';else if(ps&&fin)st=ps.txt==='Hit'?'hit':ps.txt==='Missed'?'miss':'push';else st='live';
     var sc=g&&g.sa!=null&&kind(g)!=='up'?g.a+' '+g.sa+', '+g.h+' '+g.sh+(fin?' (final)':' (live)'):(g&&kind(g)==='up'?g.a+' @ '+g.h+', '+gTime(g):'');
     out.push({t:l.pick,st:st,txt:ps?ps.txt:'',score:sc});
@@ -26254,10 +26254,10 @@ var MB414=0;
       /* the slip being built */
       var sl='';
       if(S.slip&&S.slip.length){
-        sl='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Slip you are building</b><span class="src">'+S.slip.length+' pick'+(S.slip.length===1?'':'s')+' · not tracked yet</span></div>'+
+        sl='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Slip you are building</b><span class="src">'+S.slip.length+' pick'+(S.slip.length===1?'':'s')+' · each one tracked</span></div>'+
           S.slip.map(function(l){var t=l.kind==='game'?l.pick:(l.name||'')+(l.mk?' '+l.mk:'');return '<div style="border-top:1px solid var(--line);padding:7px 0">'+esc(t||l.pick||'')+'</div>'}).join('')+
-          '<p class="src" style="margin:6px 0 0">+ Slip and + Add put picks here to build a parlay. Track it and it moves to the list below, where it is followed and graded.</p>'+
-          '<div style="margin-top:8px"><button class="btn primary" data-act="slipopen">Open the slip to track it</button></div></div>';
+          '<p class="src" style="margin:6px 0 0">Each pick here is already tracked on its own and graded on the final (see the list below). Track the whole slip to also follow it as a parlay.</p>'+
+          '<div style="margin-top:8px"><button class="btn primary" data-act="slipopen">Open the slip to track it as a parlay</button></div></div>';
       }
       var tk=tc0(),ap=list('app'),own=list('slip');
       var app='<h3>From the app</h3>';
@@ -26312,6 +26312,84 @@ S.bbt=S.bbt||'all';
     return h;
   };
 })();
+
+
+/* v416 (user: "Only props can be tracked. Should that be available for the games and over under too? When I add them to
+   the slip that should be tracked so if it hits I will know and not have to manually select it"):
+   - Adding any pick to the slip (+ Slip / + Add: spreads, winners, totals, props) now tracks it on its own right away,
+     in My bets > From the app, graded automatically on the final. Taking it off the slip stops tracking it (unless it
+     is already graded). Tracking the whole slip also follows it as a parlay; a one-pick slip is not saved twice.
+   - Bets the app grades by itself no longer show Won / Lost / Push buttons (those stay for hand-entered bets), and a
+     one-pick slip is named for its pick instead of "1-leg parlay".
+   - Games that have dropped out of the app's list are still graded: their final score is read from ESPN's scoreboard
+     for that day (FIN416, saved on the phone). */
+var FIN416={};try{FIN416=JSON.parse(localStorage.getItem('hb.fin416')||'{}')||{}}catch(e){FIN416={}}
+var SYNC416={off:0};
+function single416(leg){
+  var keep={slip:S.slip,bo:S.bo,bs:S.bs,tab:S.tab,sheet:S.sheet,bb:S.bb,bmsg:S.bmsg},n0=S.mine.length,ss=saveSlip,rs=renderSheet;
+  saveSlip=function(){};renderSheet=function(){};
+  S.slip=[leg];S.bo='';S.bs='';
+  try{builderSave()}catch(e){}
+  finally{saveSlip=ss;renderSheet=rs;S.slip=keep.slip;S.bo=keep.bo;S.bs=keep.bs;S.tab=keep.tab;S.sheet=keep.sheet;S.bb=keep.bb;S.bmsg=keep.bmsg}
+  if(S.mine.length>n0){var e=S.mine[S.mine.length-1];e.slipKey=leg.key;e.legKey416=leg.key;e.auto416=1;saveMine();return e}
+  return null;
+}
+function sync416(){
+  if(SYNC416.off)return;
+  try{
+    var keys={};(S.slip||[]).forEach(function(l){keys[l.key]=1});
+    (S.slip||[]).forEach(function(l){if(S.mine.some(function(x){return x.slipKey===l.key}))return;var same=S.mine.filter(function(x){return !x.res&&x.legKey416===l.key})[0];if(same){same.slipKey=l.key;saveMine()}else single416(l)});
+    var n=S.mine.length;S.mine=S.mine.filter(function(x){return !(x.slipKey&&!x.res&&!keys[x.slipKey])});
+    if(S.mine.length!==n)saveMine();
+  }catch(e){}
+}
+(function(){
+  var ss0=saveSlip;
+  saveSlip=function(){var r=ss0.apply(this,arguments);sync416();return r};
+  var bs0=builderSave;
+  builderSave=function(){
+    var legs=(S.slip||[]).slice();if(!legs.length)return bs0.apply(this,arguments);
+    var detach=function(){S.mine.forEach(function(x){if(x.slipKey&&legs.some(function(l){return l.key===x.slipKey}))delete x.slipKey});saveMine()};
+    SYNC416.off=1;
+    try{
+      if(legs.length===1&&S.mine.some(function(x){return x.slipKey===legs[0].key})){
+        detach();S.slip=[];saveSlip();S.bo='';S.bmsg='';S.bb=null;S.tab='picks';S.sheet=null;renderSheet();try{trackBets()}catch(e){}render();return;
+      }
+      detach();return bs0.apply(this,arguments);
+    }finally{SYNC416.off=0}
+  };
+  /* one-pick slips saved before this version */
+  try{var ch=false;S.mine.forEach(function(x){if(x.builder&&x.legs&&x.legs.length===1&&/^1-leg parlay$/.test(x.pick)){x.pick=String(x.legs[0]).replace(/\s*\([^)]*\)\s*$/,'');ch=true}});if(ch)saveMine()}catch(e){}
+  setTimeout(sync416,4000);
+})();
+/* final scores for tracked bets whose games are no longer in the app's list */
+var BF416={busy:0};
+function bf416(){
+  if(BF416.busy||typeof fetch!=='function'||window.claude)return;
+  var now=Date.now(),Q={},want={};
+  var add=function(gid){
+    if(!gid||find(gid)||FIN416[gid])return;
+    var p=String(gid).split(':'),lg=p[0],iso=p.slice(2).join(':');if(!ESPN[lg])return;
+    var t=Date.parse(iso);if(!isFinite(t)||t>now-3*36e5||t<now-60*864e5)return;
+    var d='';try{d=new Date(t).toLocaleDateString('en-CA',{timeZone:'America/New_York'}).replace(/-/g,'')}catch(e){return}
+    (Q[lg+'|'+d]=Q[lg+'|'+d]||[]).push(gid);want[gid]=1;
+  };
+  (S.mine||[]).forEach(function(x){if(x.res)return;if(x.gid&&/^(ml|sp|tot)$/.test(x.type))add(x.gid);(x.glegs||[]).forEach(function(l){add(l.gid)})});
+  var keys=Object.keys(Q).slice(0,10);if(!keys.length)return;BF416.busy=1;var got=0;
+  Promise.all(keys.map(function(k){
+    var p=k.split('|'),lg=p[0],q=lg==='ncaafb'?'&groups=80&limit=300':lg==='ncaamb'?'&groups=50&limit=300':'&limit=200';
+    return fetch('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[lg]+'/scoreboard?dates='+p[1]+q).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(!j||!j.events)return;var G=[];try{G=espnNorm(lg,j.events)}catch(e){G=[]}
+      G.forEach(function(g){if(want[g.id]&&g.status==='closed'&&g.sa!=null&&g.sh!=null){FIN416[g.id]=g;got++}});
+    }).catch(function(){});
+  })).then(function(){
+    BF416.busy=0;if(!got)return;
+    try{var keep={};(S.mine||[]).forEach(function(x){if(x.gid)keep[x.gid]=1;(x.glegs||[]).forEach(function(l){keep[l.gid]=1})});Object.keys(FIN416).forEach(function(k){if(!keep[k])delete FIN416[k]});localStorage.setItem('hb.fin416',JSON.stringify(FIN416))}catch(e){}
+    try{gradeMine()}catch(e){}try{var ch=false;S.mine.forEach(function(x){if(x.builder&&!x.res){var r=bSettle(x);if(r){x.res=r;ch=true}}});if(ch)saveMine()}catch(e){}
+    try{if(!S.sheet)render()}catch(e){}
+  });
+}
+setTimeout(bf416,20000);setInterval(function(){try{if(!document.hidden)bf416()}catch(e){}},30*60000);
 
 })();
 
