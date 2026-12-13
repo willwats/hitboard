@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v414, Dec 13';
+var BUILD='v415, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26266,6 +26266,50 @@ var MB414=0;
       var yours='<h3>Your own bets</h3><p class="src" style="margin:0 0 6px">Slips you scan or enter by hand.</p>'+add+(own||'');
       return head+app+yours+body;
     }catch(e){return h}
+  };
+})();
+
+
+/* v415 (user: "add a spread, money line and total filter" to Best bets): under Game lines, Spread / Moneyline / Total
+   buttons list that pick for every game of the day and sport, ranked by grade, with + Add on each; bets that are on
+   the Best bets card are marked. Only card bets count in the Best bets record. */
+S.bbt=S.bbt||'all';
+(function(){
+  var v0=vBest328;
+  vBest328=function(){
+    var only=S.bbk||'all';
+    if(only!=='game')return v0.apply(this,arguments);
+    var cardK={},p0=pick377;
+    pick377=function(){var r=p0.apply(this,arguments);try{(r.card||[]).forEach(function(x){cardK[x.gid+'|'+x.pick]=1})}catch(e){}return r};
+    var h;try{h=v0.apply(this,arguments)}finally{pick377=p0}
+    try{
+      var cur=S.bbt||'all',TY=[['all','All'],['sp','Spread'],['ml','Moneyline'],['tot','Total']];
+      var chips='<div class="chips" role="group" aria-label="Bet type">'+TY.map(function(m){return '<button class="chip" data-act="set" data-k="bbt" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
+      var c1=h.indexOf('data-k="bbk"');
+      if(c1>=0){var c2=h.indexOf('</div>',c1)+6;h=h.slice(0,c2)+chips+h.slice(c2)}
+      if(cur==='all')return h;
+      var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),k0=dayKey(now);
+      var lgs=LG.filter(function(l){return !S.gs||S.gs==='all'||S.gs===l[0]});
+      var up=[];lgs.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){if(kind(g)==='up')up.push(g)})});
+      up=up.filter(function(g){return sel==='today'?dayKey(g.start)===k0:sel==='tomorrow'?dayKey(g.start)===dayKey(now+864e5):g.start<now+7*864e5});
+      var L=[],pend=0,none=0;
+      up.forEach(function(g){
+        var d=ddCached(g);if(d===undefined){pend++;return}
+        var m=d&&d.mk&&d.mk.filter(function(x){return x.t===cur})[0];
+        if(!m||m.score==null){none++;return}
+        try{L.push(bbGame328(g,d,m))}catch(e){}
+      });
+      var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||conf374(c)-conf374(a)||c.sum-a.sum||a.g.start-c.g.start};L.sort(by);
+      var nm={sp:'spread',ml:'moneyline',tot:'total'}[cur];
+      var body='<h3 style="margin:8px 0 4px">Every '+nm+' pick</h3><p class="src" style="margin:0 0 8px">Hitboard’s '+nm+' pick for each game, best grade first. ★ marks a bet that is on the Best bets card; only those count in the record. Tap a bet’s game for the full breakdown before you bet.</p>';
+      if(L.length)body+=L.map(function(it){var on=cardK[it.gid+'|'+it.pick];return (on?'<div class="src" style="margin:0 0 2px 2px;color:var(--good,#5bd08a)"><b>★ On the Best bets card</b></div>':'')+bbCard328(it)}).join('');
+      else if(!pend)body+='<div class="card empty">No '+nm+' picks for these games'+(none?' (no line posted yet)':'')+'. Try Tomorrow, This week or another sport.</div>';
+      if(pend)body+='<p class="src" style="margin:4px 0 8px">Grading '+pend+' more game'+(pend>1?'s':'')+'…</p>';
+      var s1=h.indexOf('<h3 style="margin:8px 0 4px">'),s2=h.indexOf('<p class="src" style="margin:10px 0 0">',s1);
+      if(s1>=0&&s2>s1)h=h.slice(0,s1)+body+h.slice(s2);
+      if(pend)try{retry293('best',pend)}catch(e){}
+    }catch(e){}
+    return h;
   };
 })();
 
