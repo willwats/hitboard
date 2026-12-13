@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v406, Dec 12';
+var BUILD='v407, Dec 12';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -4250,9 +4250,11 @@ function espnNorm(lg,events){
     var clk=state==='in'?(st.shortDetail&&/half|end/i.test(st.shortDetail)?st.shortDetail:(e.status.displayClock||null)):null;
     if(lg==='mlb')clk=state==='in'?(st.shortDetail||null):null;
     var rr=(row(lg,status,e.date,aw.team.abbreviation,hm.team.abbreviation,aw.team.displayName||aw.team.abbreviation,hm.team.displayName||hm.team.abbreviation,sc(aw),sc(hm),null,null,clk,state==='in'?e.status.period:null,title,e.id));
+    try{S.tmNm=S.tmNm||{};[aw,hm].forEach(function(x){var t=x.team;if(t&&t.displayName)S.tmNm[t.displayName]={l:t.location||'',n:t.name||'',c:/^ncaa/.test(lg)}})}catch(e4){}
     try{rr.aid=aw.team.id;rr.hid=hm.team.id;S.tmIdMap=S.tmIdMap||{};S.tmIdMap[lg+'|'+rr.a]=aw.team.id;S.tmIdMap[lg+'|'+rr.h]=hm.team.id}catch(e3){}
     try{var dk=parseDK(c.odds,rawA,rawH);if(dk)rr.dk=dk}catch(e2){}
     var vn=c.venue;if(vn)rr.ven={n:vn.fullName||'',c:(vn.address&&vn.address.city)||'',s:(vn.address&&vn.address.state)||'',i:!!vn.indoor};
+    if(c.neutralSite)rr.neutral=true;
     if(lg==='mlb'){var pp=function(x){var q=x&&x.probables&&x.probables[0];return q&&q.athlete&&(q.athlete.displayName||q.athlete.fullName)||null};rr.pit={a:pp(aw),h:pp(hm)}}
     if(lg==='nhl'){try{var pg=function(x){var L=x&&x.probables||[],q=L.filter(function(z){return z&&z.athlete&&(!z.position||/G/i.test((z.position&&z.position.abbreviation)||z.name||'G'))})[0];return q&&q.athlete&&(q.athlete.displayName||q.athlete.fullName)||null},ga=pg(aw),gh=pg(hm);if(ga||gh)rr.gkp={a:ga,h:gh}}catch(eg){}}
     out.push(rr);
@@ -6791,6 +6793,7 @@ function gwMlExtra(g,b,C,T){
     P.push('<p><b>How the upset happens.</b> '+esc(on)+'’s best unit is '+bestO.n+' ('+ordn(bestO.r)+' of '+N+', '+bestO.v+') and '+esc(nm)+'’s softest is '+worstP.n+' ('+ordn(worstP.r)+', '+worstP.v+'). A bad turnover night, a key injury or a hot opposing player is how a moneyline pick loses, and the model cannot see those in advance.</p>');
   }
   var home=side==='h';
+  if(g.neutral)P.push('<p><b>Neutral site.</b> Neither team is at home, so the model gives no home edge.</p>');else
   P.push('<p><b>Home edge.</b> '+esc(home?nm:on)+' are at home, which the model values at about '+(T&&T.he!=null?T.he+' '+(g.lg==='nhl'?'goal':'points'):'a small edge')+'. '+(home?'That helps this pick.':'That works against this pick, so the road team needs to be clearly better to be the model’s choice.')+'</p>');
   return P.join('');
 }
@@ -13973,7 +13976,7 @@ function seasonGrade(g){
   var d=S.seasX[expSeasonKey(g)];
   if(!d||!d.t){seasonQueue(g);return null}
   var ra=sgRate(d.a&&d.a.L),rh=sgRate(d.h&&d.h.L);if(ra==null||rh==null)return {none:true};
-  var lg=g.lg,M=rh-ra+(SG_HFA[lg]||0),sd=SG_SD[lg]||12,ph=phi(M/sd),side=ph>=.5?'h':'a',p=Math.max(ph,1-ph);
+  var lg=g.lg,M=rh-ra+(g.neutral?0:(SG_HFA[lg]||0)),sd=SG_SD[lg]||12,ph=phi(M/sd),side=ph>=.5?'h':'a',p=Math.max(ph,1-ph);
   var sum=Math.min(22,(p-.5)*100),out={side:side,M:M,sd:sd,ml:{l:grLetter(sum),sum:sum,pick:(side==='h'?shortNm(g,'h'):shortNm(g,'a'))+' to win',sg:1}};
   try{var m=pickModel(g);if(m&&m.ln&&m.ln.pts!=null&&m.mk!=null){var pc=phi((M-m.mk)/(sd*.95)),cs=pc>=.5?'h':'a',pp=Math.max(pc,1-pc),su=Math.min(22,(pp-.5)*100*.9);out.sp={l:grLetter(su),sum:su,pick:(cs==='h'?shortNm(g,'h'):shortNm(g,'a'))+' covers',sg:1,side:cs}}}catch(e){}
   return out;
@@ -15259,7 +15262,7 @@ feedSheet=function(g){
     var hd=h.indexOf('</button></div>');var head=hd>=0&&hd<p0?h.slice(0,hd+15):h.slice(0,0);
     var body=h.slice(p0),k=kind(g);
     var live='';
-    try{if(k!=='up'){var c=gbxCall(g)||'',pl=gbxPlayersHtml(g)||'';if(c||pl)live='<div class="card" style="margin:10px 0">'+c+(pl?'<div style="margin:6px 0 4px" class="src"><b>Player stats</b></div>'+pl:'')+'</div>'}}catch(e){}
+    try{if(k!=='up'){var c=gbxCall(g)||'',pl=gbxPlayersHtml(g)||'',l7='';try{l7=live407(g)}catch(e7){}if(c||pl||l7)live='<div class="card" style="margin:10px 0">'+l7+c+(pl?'<div style="margin:10px 0 4px" class="src"><b>Player stats this game</b></div>'+pl:'')+'</div>'}}catch(e){}
     var H=function(n,t){return '<h2 style="margin:22px 0 8px;font-size:19px">'+n+' · '+t+'</h2>'};
     var used={},take=function(t){var s=sec185(body,t);if(s)used[t]=1;return s};
     var pred=take('Prediction'),picks=take('Picks for this game'),hold=take('Does the pick hold up?');
@@ -18749,7 +18752,7 @@ function pred282Html(g){
   if(e&&e.form)e.form.filter(function(t){return t.indexOf(nm(win))>=0||(win==='h'?(g.hn||''):(g.an||'')).split(' ').some(function(w){return w.length>4&&t.indexOf(w)>=0})}).slice(0,1).forEach(function(t){W.push(t)});
   if(W.length<3&&e&&e.form)e.form.filter(function(t){return t.indexOf(nm(win))>=0&&W.indexOf(t)<0}).slice(0,3-W.length).forEach(function(t){W.push(t)});
   if(W.length<3&&e&&e.why&&e.win===win)e.why.slice(0,3-W.length).forEach(function(t){if(W.indexOf(t)<0)W.push(t)});
-  if(win==='h'&&W.length<4)W.push('Home '+(g.lg==='nhl'?'ice':g.lg==='nba'||g.lg==='ncaamb'?'court':'field')+': the '+nm(win)+' are at home, which is worth '+({nfl:'about 2 points',ncaafb:'about 2.5 points',nba:'about 2.5 points',ncaamb:'about 3.5 points',nhl:'a few percentage points of win chance'})[g.lg]+'.');
+  if(win==='h'&&!g.neutral&&W.length<4)W.push('Home '+(g.lg==='nhl'?'ice':g.lg==='nba'||g.lg==='ncaamb'?'court':'field')+': the '+nm(win)+' are at home, which is worth '+({nfl:'about 2 points',ncaafb:'about 2.5 points',nba:'about 2.5 points',ncaamb:'about 3.5 points',nhl:'a few percentage points of win chance'})[g.lg]+'.');
   if(X&&pw!=null&&pw<.58)W.push('This is close: the '+nm(win)+' win only '+pct(pw)+'% of simulated games, so treat it as a lean.');
   if(!W.length)W.push('The team numbers and the betting market both point to the '+nm(win)+', but there is no single big mismatch, so this is closer than the score suggests.');
   h+='<div class="dd-h" style="font-size:15px;margin-top:10px">Why the '+esc(nm(win))+' should win</div><ul class="pts" style="margin:4px 0 0">'+W.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>';
@@ -18906,7 +18909,7 @@ function why284(g,d,X,e){
   if(e&&e.win===win)(e.why||[]).slice(0,2).forEach(function(t){W.push(esc(t))});
   if(e&&e.form)e.form.filter(function(t){return t.indexOf(nm(win))>=0}).slice(0,1).forEach(function(t){W.push(esc(t))});
   if(oML)(oML.plus||[]).filter(function(t){return !/break even|expert|Weather|projected total/i.test(t)}).slice(0,2).forEach(function(t){W.push(esc(t))});
-  if(win==='h')W.push('Home '+(g.lg==='nhl'?'ice':/nba|ncaamb/.test(g.lg)?'court':'field')+' is worth '+({nfl:'about 2 points',ncaafb:'about 2.5 points',nba:'about 2.5 points',ncaamb:'about 3.5 points',nhl:'a few points of win chance'})[g.lg]+'.');
+  if(win==='h'&&!g.neutral)W.push('Home '+(g.lg==='nhl'?'ice':/nba|ncaamb/.test(g.lg)?'court':'field')+' is worth '+({nfl:'about 2 points',ncaafb:'about 2.5 points',nba:'about 2.5 points',ncaamb:'about 3.5 points',nhl:'a few points of win chance'})[g.lg]+'.');
   var pw=oML&&oML.p!=null?oML.p:(X?(win==='h'?X.wh:X.wa)/X.N:null);
   if(pw!=null&&pw<.58)W.push('It is close: Hitboard gives the '+esc(nm(win))+' '+Math.round(pw*100)+'%, so treat it as a lean.');
   h+=sub284('Why the '+esc(nm(win))+' should win')+ul284(u284(W).slice(0,5));
@@ -21648,7 +21651,8 @@ function simBuilt318(g,X){
       /* (2) score ranges and the note on chances, after the total line */
       var O=X.O,N=X.N,q=function(arr){var a=Array.prototype.slice.call(arr).sort(function(x,y){return x-y});return [a[Math.floor(N*.25)],a[Math.floor(N*.75)]]};
       var ra=q(O.a),rh=q(O.h),na=nick282(g,'a'),nh=nick282(g,'h');
-      var extra='<div style="margin-top:6px">Likely scores (middle half of games): <b>'+esc(na)+' '+ra[0]+'–'+ra[1]+'</b> · <b>'+esc(nh)+' '+rh[0]+'–'+rh[1]+'</b></div>'+
+      var un=g.lg==='nhl'?' goals':' points';
+      var extra='<div style="margin-top:6px">Each team’s usual range (the middle half of the 10,000 games): <b>'+esc(na)+' '+ra[0]+' to '+ra[1]+un+'</b> · <b>'+esc(nh)+' '+rh[0]+' to '+rh[1]+un+'</b>. The predicted score above is the single most likely final.</div>'+
         '<div class="src" style="margin-top:4px">These are the raw results of the simulated games. Hitboard’s chance for a spread or total pick is smaller, because past results show edges against the line come out about half as big as they look.</div>';
       var mc=h.indexOf('<div class="src" style="margin-top:4px">Most common result:');
       if(mc>=0){var me=h.indexOf('</div>',mc)+6;h=h.slice(0,mc)+extra+h.slice(me)}
@@ -25773,6 +25777,122 @@ function rev406Form(g){
     return la.apply(this,arguments);
   };
 })();
+
+
+/* v407 (user, Dec 12, Army–Navy): neutral sites, this game's stats at the top once it starts, picks logged on GitHub.
+   - Neutral sites: ESPN's neutralSite flag now reaches the game (g.neutral), so bowls, Army–Navy, the NBA Cup final and
+     other neutral games get no home edge anywhere in the score, the simulation or the reasons.
+   - Team names: nicknames come from ESPN's own team name ("Black Knights", "Trail Blazers", "Red Wings"), not the last word,
+     and college teams go by their school ("Army", "Navy", "Ohio State"), since nicknames repeat across schools.
+   - Live and final games: the top card shows the score, the quarter-by-quarter line, both teams' stats for this game and
+     each player's line for this game only (the season averages stay in the pre-game sections).
+   - Picks: GitHub's nightly job opens the app three times a day and saves every pick it logs for upcoming games in all
+     sports (picks_log.json on the data branch). The app adds any it missed to the record, so a pick is graded even if the
+     phone app was not opened before the game. */
+(function(){
+  /* neutral site: no home edge in the scoring averages */
+  var ft0=feedTeams;
+  feedTeams=function(g){
+    var r=ft0.apply(this,arguments);
+    if(r&&g&&g.neutral&&r.he){var c={};for(var k in r)c[k]=r[k];c.he=0;return c}
+    return r;
+  };
+  /* team names */
+  var dn0=ddNick;
+  ddNick=function(n){
+    var m=S.tmNm&&S.tmNm[String(n||'').trim()];
+    if(m){if(m.c&&m.l)return m.l;if(m.n)return m.n}
+    return dn0(n);
+  };
+})();
+/* college teams named by school read "Army", not "the Army" */
+function th407(g,h){
+  if(!g||!/^ncaa/.test(g.lg)||!h)return h;
+  [nick282(g,'a'),nick282(g,'h')].forEach(function(n){
+    if(!n||n.length<3)return;var q=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    h=h.replace(new RegExp('\\b([Tt])he ('+q+')(?=[\\s’\'.,:;!?)<])','g'),'$2');
+  });
+  return h;
+}
+(function(){var fs0=feedSheet;feedSheet=function(g){var h=fs0.apply(this,arguments);try{h=th407(g,h)}catch(e){}return h}})();
+
+/* this game's stats at the top of a live or finished game */
+var LIVE407={
+  fb:[['totalYards','Total yards'],['netPassingYards','Passing yards'],['completionAttempts','Completions','eff'],['rushingYards','Rushing yards'],['rushingAttempts','Carries'],['yardsPerRushAttempt','Yards a carry'],['firstDowns','First downs'],['thirdDownEff','Third downs','eff'],['fourthDownEff','Fourth downs','eff'],['turnovers','Turnovers','n',1],['totalPenaltiesYards','Penalties','first',1],['possessionTime','Possession','time']],
+  bb:[['fieldGoalsMade-fieldGoalsAttempted','Field goals','eff'],['threePointFieldGoalsMade-threePointFieldGoalsAttempted','Threes','eff'],['freeThrowsMade-freeThrowsAttempted','Free throws','eff'],['totalRebounds','Rebounds'],['offensiveRebounds','Offensive rebounds'],['assists','Assists'],['turnovers','Turnovers','n',1],['steals','Steals'],['blocks','Blocks'],['pointsInPaint','Points in the paint'],['fastBreakPoints','Fast-break points'],['largestLead','Largest lead']],
+  hk:[['shotsTotal','Shots'],['powerPlayGoals','Power-play goals'],['powerPlayOpportunities','Power plays'],['faceoffPercent','Faceoffs won %'],['hits','Hits'],['blockedShots','Blocked shots'],['takeaways','Takeaways'],['giveaways','Giveaways','n',1],['penaltyMinutes','Penalty minutes','n',1]]
+};
+function live407Val(v,t){
+  v=String(v==null?'':v);
+  if(t==='eff'){var m=v.match(/^(\d+)\s*[-\/]\s*(\d+)$/);return m&&+m[2]?+m[1]/+m[2]:null}
+  if(t==='first'){var f=parseFloat(v);return isFinite(f)?f:null}
+  if(t==='time'){var c=v.match(/^(\d+):(\d+)$/);return c?+c[1]+c[2]/60:null}
+  var n=parseFloat(v);return isFinite(n)?n:null;
+}
+function live407(g){
+  var k=kind(g);if(k==='up'||g.lg==='mlb')return '';
+  var o=S.gbx&&S.gbx[g.id],j=o&&o.j,comp=j&&j.header&&j.header.competitions&&j.header.competitions[0];
+  var sa=g.sa,sh=g.sh,det=k==='final'?'Final':((g.q?periodLabel(g.lg,g.q)+' ':'')+(g.clock||'')).trim();
+  var CA=null,CH=null;
+  if(comp&&comp.competitors){
+    comp.competitors.forEach(function(c){if(c.homeAway==='home')CH=c;else CA=c});
+    var va=CA&&parseInt(CA.score,10),vh=CH&&parseInt(CH.score,10);if(isFinite(va)&&isFinite(vh)){sa=va;sh=vh}
+    var st=comp.status&&comp.status.type;if(st&&st.shortDetail)det=st.shortDetail;
+  }
+  if(sa==null||sh==null)return '';
+  var na=nick282(g,'a'),nh=nick282(g,'h'),w=sh>=sa?'h':'a',N=function(s){return s==='h'?nh:na};
+  var h='<div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">'+(k==='final'?'Final score':'Live · '+esc(det||'in progress'))+'</div>';
+  h+='<div style="font-size:21px;font-weight:800">'+esc(N(w))+' '+(w==='h'?sh:sa)+', '+esc(N(w==='h'?'a':'h'))+' '+(w==='h'?sa:sh)+'</div>';
+  var s=S.snap&&S.snap[g.id];
+  if(s&&s.pa!=null&&s.ph!=null){var pw=s.ph>=s.pa?'h':'a';h+='<div class="src" style="margin-top:2px">Hitboard had '+esc(N(pw))+' '+Math.round(pw==='h'?s.ph:s.pa)+', '+esc(N(pw==='h'?'a':'h'))+' '+Math.round(pw==='h'?s.pa:s.ph)+' before the game.</div>'}
+  /* line score */
+  if(CA&&CH&&CA.linescores&&CA.linescores.length){
+    var L=CA.linescores.map(function(x,i){return {l:periodLabel(g.lg,i+1),a:x.displayValue,h:(CH.linescores[i]||{}).displayValue}});
+    h+='<div class="tblwrap" style="margin-top:8px"><table><thead><tr><th></th>'+L.map(function(x){return '<th>'+esc(x.l)+'</th>'}).join('')+'<th>T</th></tr></thead><tbody>'+
+      [['a',sa],['h',sh]].map(function(r){return '<tr><td><b>'+esc(N(r[0]))+'</b></td>'+L.map(function(x){return '<td>'+esc(x[r[0]]==null?'':String(x[r[0]]))+'</td>'}).join('')+'<td><b>'+r[1]+'</b></td></tr>'}).join('')+'</tbody></table></div>';
+  }
+  /* team stats for this game */
+  var bt=j&&j.boxscore&&j.boxscore.teams,rows='';
+  if(bt&&bt.length===2){
+    var ta=bt.filter(function(x){return x.homeAway==='away'})[0]||bt[0],tb=bt.filter(function(x){return x.homeAway==='home'})[0]||bt[1];
+    var mp=function(t){var m={};(t.statistics||[]).forEach(function(x){m[x.name]=x.displayValue});return m},ma=mp(ta),mh=mp(tb);
+    var W=/nfl|ncaafb/.test(g.lg)?LIVE407.fb:/nba|ncaamb/.test(g.lg)?LIVE407.bb:g.lg==='nhl'?LIVE407.hk:[];
+    W.forEach(function(x){
+      var a=ma[x[0]],b=mh[x[0]];if(a==null||b==null||a===''||b==='')return;
+      var pa=live407Val(a,x[2]),pb=live407Val(b,x[2]),ba=false,bb=false;
+      if(pa!=null&&pb!=null&&pa!==pb){var aBetter=x[3]?pa<pb:pa>pb;ba=aBetter;bb=!aBetter}
+      rows+='<tr><td>'+esc(x[1])+'</td><td>'+(ba?'<b>'+esc(a)+'</b>':esc(a))+'</td><td>'+(bb?'<b>'+esc(b)+'</b>':esc(b))+'</td></tr>';
+    });
+  }
+  if(rows)h+='<div style="margin:10px 0 4px" class="src"><b>Team stats this game</b></div><div class="tblwrap"><table><thead><tr><th></th><th>'+esc(na)+'</th><th>'+esc(nh)+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  else if(o&&o.st==='load')h+='<p class="src" style="margin:8px 0 0">Loading this game’s stats…</p>';
+  if(rows)h+='<p class="src" style="margin:4px 0 0">The better number in each row is in bold.</p>';
+  return h+'<div style="height:6px"></div>';
+}
+/* player lines for this game only, without the season averages under each one */
+gbxPlayersHtml=gbxPlayersHtml143;
+
+/* picks saved on GitHub before each game, added to the record when the phone missed them */
+var PK407={o:null,busy:0};
+function pk407Merge(){
+  var o=PK407.o;if(!o||!o.picks||!S.log||!S.feed)return 0;
+  var have={},ids={},n=0;S.log.forEach(function(x){have[x.k]=1});
+  Object.keys(S.feed).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){ids[g.id]=1})});
+  Object.keys(o.picks).forEach(function(k){
+    var x=o.picks[k];if(!x||have[k]||!x.gid||!ids[x.gid])return;
+    var c=JSON.parse(JSON.stringify(x));c.res=null;c.sv=1;S.log.push(c);n++;
+  });
+  if(n){try{saveLog()}catch(e){}try{trackPicks()}catch(e){}try{if(!S.sheet)softRender()}catch(e){}}
+  return n;
+}
+function pk407Load(){
+  if(PK407.busy||typeof fetch!=='function')return;PK407.busy=1;
+  fetch(HBD_URL333+'picks_log.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    PK407.busy=0;if(o&&o.picks){PK407.o=o;pk407Merge()}
+  }).catch(function(){PK407.busy=0});
+}
+setTimeout(pk407Load,6000);setInterval(pk407Load,60*60000);
+setInterval(function(){try{if(!document.hidden)pk407Merge()}catch(e){}},5*60000);
 
 })();
 

@@ -25,17 +25,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Previous pre-game scores
+      - name: Previous pre-game scores and picks
         run: |
           mkdir -p "$RUNNER_TEMP/prev"
           git fetch -q origin data || true
           git show origin/data:pred_nfl.json > "$RUNNER_TEMP/prev/pred_nfl.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/pred_nfl.json"
+          git show origin/data:picks_log.json > "$RUNNER_TEMP/prev/picks_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/picks_log.json"
       - name: Install headless browser
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cp scripts/capture-preds.mjs "$RUNNER_TEMP/pw/"
           cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.49.1 && npx playwright install --with-deps chromium
-      # Opens the app the way the phone does and saves Hitboard's pre-game score for every upcoming NFL game
+      # Opens the app the way the phone does, saves Hitboard's pre-game score for every upcoming NFL game and every pick it
+      # logs for upcoming games in all sports (so the record has them even if the phone app was not opened before the game)
       - name: Capture pre-game scores
         continue-on-error: true
         run: node "$RUNNER_TEMP/pw/capture-preds.mjs" "$GITHUB_WORKSPACE/index.html" "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev/pred_nfl.json"
@@ -43,6 +45,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           [ -f "$RUNNER_TEMP/out/pred_nfl.json" ] || cp "$RUNNER_TEMP/prev/pred_nfl.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
+          [ -f "$RUNNER_TEMP/out/picks_log.json" ] || cp "$RUNNER_TEMP/prev/picks_log.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
       - name: Build data files
         run: node --max-old-space-size=4096 scripts/build-data.mjs "$RUNNER_TEMP/out"
         env:

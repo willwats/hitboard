@@ -6,6 +6,9 @@
 //
 //   usage: node scripts/capture-preds.mjs <index.html> <out-dir> [previous pred_nfl.json] [chrome path]
 //   writes <out-dir>/pred_nfl.json  { at, games: { "AWY@HOM|YYYY-MM-DD": { a, h, pick, line, total, at } } }
+//   and    <out-dir>/picks_log.json { at, picks: { "<game id>|ml|sp|tot": <the app's own pick log entry> } } for every sport,
+//          read from the previous picks_log.json next to the previous pred_nfl.json. The phone merges these into its record,
+//          so a pick is logged and graded even if the app was not opened before the game.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +23,8 @@ const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
 
 let prev = {};
 if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
+let prevPicks = {};
+if (PREV) { try { prevPicks = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'picks_log.json'), 'utf8')).picks || {}; } catch (e) { log('capture: no previous picks file'); } }
 
 const src = fs.readFileSync(APP, 'utf8');
 if (src.split(HOOK_AT).length !== 2) throw new Error('cannot find the app closure');
@@ -40,7 +45,7 @@ const t0 = Date.now();
 while (Date.now() - t0 < 240000) { await page.waitForTimeout(1000); if (inflight === 0 && Date.now() - last > 8000) break; }
 log('capture: loaded in', Math.round((Date.now() - t0) / 1000), 's');
 
-const got = await page.evaluate(() => {
+const res = await page.evaluate(() => {
   const S = __hbEval('S'), kind = __hbEval('kind'), one = __hbEval('one295'), dd = __hbEval('ddFor'), lineFor = __hbEval('lineFor');
   const day = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
   const out = {}, now = Date.now();
@@ -52,10 +57,14 @@ const got = await page.evaluate(() => {
     let ln = null; try { ln = lineFor(g); } catch (e) {}
     out[g.a + '@' + g.h + '|' + day(g.start)] = { a: o.a, h: o.h, pick: best, line: ln && ln.sp || null, total: ln && ln.tt != null ? ln.tt : null, start: g.start, at: now };
   });
-  return out;
+  // the app logs every pick it shows for an upcoming game when it loads (trackPicks); keep the ones for games not started
+  const picks = {};
+  (S.log || []).forEach(x => { if (x && x.k && x.st > now && x.res == null) picks[x.k] = x; });
+  return { out, picks };
 });
 await browser.close();
 
+const got = res.out;
 // keep entries for games that have started; replace upcoming ones with today's numbers
 const games = {};
 const now = Date.now();
@@ -63,3 +72,10 @@ Object.keys(prev).forEach(k => { const p = prev[k]; if (p.start && p.start <= no
 Object.keys(got).forEach(k => { games[k] = got[k]; });
 fs.writeFileSync(path.join(OUT, 'pred_nfl.json'), JSON.stringify({ at: new Date().toISOString(), games }));
 log('capture: saved', Object.keys(got).length, 'upcoming games,', Object.keys(games).length, 'in all');
+
+// picks: entries for games that started in the last 10 days stay as they were before kickoff; upcoming ones are replaced
+const allPicks = {};
+Object.keys(prevPicks).forEach(k => { const p = prevPicks[k]; if (p && p.st && p.st <= now && now - p.st < 10 * 864e5) allPicks[k] = p; });
+Object.keys(res.picks).forEach(k => { allPicks[k] = res.picks[k]; });
+fs.writeFileSync(path.join(OUT, 'picks_log.json'), JSON.stringify({ at: new Date().toISOString(), picks: allPicks }));
+log('capture: saved', Object.keys(res.picks).length, 'upcoming picks,', Object.keys(allPicks).length, 'in all');
