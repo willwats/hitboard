@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v413, Dec 13';
+var BUILD='v414, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25230,7 +25230,7 @@ function agree377(it){
   return '';
 }
 function pick377(top,close,by){
-  var BAR=bar377(),R=gradeRank(BAR.l),card=[],usedG={},usedP={},seen=[],rest=[];NC377={};
+  var BAR=bar377(),R=gradeRank(BAR.l),card=[],usedG={},usedP={},seen=[],rest=[],byT={},defer=[],MAXT414=Math.max(1,Math.ceil(CAP377*.6));NC377={};
   top.concat(close).slice().sort(by).forEach(function(x){
     var key=x.gid+'|'+x.pick,why='';
     if(gradeRank(x.l)<R)why='below the '+BAR.l+' bar';
@@ -25242,9 +25242,22 @@ function pick377(top,close,by){
         else if(card.length>=CAP377)why='over the limit of '+CAP377;
       }
     }
+    /* v414 (user: NFL Best bets showed only totals): at most 3 of one bet type (spread, winner, total, props) go on the
+       card first; extra ones of that type only fill slots nothing else at the bar can take */
+    var ty=x.type==='prop'?'prop':((x.x&&x.x.t)||'game');
+    if(!why&&(byT[ty]||0)>=MAXT414){defer.push(x);return}
+    if(!why){card.push(x);usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1;byT[ty]=(byT[ty]||0)+1}
+    else{NC377[key]=why;rest.push(x)}
+  });
+  defer.forEach(function(x){
+    var key=x.gid+'|'+x.pick,why='';
+    if(usedG[x.gid])why='another bet from this game ranks higher';
+    else if(x.pn&&usedP[x.pn])why='he is already on the card';
+    else if(card.length>=CAP377)why='the card already has 3 of this bet type';
     if(!why){card.push(x);usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1}
     else{NC377[key]=why;rest.push(x)}
   });
+  card.sort(by);
   return {card:card,rest:rest,bar:BAR};
 }
 (function(){
@@ -26120,7 +26133,7 @@ function pc410Run(){
     try{
       if(h.indexOf('add385')<0)return h;/* the full form already ends with the list */
       var sl='';
-      if(S.slip&&S.slip.length){
+      if(!MB414&&S.slip&&S.slip.length){
         sl='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Your betslip</b><span class="src">'+S.slip.length+' pick'+(S.slip.length===1?'':'s')+' · not tracked yet</span></div>'+
           S.slip.map(function(l){var t=l.kind==='game'?l.pick:(l.name||'')+(l.mk?' '+l.mk:'');return '<div style="border-top:1px solid var(--line);padding:7px 0">'+esc(t||l.pick||'')+'</div>'}).join('')+
           '<div style="margin-top:8px"><button class="btn primary" data-act="slipopen">Open the betslip to track it</button></div></div>';
@@ -26204,6 +26217,56 @@ function toast413(msg){
       }catch(e){}
     });
   });
+})();
+
+
+/* v414 (user: "What's the difference in the tracked parlay and add to slip? They should all be in the same area from the
+   app unless I upload a slip or manually put one in"): My bets has two areas.
+   - From the app: everything started inside Hitboard. The slip you are building (+ Slip / + Add; not followed until
+     you track it), props you saved in the prop slip, props you are tracking, and picks and parlays you tracked.
+   - Your own bets: slips you scan or enter by hand, with the Add a bet button. */
+var MB414=0;
+(function(){
+  var mh0=mineHtml,tc0=trkCard365,sc0=scanHtml;
+  mineHtml=function(){return MB414?'':mh0.apply(this,arguments)};
+  trkCard365=function(){return MB414?'':tc0.apply(this,arguments)};
+  var list=function(view){
+    var keep=S.mineView;S.mineView=view;var h='';try{h=mh0()}finally{S.mineView=keep}
+    if(!S.mine.some(function(x){return srcOf(x)===view}))return '';
+    h=h.replace('<h3>My bets</h3>','').replace(/<div class="chips" role="group" aria-label="Which bets">[\s\S]*?<\/div>/,'').replace(/<p class="note" style="margin:6px 0">[\s\S]*?<\/p>/,'');
+    return h;
+  };
+  var vp=vPicks;
+  vPicks=function(){
+    if(S.mbv==='rec')return vp.apply(this,arguments);
+    MB414=1;var h;try{h=vp.apply(this,arguments)}finally{MB414=0}
+    try{
+      var v=h.indexOf('aria-label="View"'),hd=v>=0?h.indexOf('</div>',v)+6:h.indexOf('</h2>')+5;
+      var head=h.slice(0,hd),body=h.slice(hd);
+      /* the button (or the open scan form) */
+      var add='',a1=body.indexOf('<button class="btn add385"');
+      if(a1>=0){var a2=body.indexOf('</button>',a1)+9;add=body.slice(a1,a2);body=body.slice(0,a1)+body.slice(a2)}
+      else{var f1=body.indexOf('<div class="card scan">');if(f1>=0){var f2=body.indexOf('<h3>Prop slip</h3>',f1);if(f2<0)f2=body.length;add=body.slice(f1,f2);body=body.slice(0,f1)+body.slice(f2)}}
+      /* the prop slip (S.picks) */
+      var ps='',p1=body.indexOf('<h3>Prop slip</h3>');
+      if(p1>=0){var p2=body.indexOf('<p class="foot"',p1);if(p2<0)p2=body.length;var sec=body.slice(p1,p2);body=body.slice(0,p1)+body.slice(p2);
+        if(S.picks&&S.picks.length)ps=sec.replace('<h3>Prop slip</h3>','<div class="src" style="margin:10px 0 4px"><b>Props you saved</b> · the side you liked, with your line and odds</div>')}
+      /* the slip being built */
+      var sl='';
+      if(S.slip&&S.slip.length){
+        sl='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Slip you are building</b><span class="src">'+S.slip.length+' pick'+(S.slip.length===1?'':'s')+' · not tracked yet</span></div>'+
+          S.slip.map(function(l){var t=l.kind==='game'?l.pick:(l.name||'')+(l.mk?' '+l.mk:'');return '<div style="border-top:1px solid var(--line);padding:7px 0">'+esc(t||l.pick||'')+'</div>'}).join('')+
+          '<p class="src" style="margin:6px 0 0">+ Slip and + Add put picks here to build a parlay. Track it and it moves to the list below, where it is followed and graded.</p>'+
+          '<div style="margin-top:8px"><button class="btn primary" data-act="slipopen">Open the slip to track it</button></div></div>';
+      }
+      var tk=tc0(),ap=list('app'),own=list('slip');
+      var app='<h3>From the app</h3>';
+      if(sl||ps||tk||ap)app+=sl+ps+tk+(ap?'<div class="src" style="margin:12px 0 4px"><b>Picks and parlays you tracked</b> · no money involved, graded on the final</div>'+ap:'');
+      else app+='<div class="card empty">Nothing yet. Tap Track on a prop, or + Slip on a pick and then track the slip.</div>';
+      var yours='<h3>Your own bets</h3><p class="src" style="margin:0 0 6px">Slips you scan or enter by hand.</p>'+add+(own||'');
+      return head+app+yours+body;
+    }catch(e){return h}
+  };
 })();
 
 })();
