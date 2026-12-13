@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v416, Dec 13';
+var BUILD='v417, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26256,8 +26256,8 @@ var MB414=0;
       if(S.slip&&S.slip.length){
         sl='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Slip you are building</b><span class="src">'+S.slip.length+' pick'+(S.slip.length===1?'':'s')+' · each one tracked</span></div>'+
           S.slip.map(function(l){var t=l.kind==='game'?l.pick:(l.name||'')+(l.mk?' '+l.mk:'');return '<div style="border-top:1px solid var(--line);padding:7px 0">'+esc(t||l.pick||'')+'</div>'}).join('')+
-          '<p class="src" style="margin:6px 0 0">Each pick here is already tracked on its own and graded on the final (see the list below). Track the whole slip to also follow it as a parlay.</p>'+
-          '<div style="margin-top:8px"><button class="btn primary" data-act="slipopen">Open the slip to track it as a parlay</button></div></div>';
+          '<p class="src" style="margin:6px 0 0">Each pick here is already tracked on its own and graded on the final (see the list below). Want only single bets? Tap Keep them as single bets. Want a parlay too? Track the slip as a parlay; the singles stay.</p>'+
+          '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="slipopen">Track them as a parlay too</button><button class="btn" data-act="keep417">Keep them as single bets</button></div></div>';
       }
       var tk=tc0(),ap=list('app'),own=list('slip');
       var app='<h3>From the app</h3>';
@@ -26390,6 +26390,19 @@ function bf416(){
   });
 }
 setTimeout(bf416,20000);setInterval(function(){try{if(!document.hidden)bf416()}catch(e){}},30*60000);
+
+
+/* v417 (user: picks added to the slip should be trackable one by one without becoming a parlay): the slip card on
+   My bets gets "Keep them as single bets", which empties the slip and keeps every pick tracked on its own. Clearing the
+   slip from the slip sheet does the same; taking one pick off the slip still stops tracking that pick. */
+function keep417(){
+  try{S.mine.forEach(function(x){if(x.slipKey)delete x.slipKey});saveMine()}catch(e){}
+}
+document.addEventListener('click',function(ev){
+  var el=ev.target&&ev.target.closest?ev.target.closest('[data-act="keep417"],[data-act="bclear"]'):null;if(!el)return;
+  keep417();
+  if(el.dataset.act==='keep417'){ev.stopImmediatePropagation();ev.preventDefault();SYNC416.off=1;try{S.slip=[];saveSlip();updateSlipBar()}catch(e){}finally{SYNC416.off=0}render()}
+},true);
 
 })();
 
