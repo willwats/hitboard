@@ -1635,7 +1635,7 @@ function mineHtml(){
   var h='<h3>My bets</h3>'+tabs+blurb+'<div class="facts"><span>Record <b>'+w+'-'+(D.length-w)+'</b></span><span>Hit <b>'+(D.length?Math.round(100*w/D.length)+'%':'—')+'</b></span><span>Model said <b>'+(np?Math.round(100*ap/np)+'%':'—')+'</b></span><span>1u bets <b>'+(u>=0?'+':'')+u.toFixed(1)+' u</b></span></div><div class="list" style="margin-top:8px">';
   h+=M.slice().reverse().map(function(x){var i=all.indexOf(x);
     return '<div class="card bcard"><div class="teams">'+esc(x.pick)+'</div>'+(x.legs?'<ul class="pts" style="margin:4px 0">'+x.legs.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+'<div class="src">'+esc(x.game||'')+' · '+fo(x.odds)+' · '+(x.p!=null?'model '+(x.p*100).toFixed(1)+'%'+(x.partial?' (priced legs only)':''):'no model chance')+'</div>'+liveHtml(x)+mineWhyHtml(x)+(x.score?'<div class="src">Final '+esc(x.score)+'</div>':'')+
-      '<div class="facts">'+(x.res?'<span>Result <b>'+(x.res==='W'?'Won':x.res==='L'?'Lost':'Push')+'</b></span>':(x.type==='prop'||x.type==='manual'||(x.type==='parlay'&&!(x.builder&&!(x.manual&&x.manual.length)))||(x.type==='rprop'&&!x.rec)?'<button class="btn" data-act="mres" data-i="'+i+'" data-r="W">Won</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="L">Lost</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="P">Push</button>':'<span>Waiting for the game to end</span>'))+'<button class="btn" data-act="mydel" data-i="'+i+'">Remove</button></div></div>';
+      '<div class="facts">'+(x.res?'<span>Result <b>'+(x.res==='W'?'Won':x.res==='L'?'Lost':'Push')+'</b></span>':(x.type==='prop'||x.type==='manual'||(x.type==='parlay'&&!(typeof auto418==='function'?auto418(x):(x.builder&&!(x.manual&&x.manual.length))))||(x.type==='rprop'&&!x.rec)?'<button class="btn" data-act="mres" data-i="'+i+'" data-r="W">Won</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="L">Lost</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="P">Push</button>':'<span>Waiting for the game to end</span>'))+'<button class="btn" data-act="mydel" data-i="'+i+'">Remove</button></div></div>';
   }).join('')+'</div>';
   return h;
 }
@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v417, Dec 13';
+var BUILD='v418, Dec 13';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26403,6 +26403,44 @@ document.addEventListener('click',function(ev){
   keep417();
   if(el.dataset.act==='keep417'){ev.stopImmediatePropagation();ev.preventDefault();SYNC416.off=1;try{S.slip=[];saveSlip();updateSlipBar()}catch(e){}finally{SYNC416.off=0}render()}
 },true);
+
+
+/* v418: a prop added to the slip is tracked as a tracked prop (live number every 45 seconds while the app is open,
+   hit or missed at the final), not as a second "single bet" copy; taking it off the slip stops tracking it unless it
+   is graded; slips whose props are all being tracked grade themselves and show no Won / Lost buttons. */
+var PREV418={};
+sync416=function(){
+  if(SYNC416.off)return;
+  try{
+    var keys={};(S.slip||[]).forEach(function(l){keys[l.key]=l});
+    (S.slip||[]).forEach(function(l){
+      if(l.kind==='rec'&&l.trk){
+        if(!TRK185[l.trk]&&l._x298){try{trkFromProp298(l._x298);trk185Save()}catch(e){}}
+        else if(TRK185[l.trk]&&!TRK185[l.trk].pk){TRK185[l.trk].pk=l.name;trk185Save()}
+        return;
+      }
+      if(S.mine.some(function(x){return x.slipKey===l.key}))return;
+      var same=S.mine.filter(function(x){return !x.res&&x.legKey416===l.key})[0];
+      if(same){same.slipKey=l.key;saveMine()}else single416(l);
+    });
+    Object.keys(PREV418).forEach(function(k){
+      if(keys[k])return;var l=PREV418[k];
+      if(l&&l.trk&&TRK185[l.trk]&&TRK185[l.trk].auto298&&!TRK185[l.trk].res){delete TRK185[l.trk];trk185Save()}
+    });
+    var n=S.mine.length;S.mine=S.mine.filter(function(x){return !(x.slipKey&&!x.res&&!keys[x.slipKey])});
+    if(S.mine.length!==n)saveMine();
+    PREV418={};(S.slip||[]).forEach(function(l){PREV418[l.key]=l});
+  }catch(e){}
+};
+/* a slip leg the app follows by itself (a tracked prop) does not need Won / Lost buttons */
+function auto418(x){
+  if(!x||!x.builder)return false;if(!(x.manual&&x.manual.length))return true;
+  var pk={};Object.keys(TRK185).forEach(function(k){if(TRK185[k].pk)pk[TRK185[k].pk]=1});
+  return x.manual.every(function(t){return pk[t]});
+}
+/* keep417 also keeps props (they are tracked props now) */
+(function(){var k0=keep417;keep417=function(){PREV418={};return k0.apply(this,arguments)}})();
+setTimeout(function(){try{(S.slip||[]).forEach(function(l){PREV418[l.key]=l})}catch(e){}},3000);
 
 })();
 
