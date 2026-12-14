@@ -50,9 +50,16 @@ log('capture: loaded in', Math.round((Date.now() - t0) / 1000), 's');
 // today's Best bets card for all sports, exactly as the Best bets screen builds it (only these bets are graded in the record)
 const card = await page.evaluate(async () => {
   __hbEval('pick377=(function(f){return function(){var r=f.apply(this,arguments);window.__card=r;return r}})(pick377)');
-  const S = __hbEval('S'); S.gs = 'all'; S.bbk = 'all'; S.gd = 'today';
-  for (let i = 0; i < 30; i++) { let h = ''; try { h = __hbEval('vBest328')(); } catch (e) {} if (!/Grading /.test(h)) break; await new Promise(r => setTimeout(r, 4000)); }
-  const c = window.__card; if (!c || !c.card) return null;
+  // v425: two cards since game lines and props are shown apart (Best bets / Props > Best props); both are graded
+  const S = __hbEval('S'); S.gs = 'all'; S.gd = 'today';
+  const cards = [];
+  for (const k of ['game', 'prop']) {
+    S.bbk = k; window.__card = null;
+    for (let i = 0; i < 30; i++) { let h = ''; try { h = __hbEval('vBest328')(); } catch (e) {} if (!/Grading /.test(h)) break; await new Promise(r => setTimeout(r, 4000)); }
+    if (window.__card && window.__card.card) cards.push(window.__card);
+  }
+  if (!cards.length) return null;
+  const c = { card: [].concat.apply([], cards.map(x => x.card)), bar: cards[0].bar };
   const now = Date.now(), attr = (pk, k) => { const m = String(pk || '').match(new RegExp('data-' + k + '="([^"]*)"')); return m ? m[1] : null; };
   return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now).map(x => {
     const g = x.g, o = { type: x.type, lg: g.lg, gid: g.id, sid: g.sid || null, a: g.a, h: g.h, an: g.an, hn: g.hn, st: g.start,

@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v423, Dec 13';
+var BUILD='v424, Dec 14';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26676,6 +26676,56 @@ function corr422Card(g){
       h+='<div class="card" style="padding:8px 10px;margin-top:8px"><span class="src">Self-correction</span><ul class="pts" style="margin:4px 0 0">'+ks.map(function(k){var L=o.lg[k];return '<li><b>'+esc(lgName(k))+':</b> '+L.n+' finals compared'+(L.live!=null?' ('+L.live+' with forecasts Hitboard saved, the rest replayed)':'')+'; average miss per team '+L.maeRaw.toFixed(1)+(L.fitted?(L.alpha?', '+L.maeCorr.toFixed(1)+' with the correction at '+Math.round(L.alpha*100)+'% strength':'; correcting did not lower it, so it is off for now'):' (strength fitted after 40 games)')+'.</li>'}).join('')+'</ul></div>';
     }catch(e){}
     return h;
+  };
+})();
+
+
+/* v424 (user, Dec 14): "A lot of the hockey games you predicted are supposed to end a tie" — a game cannot end tied, so
+   when the predicted score rounds to a tie, the side the model has ahead (by its unrounded margin) wins it the way those
+   games end: hockey by a goal (overtime or shootout), football by a field goal, basketball by a point. Only the shown
+   score changes; the margin and total behind the picks stay as they are. */
+function untie424(lg,a,h,M){
+  var ra=Math.round(a),rh=Math.round(h);if(ra!==rh)return null;
+  var homeUp=M!=null&&isFinite(M)?M>=0:h>=a,add=/nfl|ncaafb/.test(lg)?3:1;
+  return homeUp?{a:ra,h:rh+add}:{a:ra+add,h:rh};
+}
+(function(){
+  var o0=one295;
+  one295=function(g){
+    var o=o0.apply(this,arguments);
+    try{if(o&&g){var u=untie424(g.lg,o.a,o.h,o.M);if(u){var c={};for(var k in o)c[k]=o[k];c.a=u.a;c.h=u.h;c.tie424=1;return c}}}catch(e){}
+    return o;
+  };
+})();
+
+
+/* v425 (user, Dec 14): "The best bets have Props and parlays. Should that section be under the actual props tab. I want
+   it to be more organized ... Change that to C or better":
+   - Best bets is game lines only (with the All / Spread / Moneyline / Total buttons). Best props and prop parlays
+     moved to the Props tab, as "Best props" and "Parlays" next to the board.
+   - The bar for the cards is C and better (it was B+ and moved with results). Each card holds up to 10 bets, one per
+     game; the GitHub record grades the game-line card and the props card. */
+bar377=function(){return {l:'C',note:'C and better, as you set it. Anything below C is a pass.'}};
+CAP377=10;
+var PV425={inner:0};
+(function(){
+  var strip=function(h){var i=h.indexOf('data-k="bbk"');if(i<0)return h;var a=h.lastIndexOf('<div class="chips"',i),b=h.indexOf('</div>',i);return a>=0&&b>i?h.slice(0,a)+h.slice(b+6):h};
+  var vb=vBest328;
+  vBest328=function(){
+    if(PV425.inner||S.tab!=='best')return vb.apply(this,arguments);
+    var k=S.bbk;S.bbk='game';var h;
+    try{h=vb.apply(this,arguments)}finally{S.bbk=k}
+    try{h=strip(h);var i=h.indexOf('</h2>');if(i>=0)h=h.slice(0,i+5)+'<p class="src" style="margin:0 0 8px">Game lines only. Best props and prop parlays are in the Props tab.</p>'+h.slice(i+5)}catch(e){}
+    return h;
+  };
+  var vp=vBoard;
+  vBoard=function(){
+    var v=S.pv425||'board',sw='<div class="chips" role="group" aria-label="Props view">'+[['board','All props'],['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+    if(v==='board'){var h=vp.apply(this,arguments);var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+sw+h.slice(i+5):sw+h}
+    var k=S.bbk;S.bbk=v==='best'?'prop':'parl';PV425.inner=1;var b='';
+    try{b=vBest328()}finally{S.bbk=k;PV425.inner=0}
+    try{b=strip(b);b=b.replace(/<h2[^>]*>[\s\S]*?<\/h2>/,'');b=b.replace('Today’s card',v==='best'?'Today’s best props':'Today’s card')}catch(e){}
+    return '<h2>Props</h2>'+sw+b;
   };
 })();
 
