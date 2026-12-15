@@ -44,7 +44,7 @@ page.on('requestfinished', done); page.on('requestfailed', done);
 // requests that failed or were refused, by host and path start (logged once loaded)
 const bad = {};
 const badKey = u => { try { const x = new URL(u); return x.host + x.pathname.split('/').slice(0, 5).join('/'); } catch (e) { return String(u).slice(0, 60); } };
-page.on('requestfailed', r => { const k = 'failed ' + badKey(r.url()); bad[k] = (bad[k] || 0) + 1; });
+page.on('requestfailed', r => { const f = r.failure(); const k = 'failed (' + (f && f.errorText || '?') + ') ' + badKey(r.url()); bad[k] = (bad[k] || 0) + 1; if (!bad['eg ' + k]) bad['eg ' + k] = r.url().slice(0, 160); });
 page.on('response', r => { if (r.status() >= 400) { const k = r.status() + ' ' + badKey(r.url()); bad[k] = (bad[k] || 0) + 1; } });
 await page.goto('file://' + path.join(dir, 'index.html'));
 // wait until the network has been quiet for 8 seconds (at most 4 minutes)
@@ -57,7 +57,7 @@ try {
     Object.keys(S.feed || {}).forEach(lg => { const F = S.feed[lg] || [], up = F.filter(g => kind(g) === 'up'); o[lg] = F.length + ' games, ' + up.length + ' upcoming, ' + up.filter(g => g.odds || g.sp != null || g.ou != null || g.line).length + ' with a line'; });
     return { feed: o, at: S.feedAt ? new Date(S.feedAt).toISOString() : null, err: S.err || S.feedErr || null, lgs: (S.lgs || S.sports || null) }; });
   log('capture: feed', JSON.stringify(diag));
-  log('capture: failed requests', JSON.stringify(Object.entries(bad).sort((x, y) => y[1] - x[1]).slice(0, 12)));
+  log('capture: failed requests', JSON.stringify(Object.entries(bad).filter(e => typeof e[1] === 'number').sort((x, y) => y[1] - x[1]).slice(0, 10)), JSON.stringify(Object.entries(bad).filter(e => typeof e[1] === 'string').slice(0, 4)));
 } catch (e) { log('capture: feed check failed', e.message); }
 
 // today's Best bets card for all sports, exactly as the Best bets screen builds it (only these bets are graded in the record)
