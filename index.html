@@ -1695,8 +1695,8 @@ function mineHtml(){
   D.forEach(function(x){if(hasOd(x))u+=x.res==='W'?dec(x.odds)-1:-1;if(x.p!=null){ap+=x.p;np++}});
   var h='<h3>My bets</h3>'+tabs+blurb+'<div class="facts"><span>Record <b>'+w+'-'+(D.length-w)+'</b></span><span>Hit <b>'+(D.length?Math.round(100*w/D.length)+'%':'—')+'</b></span><span>Model said <b>'+(np?Math.round(100*ap/np)+'%':'—')+'</b></span><span>1u bets <b>'+(u>=0?'+':'')+u.toFixed(1)+' u</b></span></div><div class="list" style="margin-top:8px">';
   h+=M.slice().reverse().map(function(x){var i=all.indexOf(x);
-    return '<div class="card bcard"><div class="teams">'+esc(x.pick)+'</div>'+(x.legs?'<ul class="pts" style="margin:4px 0">'+x.legs.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+'<div class="src">'+esc(x.game||'')+' · '+fo(x.odds)+' · '+(x.p!=null?'model '+(x.p*100).toFixed(1)+'%'+(x.partial?' (priced legs only)':''):'no model chance')+'</div>'+liveHtml(x)+mineWhyHtml(x)+(x.score?'<div class="src">Final '+esc(x.score)+'</div>':'')+
-      '<div class="facts">'+(x.res?'<span>Result <b>'+(x.res==='W'?'Won':x.res==='L'?'Lost':'Push')+'</b></span>':(x.type==='prop'||x.type==='manual'||(x.type==='parlay'&&!(typeof auto418==='function'?auto418(x):(x.builder&&!(x.manual&&x.manual.length))))||(x.type==='rprop'&&!x.rec)?'<button class="btn" data-act="mres" data-i="'+i+'" data-r="W">Won</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="L">Lost</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="P">Push</button>':'<span>Waiting for the game to end</span>'))+'<button class="btn" data-act="mydel" data-i="'+i+'">Remove</button></div></div>';
+    return sw426('mine',x.id?String(x.id):'i:'+i,'<div class="card bcard"><div class="teams">'+esc(x.pick)+'</div>'+(x.legs?'<ul class="pts" style="margin:4px 0">'+x.legs.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+'<div class="src">'+esc(x.game||'')+' · '+fo(x.odds)+' · '+(x.p!=null?'model '+(x.p*100).toFixed(1)+'%'+(x.partial?' (priced legs only)':''):'no model chance')+'</div>'+liveHtml(x)+mineWhyHtml(x)+(x.score?'<div class="src">Final '+esc(x.score)+'</div>':'')+
+      '<div class="facts">'+(x.res?'<span>Result <b>'+(x.res==='W'?'Won':x.res==='L'?'Lost':'Push')+'</b></span>':(x.type==='prop'||x.type==='manual'||(x.type==='parlay'&&!(typeof auto418==='function'?auto418(x):(x.builder&&!(x.manual&&x.manual.length))))||(x.type==='rprop'&&!x.rec)?'<button class="btn" data-act="mres" data-i="'+i+'" data-r="W">Won</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="L">Lost</button><button class="btn" data-act="mres" data-i="'+i+'" data-r="P">Push</button>':'<span>Waiting for the game to end</span>'))+'<button class="btn" data-act="mydel" data-i="'+i+'">Remove</button></div></div>');
   }).join('')+'</div>';
   return h;
 }
@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v426, Dec 14';
+var BUILD='v427, Dec 14';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -4487,7 +4487,7 @@ document.addEventListener('click',function(e){
     saveMine();S.scan={type:'ml',gid:'',side:'h',player:'',pk:'rec',line:'',odds:'',busy:'',msg:'Saved. It will be graded when the game ends.',raw:''};render();
   }
   else if(act==='mview'){S.mineView=el.dataset.v;render()}
-  else if(act==='mydel'){S.mine.splice(+el.dataset.i,1);saveMine();render()}
+  else if(act==='mydel'){swDel426('mine','i:'+el.dataset.i)}
   else if(act==='mres'){var mx=S.mine[+el.dataset.i];if(mx){mx.res=el.dataset.r;saveMine();render()}}
 });
 document.addEventListener('input',function(e){
@@ -24798,7 +24798,7 @@ function trkCard365(){
   if(!ts.length)return '';
   var open=ts.filter(function(t){return !t.res}).sort(function(a,b){return a.start-b.start}),done=ts.filter(function(t){return t.res}).sort(function(a,b){return b.start-a.start}).slice(0,6);
   var hit=ts.filter(function(t){return t.res==='hit'}).length,miss=ts.filter(function(t){return t.res==='miss'}).length,loading=false;
-  var row=function(t){
+  var row0=function(t){
     var g=null;try{LG.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(x){if(String(x.id)===String(t.gid))g=x})})}catch(e){}
     if(!g){var cat0=SIM_LAB276&&SIM_LAB276[t.cat]||t.cat;return '<div style="border-top:1px solid var(--line);padding:9px 0"><b>'+esc(t.n)+'</b> <span class="src">'+esc(t.t||'')+' · '+esc(String(cat0).toLowerCase())+'</span><div><b>'+esc(t.dir)+' '+esc(t.ln)+'</b> <span class="src">'+esc(t.game||'')+'</span></div><div style="margin-top:3px" class="src">'+(t.res==='hit'?'Hit':t.res==='miss'?'Missed':t.res==='void'?'Did not play':'Waiting for the final score')+(t.act!=null?' · finished with '+esc(fmt106(t.act)):'')+'</div>'+(t.res?'':'<div style="margin-top:4px"><button class="btn" style="padding:3px 8px;font-size:12px" data-act="trk185" data-id="'+esc(t.id)+'" data-gid="'+esc(t.gid)+'">Stop tracking</button></div>')+'</div>'}
     if(!t.res&&kind(g)!=='up'){try{gbxEnsure(g);var b=S.gbx[g.id];if(!b||b.st==='load')loading=true}catch(e){}}
@@ -24808,11 +24808,12 @@ function trkCard365(){
       (t.l?'<span style="flex:none">'+grPill(t.l)+'</span>':'')+'</div><div style="margin-top:3px">'+st+'</div>'+
       (t.res?'':'<div style="margin-top:4px"><button class="btn" style="padding:3px 8px;font-size:12px" data-act="trk185" data-id="'+esc(t.id)+'" data-gid="'+esc(t.gid)+'">Stop tracking</button></div>')+'</div>';
   };
+  var row=function(t){return sw426('trk',t.id,row0(t))};
   var h='<div class="card" style="padding:12px 14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>Props you are tracking</b><span class="src">'+open.length+' open · '+hit+' hit · '+miss+' missed</span></div>';
   if(open.length)h+=open.map(row).join('');
   if(done.length)h+='<div class="src" style="margin-top:10px"><b>Finished</b></div>'+done.map(row).join('');
   if(loading&&!trkCard365._t){trkCard365._t=setTimeout(function(){trkCard365._t=0;try{if(!S.sheet&&S.tab==='picks'&&S.mbv!=='rec')render()}catch(e){}},3500)}
-  return h+'<div class="src" style="margin-top:8px">Track any prop from its card or sheet. Live numbers refresh about every 45 seconds while this screen is open.</div></div>';
+  return h+'<div class="src" style="margin-top:8px">Track any prop from its card or sheet. Live numbers refresh about every 45 seconds while this screen is open. Swipe left on one to remove it.</div></div>';
 }
 (function(){
   var vp1=vPicks;
@@ -26324,7 +26325,7 @@ var MB414=0;
       var app='<h3>From the app</h3>';
       if(sl||ps||tk||ap)app+=sl+ps+tk+(ap?'<div class="src" style="margin:12px 0 4px"><b>Picks and parlays you tracked</b> · no money involved, graded on the final</div>'+ap:'');
       else app+='<div class="card empty">Nothing yet. Tap Track on a prop, or + Slip on a pick and then track the slip.</div>';
-      var yours='<h3>Your own bets</h3><p class="src" style="margin:0 0 6px">Slips you scan or enter by hand.</p>'+add+(own||'');
+      var yours='<h3>Your own bets</h3><p class="src" style="margin:0 0 6px">Slips you scan or enter by hand. Swipe left on any bet to remove it.</p>'+add+(own||'');
       return head+app+yours+body;
     }catch(e){return h}
   };
@@ -26808,6 +26809,116 @@ var PV425={inner:0};
     },200);
   };
   if(L.on)L.watch();
+})();
+
+
+/* v427 (user, My bets screenshot of finished tracked props: "bets I tracked I want to be able to remove them at some point and not get
+   stuck there. Can I swipe to remove?"): every tracked prop, tracked pick or parlay and your own bet can be swiped left. A short swipe
+   shows a red Remove button; a long swipe removes it at once. An Undo shows for 6 seconds. Before this, finished tracked props had no
+   way to be removed and stayed for two days. A removed pick that is still on the betslip is not tracked again when the slip is saved. */
+var SWDEL426={};
+try{SWDEL426=JSON.parse(localStorage.getItem('hb.swdel426')||'{}')||{};var _n426=Date.now();Object.keys(SWDEL426).forEach(function(k){if(_n426-SWDEL426[k]>4*864e5)delete SWDEL426[k]})}catch(e){SWDEL426={}}
+function swSave426(){try{localStorage.setItem('hb.swdel426',JSON.stringify(SWDEL426))}catch(e){}}
+function sw426(kind,key,html){
+  return '<div class="sw426" data-sw="'+kind+'" data-k="'+esc(key)+'"><button class="swb426" data-act="sw426del" tabindex="-1" aria-hidden="true">Remove</button><div class="swc426'+(kind==='trk'?' t':'')+'">'+html+'</div></div>';
+}
+var UNDO426=null;
+function swDel426(kind,k){
+  var u=null;
+  if(kind==='trk'){
+    var t=TRK185[k];if(!t)return;delete TRK185[k];try{trk185Save()}catch(e){}
+    SWDEL426['t:'+k]=Date.now();u={kind:kind,k:k,t:t,name:t.n+' '+t.dir+' '+t.ln};
+  }else{
+    var idx=-1;if(/^i:\d+$/.test(k))idx=+k.slice(2);else S.mine.forEach(function(x,i){if(String(x.id)===k)idx=i});
+    var x=S.mine[idx];if(!x)return;S.mine.splice(idx,1);try{saveMine()}catch(e){}
+    if(x.slipKey)SWDEL426['m:'+x.slipKey]=Date.now();if(x.legKey416)SWDEL426['m:'+x.legKey416]=Date.now();
+    u={kind:kind,idx:idx,x:x,name:x.pick||'Bet'};
+  }
+  swSave426();UNDO426=u;try{_usrAt=Date.now();HB_LAST_TOUCH=0}catch(e){}try{render()}catch(e){}
+  undoToast426('Removed '+String(u.name||'').slice(0,40));
+}
+function swUndo426(){
+  var u=UNDO426;UNDO426=null;if(!u)return;
+  if(u.kind==='trk'){TRK185[u.k]=u.t;try{trk185Save()}catch(e){}delete SWDEL426['t:'+u.k]}
+  else{S.mine.splice(Math.min(u.idx,S.mine.length),0,u.x);try{saveMine()}catch(e){}if(u.x.slipKey)delete SWDEL426['m:'+u.x.slipKey];if(u.x.legKey416)delete SWDEL426['m:'+u.x.legKey416]}
+  swSave426();try{_usrAt=Date.now();HB_LAST_TOUCH=0}catch(e){}try{render()}catch(e){}
+}
+function undoToast426(txt){
+  var el=document.getElementById('undo426');
+  if(!el){el=document.createElement('div');el.id='undo426';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.innerHTML='<span>'+esc(txt)+'</span><button type="button" data-act="undo426">Undo</button>';
+  el.classList.add('on');clearTimeout(undoToast426.t);
+  undoToast426.t=setTimeout(function(){el.classList.remove('on');UNDO426=null},6000);
+}
+/* the betslip does not bring back what was removed */
+(function(){
+  var s0=sync416;
+  sync416=function(){
+    var r=s0.apply(this,arguments);
+    try{
+      var ch=false,ct=false;
+      Object.keys(SWDEL426).forEach(function(k){if(k.indexOf('t:')===0){var id=k.slice(2);if(TRK185[id]&&!TRK185[id].res){delete TRK185[id];ct=true}}});
+      var n=S.mine.length;S.mine=S.mine.filter(function(x){return x.res||!((x.slipKey&&SWDEL426['m:'+x.slipKey])||(x.legKey416&&SWDEL426['m:'+x.legKey416]))});
+      if(S.mine.length!==n)ch=true;
+      if(ct)trk185Save();if(ch)saveMine();
+    }catch(e){}
+    return r;
+  };
+})();
+(function(){
+  var st=document.createElement('style');
+  st.textContent=[
+    '.sw426{position:relative;overflow:hidden;touch-action:pan-y}','.sw426[data-sw="mine"]{border-radius:6px}',
+    '.sw426.on{background:#C8372A}',
+    '.sw426>.swb426{position:absolute;top:0;right:0;bottom:0;width:88px;border:0;margin:0;padding:0;background:#C8372A;color:#fff;font:600 15px var(--font-body);z-index:0}',
+    '.sw426>.swc426{position:relative;z-index:1;will-change:transform}',
+    '.sw426>.swc426.t{background:var(--surface)}',
+    '.sw426.gone{transition:height .22s ease,opacity .22s ease;opacity:0}',
+    '#undo426{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:2147482000;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--btn);color:var(--btn-ink);font:500 14.5px var(--font-body);box-shadow:0 6px 24px rgba(0,0,0,.35);transform:translateY(140%);opacity:0;transition:transform .25s ease,opacity .25s ease;pointer-events:none}',
+    '#undo426.on{transform:none;opacity:1;pointer-events:auto}',
+    '#undo426 span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '#undo426 button{flex:none;border:0;background:transparent;color:var(--btn-ink);font:700 15px var(--font-body);padding:6px 10px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}',
+    '@media (prefers-reduced-motion:reduce){.sw426>.swc426,#undo426,.sw426.gone{transition:none!important}}'
+  ].join('\n');
+  document.head.appendChild(st);
+  var W=88,cur=null,open=null,x0=0,y0=0,dx=0,base=0,mode='',swiped=0;
+  var setX=function(el,x,anim){var c=el.querySelector('.swc426');if(!c)return;c.style.transition=anim?'transform .2s ease':'none';c.style.transform=x?'translateX('+x+'px)':'';el.classList.toggle('on',x<0)};
+  var close=function(){if(open){setX(open,0,true);var o=open;open=null;setTimeout(function(){o.classList.remove('on')},220)}};
+  var kill=function(el){
+    var w=el.offsetWidth,kind=el.getAttribute('data-sw'),k=el.getAttribute('data-k');if(open===el)open=null;
+    setX(el,-w,true);el.style.height=el.offsetHeight+'px';
+    setTimeout(function(){el.classList.add('gone');el.style.height='0px'},170);
+    setTimeout(function(){swDel426(kind,k)},400);
+  };
+  document.addEventListener('touchstart',function(e){
+    var el=e.target&&e.target.closest?e.target.closest('.sw426'):null;
+    if(open&&open!==el){close();if(!el)swiped=Date.now()}
+    if(!el||e.touches.length!==1){cur=null;return}
+    if(e.target.closest('.swb426'))return;
+    cur=el;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;mode='';base=open===el?-W:0;
+  },{passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(!cur)return;var mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+    if(!mode){if(Math.abs(mx)<8&&Math.abs(my)<8)return;mode=Math.abs(mx)>Math.abs(my)*1.2?'h':'v';if(mode==='h')try{HB_LAST_TOUCH=Date.now()}catch(x){}}
+    if(mode!=='h'){cur=null;return}
+    e.preventDefault();dx=Math.min(0,base+mx);setX(cur,dx,false);
+  },{passive:false});
+  var end=function(){
+    if(!cur)return;var el=cur;cur=null;if(mode!=='h')return;swiped=Date.now();
+    var w=el.offsetWidth||320;
+    if(dx<-w*.55)kill(el);
+    else if(dx<-W/2){setX(el,-W,true);open=el}
+    else{setX(el,0,true);if(open===el)open=null;setTimeout(function(){if(open!==el)el.classList.remove('on')},220)}
+  };
+  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true});
+  document.addEventListener('click',function(e){
+    var t=e.target;
+    if(t&&t.closest&&t.closest('[data-act="undo426"]')){e.stopImmediatePropagation();e.preventDefault();var el=document.getElementById('undo426');if(el)el.classList.remove('on');swUndo426();return}
+    var b=t&&t.closest?t.closest('.swb426'):null;
+    if(b){e.stopImmediatePropagation();e.preventDefault();var r=b.closest('.sw426');if(r)kill(r);return}
+    if(Date.now()-swiped<400){e.stopImmediatePropagation();e.preventDefault();return}
+    if(open){var inRow=t&&t.closest&&t.closest('.sw426')===open;close();if(inRow){e.stopImmediatePropagation();e.preventDefault()}}
+  },true);
 })();
 
 })();
