@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v427, Dec 14';
+var BUILD='v428, Dec 15';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26772,7 +26772,7 @@ var PV425={inner:0};
   var strip=function(h){var i=h.indexOf('data-k="bbk"');if(i<0)return h;var a=h.lastIndexOf('<div class="chips"',i),b=h.indexOf('</div>',i);return a>=0&&b>i?h.slice(0,a)+h.slice(b+6):h};
   var vb=vBest328;
   vBest328=function(){
-    if(PV425.inner||S.tab!=='best')return vb.apply(this,arguments);
+    if(PV425.inner||!(S.tab==='best'||BT428.on))return vb.apply(this,arguments);
     var pv=S.bb426==='parl'?'parl':'card',k=S.bbk,pk=S.plk;S.bbk=pv==='parl'?'parl':'game';S.plk='lines';var h;
     try{h=vb.apply(this,arguments)}finally{S.bbk=k;S.plk=pk}
     var sw='<div class="chips" role="group" aria-label="Best bets view">'+[['card','Picks'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="bb426" data-v="'+x[0]+'" aria-pressed="'+(pv===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
@@ -26919,6 +26919,89 @@ function undoToast426(txt){
     if(Date.now()-swiped<400){e.stopImmediatePropagation();e.preventDefault();return}
     if(open){var inRow=t&&t.closest&&t.closest('.sw426')===open;close();if(inRow){e.stopImmediatePropagation();e.preventDefault()}}
   },true);
+})();
+
+
+/* v428 (user: "I want to see the best prop bet for all sports. Add that tab how you have for best picks. The section is in the best bets
+   under props when it should not be there."): Best props is its own tab in the bottom bar, after Best bets, built like Best bets (sport
+   and day buttons, the card at C or better, leans with the reason they missed, its own record from GitHub). Props keeps All props and
+   Parlays. Each record line counts only its own kind: Best bets game lines, Best props player props. */
+var REC428={k:''};
+/* the Best bets screen is drawn with S.tab set to 'today' (render wrapper from v328), so the screen is marked while it draws */
+var BT428={on:0};
+(function(){var r1=render;render=function(){if(S.tab!=='best')return r1.apply(this,arguments);BT428.on=1;try{return r1.apply(this,arguments)}finally{BT428.on=0}}})();
+(function(){
+  var ic='<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>';
+  var bi=-1;TABS.forEach(function(t,k){if(t[0]==='best')bi=k});
+  if(!TABS.some(function(t){return t[0]==='bprops'}))TABS.splice(bi>=0?bi+1:TABS.length,0,['bprops','Best props',ic]);
+  NAVG.bprops=['bprops'];
+  var r0=render;
+  render=function(){
+    if(S.tab!=='bprops')return r0.apply(this,arguments);
+    var sv=vToday;vToday=vBprops428;S.tab='today';
+    try{return r0.apply(this,arguments)}finally{S.tab='bprops';vToday=sv;try{renderNav()}catch(e){}}
+  };
+  /* records split by kind */
+  var br=bbRec353;
+  bbRec353=function(){
+    if(!REC428.k)return br.apply(this,arguments);
+    try{
+      var L=rec408List('all');if(!L)return '';var pr=REC428.k==='prop';
+      L=L.filter(function(b){return pr?b.type==='prop':b.type!=='prop'});
+      var D=L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'}),s=rec408Sum(D),nm=pr?'Best props record':'Best bets record (game lines)';
+      if(!s.n)return '<div class="src" style="margin:0 0 8px">'+nm+': graded on GitHub once games finish (only bets on this card count).</div>';
+      return '<div class="src" style="margin:0 0 8px">'+nm+': <b>'+rec408Wl(s)+'</b> ('+rec408Pc(s)+', '+rec408U(s.u)+' at the prices shown). A bet at −110 needs 52.4% to break even.</div>';
+    }catch(e){return ''}
+  };
+  var strip=function(h){var i=h.indexOf('data-k="bbk"');if(i<0)return h;var a=h.lastIndexOf('<div class="chips"',i),b=h.indexOf('</div>',i);return a>=0&&b>i?h.slice(0,a)+h.slice(b+6):h};
+  var P428={},RT428={t0:0,t:0};
+  var loading=function(){
+    var n=0;
+    try{var now=Date.now();['nfl','nba'].forEach(function(lg){if(S.gs!=='all'&&S.gs!==lg)return;(S.feed[lg]||[]).forEach(function(g){
+      if(kind(g)!=='up'||g.start-now>40*36e5||!g.sid)return;var key=lg+'|'+g.sid;if(S.dk186[key])return;
+      if(P428[key]===1){n++;return}if(P428[key])return;
+      P428[key]=1;n++;
+      Promise.resolve(dkLoad186(g)).catch(function(){}).then(function(){P428[key]=2;setTimeout(function(){try{if(S.tab==='bprops'&&!S.sheet){_pp293={};render()}}catch(e){}},300)});
+    })})}catch(e){}
+    return n;
+  };
+  window.vBprops428=function(){
+    var ld=loading();
+    var k=S.bbk,pk=S.plk;S.bbk='prop';S.plk='props';PV425.inner=1;REC428.k='prop';var b='';
+    try{b=vBest328()}finally{S.bbk=k;S.plk=pk;PV425.inner=0;REC428.k=''}
+    try{
+      b=strip(b);b=b.replace(/<h2[^>]*>[\s\S]*?<\/h2>/,'');b=b.replace('Today’s card','Today’s best props');
+      b=b.replace('For ready-made 3-leg parlays, tap Parlays above.','Ready-made prop parlays are in Props › Parlays.');
+    }catch(e){}
+    /* the prop list is cached for 2 minutes; while the card is empty right after opening, look again every 6 seconds (2 minutes at most) */
+    var emp=/Nothing on the card/.test(b);if(emp&&!RT428.t0)RT428.t0=Date.now();var win=emp&&Date.now()-RT428.t0<150000;
+    if(win){clearTimeout(RT428.t);RT428.t=setTimeout(function(){try{if(S.tab==='bprops'&&!S.sheet){_pp293={};render()}}catch(e){}},6000)}
+    else if(!emp)RT428.t0=0;
+    var warm=win&&(typeof performance!=='undefined'&&performance.now()<4*60000);
+    if(warm&&!ld){try{b=b.replace(/Nothing on the card:[^<]*/,'Still building today’s prop projections (this can take a minute after the app opens). The card fills in by itself.')}catch(e){}}
+    if(ld){try{b=b.replace(/Nothing on the card:[^<]*/,'Still getting DraftKings prop lines for '+ld+(ld===1?' game':' games')+'. The card fills in when they arrive.')}catch(e){}}
+    return '<h2>Best props</h2><p class="src" style="margin:0 0 8px">Player props only, every sport with DraftKings prop lines in the app (NFL and NBA). Spreads, winners and totals are in Best bets.</p>'+(ld||warm?'<div class="src" style="margin:0 0 8px"><b>'+(ld?'Loading prop lines…':'Building prop projections…')+'</b></div>':'')+b;
+  };
+  /* Best bets: game-line record, new note */
+  var vb=vBest328;
+  vBest328=function(){
+    if(PV425.inner||!(S.tab==='best'||BT428.on))return vb.apply(this,arguments);
+    REC428.k='game';var h;try{h=vb.apply(this,arguments)}finally{REC428.k=''}
+    return h.replace('Spreads, winners and totals only. Player props and prop parlays are in the Props tab.','Spreads, winners and totals only. Player props are in Best props.');
+  };
+  /* Props: All props and Parlays */
+  var vp=vBoard;
+  vBoard=function(){
+    if(S.pv425==='best')S.pv425='board';
+    var h=vp.apply(this,arguments);
+    try{
+      var i=h.indexOf('data-k="pv425" data-v="best"');
+      if(i>=0){var a=h.lastIndexOf('<button',i),z=h.indexOf('</button>',i)+9;h=h.slice(0,a)+h.slice(z)}
+    }catch(e){}
+    return h;
+  };
+  try{if(typeof TOUR!=='undefined'&&TOUR.forEach&&!TOUR.some(function(s){return s.tab==='bprops'})){var ti=-1;TOUR.forEach(function(s,k){if(s.tab==='best')ti=k});if(ti>=0)TOUR.splice(ti+1,0,{tab:'bprops',hl:'bprops',t:'Best props',x:'The player props worth a look today, graded the same way as Best bets, with their own record.'})}}catch(e){}
+  try{renderNav()}catch(e){}
 })();
 
 })();
