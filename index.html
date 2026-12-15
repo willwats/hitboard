@@ -179,6 +179,67 @@ details.more{margin-top:16px;border-top:1px solid rgba(128,128,128,.3)}details.m
 </div>
 <nav aria-label="Sections"><div class="in" id="nav"></div></nav>
 <div id="sheetRoot"></div>
+<div id="ld426" aria-live="polite" role="status" hidden>
+  <div class="in">
+    <div class="mk"><img id="ld426i" alt="" width="64" height="64"><div class="nm">Hit<span>board</span></div></div>
+    <div class="ttl" id="ld426t">Catching up</div>
+    <div class="sub" id="ld426s"></div>
+    <ol class="st"><li id="ld426a">Scores, lines and injuries</li><li id="ld426b">Hitboard’s predictions and picks</li></ol>
+    <div class="bar"><i></i></div>
+  </div>
+</div>
+<style>
+#ld426{position:fixed;inset:0;z-index:2147483000;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;transition:opacity .35s ease;padding:24px}
+#ld426[hidden]{display:none}#ld426.out{opacity:0;pointer-events:none}
+#ld426 .in{width:100%;max-width:320px;text-align:center}
+#ld426 .mk img{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 10px}
+#ld426 .nm{font-family:var(--font-display);font-weight:700;font-size:34px;letter-spacing:.02em;text-transform:uppercase}#ld426 .nm span{color:var(--hit)}
+#ld426 .ttl{margin-top:22px;font-family:var(--font-body);font-weight:600;font-size:17px}
+#ld426 .sub{margin-top:4px;font-family:var(--font-body);font-size:14px;color:var(--muted);min-height:1.2em}
+#ld426 .st{list-style:none;margin:18px auto 0;padding:0;text-align:left;display:inline-block;font-family:var(--font-body);font-size:14.5px;color:var(--muted)}
+#ld426 .st li{padding:5px 0 5px 28px;position:relative}
+#ld426 .st li:before{content:'';position:absolute;left:4px;top:8px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--hit);animation:ld426s .9s linear infinite}
+#ld426 .st li.ok{color:var(--ink)}#ld426 .st li.ok:before{content:'✓';border:0;animation:none;color:var(--hit);font-weight:700;top:4px;left:5px;width:auto;height:auto}
+#ld426 .st li.wait:before{animation:none;border-color:var(--line)}
+#ld426 .bar{margin:20px auto 0;height:3px;border-radius:3px;background:var(--surface2);overflow:hidden;max-width:220px}
+#ld426 .bar i{display:block;height:100%;width:40%;background:var(--hit);border-radius:3px;animation:ld426b 1.2s ease-in-out infinite}
+@keyframes ld426s{to{transform:rotate(360deg)}}@keyframes ld426b{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){#ld426 .st li:before,#ld426 .bar i{animation:none}#ld426{transition:none}}
+</style>
+<script>
+/* v426 (user: "add a loading screen when the app refreshes when it's been a while since it's been launched"): when the app opens or comes back
+   to the screen 15+ minutes after it was last on screen (or after an app update), a loading screen covers the old scores until fresh scores,
+   lines and picks are in (at least 0.9 s, at most 12 s). Inside the app it never shows (artifact copy) or for automated runs. */
+(function(){
+  var K='hb.seen426',GAP=15*60000,L=window.LD426={on:false,t0:0,GAP:GAP};
+  var skip=!!window.claude;try{if(navigator.webdriver&&!localStorage.getItem('hb.ld426t'))skip=true}catch(e){}
+  var seen=function(){try{localStorage.setItem(K,String(Date.now()))}catch(e){}};
+  var last=function(){try{return +localStorage.getItem(K)||0}catch(e){return 0}};
+  var $=function(i){return document.getElementById(i)};
+  var ago=function(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var h=Math.round(m/60);if(h<48)return h+(h===1?' hour':' hours');var d=Math.round(h/24);return d+' days'};
+  L.show=function(why,gap){
+    if(skip&&why!=='test')return;var el=$('ld426');if(!el)return;
+    try{var lg=document.querySelector('.logo img');if(lg&&!$('ld426i').src)$('ld426i').src=lg.src}catch(e){}
+    $('ld426t').textContent=why==='upd'?'Installing the latest Hitboard':'Catching up';
+    $('ld426s').textContent=why==='upd'?'Then getting fresh scores and picks':gap>0?'Last opened '+ago(gap)+' ago':'Getting today’s games ready';
+    $('ld426a').className='';$('ld426b').className='wait';
+    el.classList.remove('out');el.hidden=false;L.on=true;L.t0=Date.now();L.why=why;
+    if(L.watch)try{L.watch()}catch(e){}
+  };
+  L.step=function(n){var a=$(n===1?'ld426a':'ld426b');if(a)a.className='ok';if(n===1){var b=$('ld426b');if(b)b.className=''}};
+  L.hide=function(){if(!L.on)return;L.on=false;var el=$('ld426');if(!el)return;el.classList.add('out');setTimeout(function(){if(!L.on)el.hidden=true},380)};
+  var upd=false;try{upd=sessionStorage.getItem('hb.upd426')==='1';sessionStorage.removeItem('hb.upd426')}catch(e){}
+  var g=Date.now()-last();
+  if(upd)L.show('upd',0);else if(!last()||g>GAP)L.show('cold',last()?g:0);
+  seen();
+  setInterval(function(){if(document.visibilityState==='visible')seen()},30000);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='hidden'){seen();return}
+    var g2=Date.now()-last();if(g2>GAP&&!L.on)L.show('back',g2);seen();
+  });
+  window.addEventListener('pagehide',seen);
+})();
+</script>
 
 <script>
 (function(){
@@ -1868,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v425, Dec 14';
+var BUILD='v426, Dec 14';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26729,6 +26790,26 @@ var PV425={inner:0};
   };
 })();
 
+
+/* v426: the loading screen (see LD426 near the top) waits for the scores feed, then for one render of the picks */
+(function(){
+  var L=window.LD426;if(!L)return;
+  L.watch=function(){
+    if(!L.on||L.tm)return;
+    var t0=L.t0,f0=S.feedAt||0,busy=false,s1=0,s2=0;
+    L.tm=setInterval(function(){
+      try{
+        if(!L.on){clearInterval(L.tm);L.tm=0;return}
+        var el=Date.now()-t0;if(S.busy)busy=true;
+        if(!s1&&((S.feedAt||0)>f0&&(S.feedAt||0)>=t0-2000||(busy&&!S.busy&&el>1200)||el>9000)){s1=Date.now();L.step(1);try{render()}catch(e){}}
+        if(s1&&!s2&&Date.now()-s1>350){s2=1;L.step(2)}
+        if((s2&&el>=900&&Date.now()-s1>650)||el>12000){clearInterval(L.tm);L.tm=0;L.hide()}
+      }catch(e){clearInterval(L.tm);L.tm=0;L.hide()}
+    },200);
+  };
+  if(L.on)L.watch();
+})();
+
 })();
 
 /* v393: long explanations fold into one quiet line (tap to read) */
@@ -26752,7 +26833,7 @@ var PV425={inner:0};
 <script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',function(){
 /* v387: updates apply themselves. Check for a new version every time the app comes back to the screen, and reload once when a new version takes over (saved slip and picks live in storage). */
 var hadCtl=!!navigator.serviceWorker.controller,rl=false;
-navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadCtl&&!rl){rl=true;location.reload()}});
+navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadCtl&&!rl){rl=true;try{sessionStorage.setItem('hb.upd426','1');if(window.LD426)LD426.show('upd',0)}catch(e){}location.reload()}});
 navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
   document.addEventListener('visibilitychange',function(){if(!document.hidden)reg.update().catch(function(){})});
   setInterval(function(){if(!document.hidden)reg.update().catch(function(){})},10*60000);
