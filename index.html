@@ -1868,7 +1868,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v424, Dec 14';
+var BUILD='v425, Dec 14';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24592,7 +24592,7 @@ function pqLegs365(kind){
   var T=gdTest(),budget={n:16,pend:0},L=[];
   try{
     if(kind==='props')L=propBets293(T).filter(function(x){return S.bbAnyLine328||(x.o&&x.o.ln&&x.o.ln.base==='dk')});
-    else L=gameBets293(T,'b',budget).filter(function(x){return x.b&&x.b.t==='sp'&&x.leg});
+    else L=gameBets293(T,'b',budget).filter(function(x){return x.b&&(kind==='lines'?(/^(sp|ml|tot)$/.test(S.bbt)?x.b.t===S.bbt:/^(sp|ml|tot)$/.test(x.b.t)):x.b.t==='sp')&&x.leg});
   }catch(e){L=[]}
   L.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||b.sum-a.sum||b.p-a.p});
   var used={},pl={},top=[];
@@ -24615,17 +24615,17 @@ function pqBuild365(top){
   return pick.sort(function(x,y){return y.score-x.score||y.p-x.p});
 }
 function pqHtml365(kind){
-  var R=pqLegs365(kind),isP=kind==='props',h='<h3 style="margin-top:14px">'+(isP?'Best prop parlays':'Best spread parlays')+'</h3>'+
-    '<p class="src" style="margin:0 0 8px">'+(isP?'Player props':'Spreads')+' graded B- or better, one leg per game'+(isP?', no player twice':'')+'. The parlay grade comes from its legs’ grades and leans on the weakest leg. The chance is each leg’s chance multiplied together; no prices are used. Pick the one you want and add it to your slip.</p>';
+  var R=pqLegs365(kind),isP=kind==='props',bt=kind==='lines'&&/^(sp|ml|tot)$/.test(S.bbt)?S.bbt:'',W=isP?['prop','Best prop parlays','Player props']:kind!=='lines'||bt==='sp'?['spread','Best spread parlays','Spreads']:bt==='ml'?['winner','Best winner parlays','Winner picks']:bt==='tot'?['total','Best total parlays','Totals']:['game-line','Best game-line parlays','Spreads, winners and totals'],h='<h3 style="margin-top:14px">'+W[1]+'</h3>'+
+    '<p class="src" style="margin:0 0 8px">'+W[2]+' graded B- or better, one leg per game'+(isP?', no player twice':'')+'. The parlay grade comes from its legs’ grades and leans on the weakest leg. The chance is each leg’s chance multiplied together; no prices are used. Pick the one you want and add it to your slip.</p>';
   if(R.top.length<2){
     retry293('pl4',R.pend);
-    return h+'<div class="card empty">'+(R.pend?'Grading games…':'Fewer than two games have a '+(isP?'prop':'spread')+' graded B- or better for this selection. Try This week or another sport.')+'</div>';
+    return h+'<div class="card empty">'+(R.pend?'Grading games…':'Fewer than two games have a '+(W[0]==='game-line'?'game line':W[0]==='winner'?'winner pick':W[0])+' graded B- or better for this selection. Try This week or another sport.')+'</div>';
   }
   pqBuild365(R.top).forEach(function(o,i){
     var id='pq'+kind+i,legs=o.legs.map(function(x){return x.leg});RC293[id]=legs;
     var inAll=legs.every(function(l){return inSlip(l.key)});
     var names=o.legs.map(function(x){return lgName(x.lg)}).filter(function(x,i,a){return a.indexOf(x)===i}).join(' + ');
-    h+='<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+o.n+'-leg '+(isP?'prop':'spread')+' parlay · '+esc(names)+'</b><span style="flex:none">'+grPill(grLetter(o.score-50))+'</span></div>'+
+    h+='<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+o.n+'-leg '+W[0]+' parlay · '+esc(names)+'</b><span style="flex:none">'+grPill(grLetter(o.score-50))+'</span></div>'+
       o.legs.map(function(x){
         var sim=x.type==='game'?simTxt293(x.g,x.x):'<div class="src">'+esc(rcPTxt293(x))+'</div>';
         return '<div '+legOpen365(x)+' role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:flex-start"><div style="flex:none;padding-top:2px">'+grPill(x.l)+'</div><div style="min-width:0"><b>'+esc(x.pick)+'</b><div class="src">'+esc(lgName(x.lg)+' · '+x.g.a+' @ '+x.g.h+' · '+gTime(x.g))+'</div>'+sim+'</div></div>'}).join('')+
@@ -24640,12 +24640,10 @@ function pqHtml365(kind){
     var h=v0.apply(this,arguments);
     try{
       if((S.bbk||'all')!=='parl')return h;
-      var mode=S.plk==='spreads'||S.plk==='mix'?S.plk:'props';
-      var chips='<div class="chips" role="group" aria-label="Build parlays from">'+[['props','Props'],['spreads','Spreads'],['mix','Best 3 mixes']].map(function(m){return '<button class="chip" data-act="set" data-k="plk" data-v="'+m[0]+'" aria-pressed="'+(mode===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
+      var mode=S.plk==='lines'?'lines':'props',chips='';
       var a=h.indexOf('<p class="src" style="margin:4px 0 10px">Three bets graded B- or better'),z=h.indexOf('<p class="src" style="margin:10px 0 0">To build your own');
       if(a<0||z<a)return h;
-      if(mode==='mix')return h.slice(0,a)+chips+h.slice(a);
-      return h.slice(0,a)+chips+pqHtml365(mode)+h.slice(z);
+            return h.slice(0,a)+chips+pqHtml365(mode)+h.slice(z);
     }catch(e){return h}
   };
 })();
@@ -26713,17 +26711,19 @@ var PV425={inner:0};
   var vb=vBest328;
   vBest328=function(){
     if(PV425.inner||S.tab!=='best')return vb.apply(this,arguments);
-    var k=S.bbk;S.bbk='game';var h;
-    try{h=vb.apply(this,arguments)}finally{S.bbk=k}
-    try{h=strip(h);var i=h.indexOf('</h2>');if(i>=0)h=h.slice(0,i+5)+'<p class="src" style="margin:0 0 8px">Game lines only. Best props and prop parlays are in the Props tab.</p>'+h.slice(i+5)}catch(e){}
+    var pv=S.bb426==='parl'?'parl':'card',k=S.bbk,pk=S.plk;S.bbk=pv==='parl'?'parl':'game';S.plk='lines';var h;
+    try{h=vb.apply(this,arguments)}finally{S.bbk=k;S.plk=pk}
+    var sw='<div class="chips" role="group" aria-label="Best bets view">'+[['card','Picks'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="bb426" data-v="'+x[0]+'" aria-pressed="'+(pv===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+    try{if(pv==='parl'){var cur=/^(sp|ml|tot)$/.test(S.bbt)?S.bbt:'all',ch='<div class="chips" role="group" aria-label="Bet type">'+[['all','All'],['sp','Spread'],['ml','Moneyline'],['tot','Total']].map(function(m){return '<button class="chip" data-act="set" data-k="bbt" data-v="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>',j=h.indexOf('<h3 style="margin-top:14px">Best ');if(j>=0)h=h.slice(0,j)+ch+h.slice(j)}}catch(e){}
+    try{h=strip(h);var i=h.indexOf('</h2>');if(i>=0)h=h.slice(0,i+5)+sw+'<p class="src" style="margin:0 0 8px">Spreads, winners and totals only. Player props and prop parlays are in the Props tab.</p>'+h.slice(i+5)}catch(e){}
     return h;
   };
   var vp=vBoard;
   vBoard=function(){
     var v=S.pv425||'board',sw='<div class="chips" role="group" aria-label="Props view">'+[['board','All props'],['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(v==='board'){var h=vp.apply(this,arguments);var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+sw+h.slice(i+5):sw+h}
-    var k=S.bbk;S.bbk=v==='best'?'prop':'parl';PV425.inner=1;var b='';
-    try{b=vBest328()}finally{S.bbk=k;PV425.inner=0}
+    var k=S.bbk,pk=S.plk;S.bbk=v==='best'?'prop':'parl';S.plk='props';PV425.inner=1;var b='';
+    try{b=vBest328()}finally{S.bbk=k;S.plk=pk;PV425.inner=0}
     try{b=strip(b);b=b.replace(/<h2[^>]*>[\s\S]*?<\/h2>/,'');b=b.replace('Today’s card',v==='best'?'Today’s best props':'Today’s card')}catch(e){}
     return '<h2>Props</h2>'+sw+b;
   };
