@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v428, Dec 15';
+var BUILD='v429, Dec 15';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -15353,7 +15353,7 @@ function https186(u){return String(u||'').replace(/^http:\/\//,'https://')}
 /* athlete id -> name, from a team's ESPN roster */
 S.aid186=S.aid186||{};
 function rosIds186(lg,id){
-  var path={nfl:'football/nfl',nba:'basketball/nba',ncaafb:'football/college-football',ncaamb:'basketball/mens-college-basketball'}[lg];
+  var path={nfl:'football/nfl',nba:'basketball/nba',ncaafb:'football/college-football',ncaamb:'basketball/mens-college-basketball',nhl:'hockey/nhl'}[lg];
   if(!path||!id)return Promise.resolve();
   return getJson('https://site.api.espn.com/apis/site/v2/sports/'+path+'/teams/'+id+'/roster').then(function(j){
     var walk=function(o){if(Array.isArray(o)){o.forEach(walk);return}if(o&&typeof o==='object'){if(o.id&&(o.displayName||o.fullName))S.aid186[lg+'|'+o.id]=o.displayName||o.fullName;Object.keys(o).forEach(function(k){if(o[k]&&typeof o[k]==='object')walk(o[k])})}};
@@ -15425,10 +15425,12 @@ depStarter=function(lg,team,pos){var D=S.dep[nt(team)];if(!D||!D[pos])return nul
 /* ---------- DraftKings player-prop lines ---------- */
 S.dk186=S.dk186||{};S.dkAt186={};
 var DKCAT186={nfl:[[/pass(ing)?\s*y(ar)?ds|passing yards/i,'pass'],[/rush(ing)?\s*y(ar)?ds|rushing yards/i,'rush'],[/rec(eiving)?\s*y(ar)?ds|receiving yards/i,'rec'],[/receptions/i,'recp'],[/anytime.*(td|touchdown)|to score/i,'td']],
-  nba:[[/^(total\s*)?points$|player points|points scored/i,'npts'],[/rebounds/i,'nreb'],[/assists/i,'nast'],[/three|3-?pt|3 point/i,'ntpm']]};
+  nba:[[/^(total\s*)?points$|player points|points scored/i,'npts'],[/rebounds/i,'nreb'],[/assists/i,'nast'],[/three|3-?pt|3[- ]point/i,'ntpm']]};
+/* v429: NHL player props (DraftKings type names: Total Points, Total Assists, Total Shots on Goal, Total Saves, Anytime Goalscorer) */
+DKCAT186.nhl=[[/^total points$/i,'hp'],[/^total assists$/i,'ha'],[/shots on goal/i,'hs'],[/^total saves$|goalkeeper saves$/i,'hsv'],[/anytime goal ?scorer/i,'hg']];
 DKCAT186.ncaafb=[[/pass(ing)?\s*y(ar)?ds|passing yards/i,'cpass'],[/rush(ing)?\s*y(ar)?ds|rushing yards/i,'crush'],[/rec(eiving)?\s*y(ar)?ds|receiving yards/i,'crec']];
 DKCAT186.ncaamb=DKCAT186.nba;
-function dkCat186(lg,s){var L=DKCAT186[lg]||[];for(var i=0;i<L.length;i++){if(/combo|\+|&|alt|1st|first|quarter|half|longest/i.test(s))return null;if(L[i][0].test(s))return L[i][1]}return null}
+function dkCat186(lg,s){var L=DKCAT186[lg]||[];for(var i=0;i<L.length;i++){if(/combo|\+|&|alt|1st|2nd|3rd|first|last|quarter|half|period|longest|milestone|\band\b|,|team|double|triple|exact|\d\+/i.test(s))return null;if(L[i][0].test(s))return L[i][1]}return null}
 function numIn186(o,keys){for(var i=0;i<keys.length;i++){var v=o&&o[keys[i]];if(v!=null&&typeof v==='object')v=v.value!=null?v.value:v.american!=null?v.american:v.displayValue;var n=parseFloat(v);if(isFinite(n))return n}return null}
 
 function dkFor186(lg,cat,name){
@@ -15438,7 +15440,9 @@ function dkFor186(lg,cat,name){
 }
 /* load lines for the next day's games in the background, and whenever a game is opened */
 function dkSweep186(){
-  ['nfl','nba'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)==='up'&&g.start-Date.now()<40*3600e3)dkLoad186(g)})});
+  ['nfl','nba','nhl'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)==='up'&&g.start-Date.now()<40*3600e3)dkLoad186(g)})});
+  /* v429: college games, nearest first (DraftKings posts props for only some of them; rosters load only when it does) */
+  ['ncaafb','ncaamb'].forEach(function(lg){(S.feed[lg]||[]).filter(function(g){return kind(g)==='up'&&g.start-Date.now()<30*3600e3}).sort(function(a,b){return a.start-b.start}).slice(0,lg==='ncaamb'?40:20).forEach(function(g){dkLoad186(g)})});
 }
 setTimeout(function(){try{dkSweep186()}catch(e){}},9000);
 setInterval(function(){try{dkSweep186()}catch(e){}},30*60000);
@@ -15475,7 +15479,7 @@ pbLine=function(lg,cat,n,proj){
 S.apos186=S.apos186||{};
 
 rosIds186=function(lg,id){
-  var path={nfl:'football/nfl',nba:'basketball/nba',ncaafb:'football/college-football',ncaamb:'basketball/mens-college-basketball'}[lg];
+  var path={nfl:'football/nfl',nba:'basketball/nba',ncaafb:'football/college-football',ncaamb:'basketball/mens-college-basketball',nhl:'hockey/nhl'}[lg];
   if(!path||!id)return Promise.resolve();
   var k=lg+'|team|'+id;if(S.apos186[k]&&Date.now()-S.apos186[k]<6*3600e3)return Promise.resolve();
   return getJson('https://site.api.espn.com/apis/site/v2/sports/'+path+'/teams/'+id+'/roster').then(function(j){
@@ -21934,12 +21938,13 @@ function dkScan320(o){
   return out.o||out.u||out.any?out:null;
 }
 function dkLoad186(g){
-  var lg=g.lg,path={nfl:'football/leagues/nfl',nba:'basketball/leagues/nba',ncaafb:'football/leagues/college-football',ncaamb:'basketball/leagues/mens-college-basketball'}[lg];
+  var lg=g.lg,path={nfl:'football/leagues/nfl',nba:'basketball/leagues/nba',ncaafb:'football/leagues/college-football',ncaamb:'basketball/leagues/mens-college-basketball',nhl:'hockey/leagues/nhl'}[lg];
   if(!path||!g.sid||window.claude||typeof fetch!=='function')return Promise.resolve();
   var k=lg+'|'+g.sid;if(S.dkAt186[k]&&Date.now()-S.dkAt186[k]<20*60000)return Promise.resolve();S.dkAt186[k]=Date.now();
   var base='https://sports.core.api.espn.com/v2/sports/'+path+'/events/'+g.sid+'/competitions/'+g.sid+'/odds';
   var ids=[];try{ids=[g.aid,g.hid].filter(Boolean)}catch(e){}
-  var rp=Promise.all(ids.map(function(id){return rosIds186(lg,id)}));
+  var rp=null,rpf=function(){return rp||(rp=Promise.all(ids.map(function(id){return rosIds186(lg,id)})))};
+  if(lg==='nfl'||lg==='nba')rpf();
   return getJson(base+'?limit=50').then(function(j){
     var its=(j&&j.items)||[],dk=null;
     its.forEach(function(it){var nm=String((it.provider&&(it.provider.name||it.provider.displayName))||'');if(!dk&&/draft\s*kings/i.test(nm))dk=it});
@@ -21952,8 +21957,8 @@ function dkLoad186(g){
     return getJson(pu+(pu.indexOf('?')<0?'?':'&')+'limit=1000');
   }).then(function(j){
     if(!j)return;
-    return rp.then(function(){
-      var by={},n=0;
+    return rpf().then(function(){
+      var by={},n=0,PR={};
       ((j&&j.items)||[]).forEach(function(it){
         var tn=String((it.type&&(it.type.name||it.type.displayName))||it.name||'');var cat=dkCat186(lg,tn);if(!cat)return;
         var aid=aidOf186(it.athlete&&it.athlete.$ref);var nm=aid&&S.aid186[lg+'|'+aid];if(!nm)return;
@@ -21961,11 +21966,25 @@ function dkLoad186(g){
         var ln=numIn186(cur.target||cur,['value','line','total','target'])||numIn186(it.odds&&it.odds.total,['value'])||numIn186(it,['line','total']);
         var ov=numIn186(cur.over||(it.odds&&it.odds.over)||{},['american','value']),un=numIn186(cur.under||(it.odds&&it.odds.under)||{},['american','value']);
         if(cat==='td'){var am=numIn186(it.odds||cur,['american','value']);if(am==null)return;by[cat+'|'+normName(nm)]={am:am,n:nm,lk:lk};n++;return}
+        /* v429: NHL anytime goalscorer = Over 0.5 goals at that price (no Under is offered) */
+        if(cat==='hg'){var am2=numIn186(it.odds||cur,['american','value']);if(am2==null)return;var kg='hg|'+normName(nm);if(!by[kg]){by[kg]={ln:.5,o:am2,u:null,n:nm,sc:0,lk:lk};n++}return}
+        /* v429: DraftKings sends each side as its own entry with only a price, Over first, then Under (checked Dec 15: on 90 of 94
+           NHL 0.5-assist lines the first entry was the plus-money side), so the two prices are paired here instead of assuming -110 */
+        if(ov==null&&un==null&&ln>0){var amx=numIn186(it.odds||{},['american']);if(amx!=null){var pk=cat+'|'+normName(nm);PR[pk]=PR[pk]||{n:nm,lk:lk,L:{}};(PR[pk].L[ln]=PR[pk].L[ln]||[]).push(amx);if(lk&&!PR[pk].lk)PR[pk].lk=lk}}
         if(ln==null||!(ln>0))return;
         var key=cat+'|'+normName(nm),sc=Math.abs((ov==null?-110:ov)+110)+Math.abs((un==null?-110:un)+110)+(ov==null||un==null?50:0);
         if(!by[key]||sc<by[key].sc){by[key]={ln:ln,o:ov,u:un,n:nm,sc:sc,lk:lk};n++}
         else if(by[key]&&by[key].ln===ln&&lk){var L=by[key].lk||{};by[key].lk={o:L.o||lk.o,u:L.u||lk.u,any:L.any||lk.any}}
       });
+      try{
+        var imp=function(a){return a<0?-a/(-a+100):100/(a+100)};
+        Object.keys(PR).forEach(function(pk){
+          var P=PR[pk],best=null;
+          Object.keys(P.L).forEach(function(l){var v=P.L[l];if(v.length<2)return;var sc2=Math.abs(imp(v[0])-imp(v[1]));if(!best||sc2<best.sc)best={ln:+l,o:v[0],u:v[1],sc:sc2}});
+          if(!best)return;var old=by[pk]||{};
+          by[pk]={ln:best.ln,o:best.o,u:best.u,n:P.n,sc:best.sc,lk:old.lk||P.lk,pr429:1};if(!old.ln)n++;
+        });
+      }catch(e){}
       if(n){S.dk186[k]={at:Date.now(),by:by};try{_grC={}}catch(e){}try{if(S.sheet)renderSheet();else softRender()}catch(e){}}
     });
   }).catch(function(){});
@@ -22357,7 +22376,7 @@ function bbParlays330(top){
 }
 function vBest328(){
   RC293={};_simWait293=false;
-  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},k0=dayKey(now),only=S.bbk||'all',B=gradeRank('B-'),C=gradeRank('C+'),pass373=0;
+  var T=gdTest(),sel=S.gd==='prev'?'today':(S.gd||T.sel),now=Date.now(),budget={n:10,pend:0},k0=dayKey(now),only=S.bbk||'all',B=gradeRank('B-'),C=gradeRank('C'),pass373=0;
   var lgs=LG.filter(function(l){return !S.gs||S.gs==='all'||S.gs===l[0]});
   var up=[];lgs.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){if(kind(g)==='up')up.push(g)})});
   up=up.filter(function(g){return sel==='today'?dayKey(g.start)===k0:sel==='tomorrow'?dayKey(g.start)===dayKey(now+864e5):g.start<now+7*864e5}).sort(function(a,b){return a.start-b.start});
@@ -22373,7 +22392,7 @@ function vBest328(){
     var P=[],pl={},pg={};try{P=propBets293(T)||[]}catch(e){}
     P.forEach(function(x){
       try{
-        if(!x||!x.g||!ok[x.g.id]||gradeRank(x.l)<B)return;
+        if(!x||!x.g||!ok[x.g.id]||gradeRank(x.l)<C)return;
         if(!(x.o&&x.o.ln&&x.o.ln.base==='dk')&&!S.bbAnyLine328)return;
         if(x.pn&&pl[x.pn])return;if((pg[x.gid]||0)>=2)return;
         if(x.pn)pl[x.pn]=1;pg[x.gid]=(pg[x.gid]||0)+1;
@@ -26932,15 +26951,14 @@ var BT428={on:0};
 (function(){var r1=render;render=function(){if(S.tab!=='best')return r1.apply(this,arguments);BT428.on=1;try{return r1.apply(this,arguments)}finally{BT428.on=0}}})();
 (function(){
   var ic='<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>';
-  var bi=-1;TABS.forEach(function(t,k){if(t[0]==='best')bi=k});
-  if(!TABS.some(function(t){return t[0]==='bprops'}))TABS.splice(bi>=0?bi+1:TABS.length,0,['bprops','Best props',ic]);
-  NAVG.bprops=['bprops'];
+  /* v429 (user: "remove the best props tab at the bottom"): Best props lives in the Props tab again (All props / Best props / Parlays) */
+  void ic;
   var r0=render;
   render=function(){
-    if(S.tab!=='bprops')return r0.apply(this,arguments);
-    var sv=vToday;vToday=vBprops428;S.tab='today';
-    try{return r0.apply(this,arguments)}finally{S.tab='bprops';vToday=sv;try{renderNav()}catch(e){}}
+    if(S.tab==='bprops'){S.tab='props';S.pv425='best'}
+    return r0.apply(this,arguments);
   };
+  var onBP=function(){return S.tab==='props'&&S.pv425==='best'&&!S.sheet};
   /* records split by kind */
   var br=bbRec353;
   bbRec353=function(){
@@ -26957,11 +26975,11 @@ var BT428={on:0};
   var P428={},RT428={t0:0,t:0};
   var loading=function(){
     var n=0;
-    try{var now=Date.now();['nfl','nba'].forEach(function(lg){if(S.gs!=='all'&&S.gs!==lg)return;(S.feed[lg]||[]).forEach(function(g){
+    try{var now=Date.now();['nfl','nba','nhl'].forEach(function(lg){if(S.gs!=='all'&&S.gs!==lg)return;(S.feed[lg]||[]).forEach(function(g){
       if(kind(g)!=='up'||g.start-now>40*36e5||!g.sid)return;var key=lg+'|'+g.sid;if(S.dk186[key])return;
       if(P428[key]===1){n++;return}if(P428[key])return;
       P428[key]=1;n++;
-      Promise.resolve(dkLoad186(g)).catch(function(){}).then(function(){P428[key]=2;setTimeout(function(){try{if(S.tab==='bprops'&&!S.sheet){_pp293={};render()}}catch(e){}},300)});
+      Promise.resolve(dkLoad186(g)).catch(function(){}).then(function(){P428[key]=2;setTimeout(function(){try{if(onBP()){_pp293={};render()}}catch(e){}},300)});
     })})}catch(e){}
     return n;
   };
@@ -26975,33 +26993,69 @@ var BT428={on:0};
     }catch(e){}
     /* the prop list is cached for 2 minutes; while the card is empty right after opening, look again every 6 seconds (2 minutes at most) */
     var emp=/Nothing on the card/.test(b);if(emp&&!RT428.t0)RT428.t0=Date.now();var win=emp&&Date.now()-RT428.t0<150000;
-    if(win){clearTimeout(RT428.t);RT428.t=setTimeout(function(){try{if(S.tab==='bprops'&&!S.sheet){_pp293={};render()}}catch(e){}},6000)}
+    if(win){clearTimeout(RT428.t);RT428.t=setTimeout(function(){try{if(onBP()){_pp293={};render()}}catch(e){}},6000)}
     else if(!emp)RT428.t0=0;
     var warm=win&&(typeof performance!=='undefined'&&performance.now()<4*60000);
     if(warm&&!ld){try{b=b.replace(/Nothing on the card:[^<]*/,'Still building today’s prop projections (this can take a minute after the app opens). The card fills in by itself.')}catch(e){}}
     if(ld){try{b=b.replace(/Nothing on the card:[^<]*/,'Still getting DraftKings prop lines for '+ld+(ld===1?' game':' games')+'. The card fills in when they arrive.')}catch(e){}}
-    return '<h2>Best props</h2><p class="src" style="margin:0 0 8px">Player props only, every sport with DraftKings prop lines in the app (NFL and NBA). Spreads, winners and totals are in Best bets.</p>'+(ld||warm?'<div class="src" style="margin:0 0 8px"><b>'+(ld?'Loading prop lines…':'Building prop projections…')+'</b></div>':'')+b;
+    return '<p class="src" style="margin:0 0 8px">Player props graded C or better, every sport with DraftKings prop lines: NFL, NBA and NHL, plus college football and college basketball games when DraftKings posts props for them. Spreads, winners and totals are in Best bets.</p>'+(ld||warm?'<div class="src" style="margin:0 0 8px"><b>'+(ld?'Loading prop lines…':'Building prop projections…')+'</b></div>':'')+b;
   };
   /* Best bets: game-line record, new note */
   var vb=vBest328;
   vBest328=function(){
     if(PV425.inner||!(S.tab==='best'||BT428.on))return vb.apply(this,arguments);
     REC428.k='game';var h;try{h=vb.apply(this,arguments)}finally{REC428.k=''}
-    return h.replace('Spreads, winners and totals only. Player props and prop parlays are in the Props tab.','Spreads, winners and totals only. Player props are in Best props.');
+    return h.replace('Spreads, winners and totals only. Player props and prop parlays are in the Props tab.','Spreads, winners and totals only. Player props are in Props › Best props.');
   };
   /* Props: All props and Parlays */
   var vp=vBoard;
   vBoard=function(){
-    if(S.pv425==='best')S.pv425='board';
-    var h=vp.apply(this,arguments);
-    try{
-      var i=h.indexOf('data-k="pv425" data-v="best"');
-      if(i>=0){var a=h.lastIndexOf('<button',i),z=h.indexOf('</button>',i)+9;h=h.slice(0,a)+h.slice(z)}
-    }catch(e){}
-    return h;
+    if(S.pv425!=='best')return vp.apply(this,arguments);
+    var sw='<div class="chips" role="group" aria-label="Props view">'+[['board','All props'],['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(x[0]==='best')+'">'+x[1]+'</button>'}).join('')+'</div>';
+    return '<h2>Props</h2>'+sw+vBprops428();
   };
-  try{if(typeof TOUR!=='undefined'&&TOUR.forEach&&!TOUR.some(function(s){return s.tab==='bprops'})){var ti=-1;TOUR.forEach(function(s,k){if(s.tab==='best')ti=k});if(ti>=0)TOUR.splice(ti+1,0,{tab:'bprops',hl:'bprops',t:'Best props',x:'The player props worth a look today, graded the same way as Best bets, with their own record.'})}}catch(e){}
   try{renderNav()}catch(e){}
+})();
+
+
+/* v429 (user: "add props from the other sports NHL and College basketball and college football if you grade them above a C or better
+   for the best"): NHL DraftKings player props (points, assists, shots on goal, goalie saves, anytime goalscorer) are read and graded;
+   college football and college basketball lines are read whenever DraftKings posts them (none were posted for Dec 15's games).
+   The prop list now keeps everything graded C or better; prop parlays still use B- or better legs. Anytime goalscorer can only be
+   bet Over, so an Under pick on it is dropped. Fixed: "Total Points and Assists" and other combined props were read as plain
+   assists or rebounds, and threes ("3-Point Field Goals") never matched. */
+var BP429={all:0};
+RC_MIN293='C';_pp293={};
+(function(){
+  var pb=propBets293,Bm=gradeRank('B-');
+  propBets293=function(){
+    var L=pb.apply(this,arguments)||[];
+    try{
+      L=L.filter(function(x){return !(x&&x.cat==='hg'&&x.dir!=='Over')});
+      /* the price decides: Hitboard's chance has to beat what the DraftKings price needs. No edge = not a bet; a thin edge caps the grade */
+      var imp=function(a){return a<0?-a/(-a+100):100/(a+100)},cap=function(l,m){return gradeRank(l)>gradeRank(m)?m:l};
+      L=L.filter(function(x){
+        try{
+          var ln=x.o&&x.o.ln;if(!ln||ln.base!=='dk'||!(x.p>0))return true;
+          var am=x.dir==='Over'?ln.o:ln.u;if(am==null||!isFinite(am))return true;
+          var ed=x.p-imp(am);x.edge429=ed;
+          if(ed<=0)return false;
+          var l2=ed<.03?cap(x.l,'C'):ed<.06?cap(x.l,'B-'):x.l;
+          if(l2!==x.l){x.l=l2;if(x.leg)x.leg.mk='Grade '+l2}
+          return true;
+        }catch(e){return true}
+      });
+      if(!BP429.all)L=L.filter(function(x){return gradeRank(x.l)>=Bm});
+    }catch(e){}
+    return L;
+  };
+  var vb=vBest328;
+  vBest328=function(){
+    var on=S.bbk==='prop'||S.bbk==='all'||!S.bbk;if(!on)return vb.apply(this,arguments);
+    var o=BP429.all;BP429.all=1;try{return vb.apply(this,arguments)}finally{BP429.all=o}
+  };
+  try{S.dk186={};S.dkAt186={};}catch(e){}
+  setTimeout(function(){try{dkSweep186()}catch(e){}},4000);
 })();
 
 })();
