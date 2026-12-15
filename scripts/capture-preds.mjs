@@ -21,15 +21,6 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
 
-// v430 check: what ESPN's site API answers this machine directly (no browser)
-if (process.env.HB_NETCHECK) {
-  const urls = ['https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams?limit=500&groups=80', 'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', 'https://cdn.espn.com/core/nhl/scoreboard?xhr=1'];
-  for (const u of urls) for (const ua of [UA, 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'hitboard-data/1.0']) {
-    try { const r = await fetch(u, { headers: { 'user-agent': ua, accept: 'application/json', origin: 'null' } }); const t = await r.text();
-      log('netcheck', r.status, u.slice(8, 70), ua.slice(0, 22), 'acao=' + r.headers.get('access-control-allow-origin'), 'server=' + r.headers.get('server'), t.slice(0, 80).replace(/\s+/g, ' ')); }
-    catch (e) { log('netcheck error', u.slice(8, 70), e.message); }
-  }
-}
 let prev = {};
 if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
 let prevPicks = {};
@@ -50,6 +41,20 @@ let inflight = 0, last = Date.now();
 page.on('request', r => { if (r.url().startsWith('http')) { inflight++; last = Date.now(); } });
 const done = r => { if (r.url().startsWith('http')) { inflight = Math.max(0, inflight - 1); last = Date.now(); } };
 page.on('requestfinished', done); page.on('requestfailed', done);
+// v430: on GitHub's machines the headless browser's own requests to ESPN fail (net::ERR_FAILED, about 17,000 a run, so hockey and
+// the NFL schedule never loaded and the Best bets card came back empty), while the same requests made by Node succeed. So ESPN
+// requests are made here by Node and handed to the app, with the header a browser needs to accept them.
+let relayed = 0, relayFail = 0;
+await page.route(/^https:\/\/[^/]*espn\.com\//, async route => {
+  const req = route.request();
+  if (req.method() !== 'GET') return route.continue();
+  try {
+    const r = await fetch(req.url(), { headers: { 'user-agent': UA, accept: 'application/json, text/plain, */*' } });
+    const body = Buffer.from(await r.arrayBuffer());
+    relayed++;
+    await route.fulfill({ status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'application/json', 'access-control-allow-origin': '*' }, body });
+  } catch (e) { relayFail++; try { await route.abort(); } catch (x) {} }
+});
 // requests that failed or were refused, by host and path start (logged once loaded)
 const bad = {};
 const badKey = u => { try { const x = new URL(u); return x.host + x.pathname.split('/').slice(0, 5).join('/'); } catch (e) { return String(u).slice(0, 60); } };
@@ -66,6 +71,7 @@ try {
     Object.keys(S.feed || {}).forEach(lg => { const F = S.feed[lg] || [], up = F.filter(g => kind(g) === 'up'); o[lg] = F.length + ' games, ' + up.length + ' upcoming, ' + up.filter(g => g.odds || g.sp != null || g.ou != null || g.line).length + ' with a line'; });
     return { feed: o, at: S.feedAt ? new Date(S.feedAt).toISOString() : null, err: S.err || S.feedErr || null, lgs: (S.lgs || S.sports || null) }; });
   log('capture: feed', JSON.stringify(diag));
+  log('capture: ESPN requests relayed', relayed, 'failed', relayFail);
   log('capture: failed requests', JSON.stringify(Object.entries(bad).filter(e => typeof e[1] === 'number').sort((x, y) => y[1] - x[1]).slice(0, 10)), JSON.stringify(Object.entries(bad).filter(e => typeof e[1] === 'string').slice(0, 4)));
 } catch (e) { log('capture: feed check failed', e.message); }
 
