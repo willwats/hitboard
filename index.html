@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v430, Dec 15';
+var BUILD='v431, Dec 15';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27175,6 +27175,136 @@ vRecord=function(){
     var r='';try{r='<h3 style="margin-top:6px">Record</h3>'+rec430Body('all')}catch(e){r=''}
     try{var k=h.indexOf('aria-label="View"');if(k>=0){var e=h.indexOf('</div>',k)+6;return h.slice(0,e)+r+h.slice(e)}}catch(e){}
     return r+h;
+  };
+})();
+
+
+/* v431 (user, a Fanatics-style 3-pick SGPx photo: "This bet wasn't able to be uploaded. I want to be able to upload a photo and have it
+   tracked"): slips that put the line first and the player and stat on the next line ("Over 1.5" / "Stephon Castle Three Pointers Made
+   O/U"), with the game under the legs ("SAS Today 8:10 PM CLE"), are read leg by leg. Each player is matched to that game's roster
+   (spaces and stray marks from the photo ignored, so "JaMorant" is Ja Morant), and each prop becomes a tracked prop: followed live and
+   graded from the box score, like props added from the app. The slip is saved as a parlay (or a single bet) in Your own bets with its
+   wager and the boosted payout. A leg the reader cannot match is kept as a leg to mark yourself. */
+var STAT431=[
+  [/three|3[\s-]*p(oin)?t|3pm/i,{nba:'ntpm',ncaamb:'ntpm'},'threes'],
+  [/rebound/i,{nba:'nreb',ncaamb:'nreb'},'rebounds'],
+  [/assist/i,{nba:'nast',ncaamb:'nast',nhl:'ha'},'assists'],
+  [/shots?\s*on\s*goal|\bsog\b/i,{nhl:'hs'},'shots on goal'],
+  [/\bsaves\b/i,{nhl:'hsv'},'saves'],
+  [/\bgoals\b/i,{nhl:'hg'},'goals'],
+  [/pass(ing)?\s*(yards|yds)/i,{nfl:'pass',ncaafb:'cpass'},'passing yards'],
+  [/rush(ing)?\s*(yards|yds)/i,{nfl:'rush',ncaafb:'crush'},'rushing yards'],
+  [/rec(eiving)?\s*(yards|yds)/i,{nfl:'rec',ncaafb:'crec'},'receiving yards'],
+  [/receptions/i,{nfl:'recp'},'receptions'],
+  [/points/i,{nba:'npts',ncaamb:'npts',nhl:'hp'},'points']
+];
+function sq431(s){return String(s||'').toLowerCase().replace(/[^a-z]/g,'')}
+function legs431(raw){
+  var lines=String(raw||'').replace(/[−–—]/g,'-').split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),props=[],unres=[],seen={};
+  var G=[];Object.keys(S.feed||{}).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)!=='final'||Date.now()-g.start<12*36e5)G.push(g)})});
+  /* game headers: a line naming both teams' codes, e.g. "SAS Today 8:10 PM CLE" */
+  var heads=[];
+  lines.forEach(function(l,i){
+    var T=(l.toUpperCase().match(/\b[A-Z]{2,4}\b/g)||[]);if(T.length<2)return;
+    G.forEach(function(g){if(T.indexOf(String(g.a).toUpperCase())>=0&&T.indexOf(String(g.h).toUpperCase())>=0&&!heads.some(function(x){return x.i===i}))heads.push({i:i,g:g})});
+  });
+  var rowsC={},rowsFor=function(lg,cat){var k=lg+'|'+cat;if(!rowsC[k]){try{rowsC[k]=pbRows(lg,cat)||[]}catch(e){rowsC[k]=[]}}return rowsC[k]};
+  /* a combined prop ("Points + Assists", "Pts & Reb") names two stats; a stray "+" from the photo alone does not make one */
+  var statOf=function(s){var hit=null,n=0;for(var k=0;k<STAT431.length;k++){var m=s.match(STAT431[k][0]);if(m){n++;if(!hit)hit={S:STAT431[k],at:m.index}}}if(n>1||/\b(pts|reb|ast|pra)\s*[+&]/i.test(s))return null;return hit};
+  lines.forEach(function(l,i){
+    if(/pick|parlay|sgp|wager|to\s*pay|payout|boost|cash/i.test(l))return;
+    var m=l.match(/\b(Over|Under)\s*(\d{1,3}(?:\.\d)?)\b/i);if(!m)return;
+    var dir=/^o/i.test(m[1])?'Over':'Under',ln=parseFloat(m[2]),desc=null,st=null;
+    var rest=l.slice(m.index+m[0].length);st=statOf(rest);if(st)desc=rest;
+    if(!st)for(var k=i+1;k<=Math.min(lines.length-1,i+2);k++){if(/\b(Over|Under)\s*\d/i.test(lines[k]))break;var s2=statOf(lines[k]);if(s2){st=s2;desc=lines[k];break}}
+    if(!st){var before=l.slice(0,m.index),s3=statOf(before);if(s3){st=s3;desc=before}}
+    if(!st)return;
+    var namePart=desc.slice(0,st.at),nsq=sq431(namePart.replace(/\b[A-Z]{2,4}\b(?=\s*$)/,''));
+    /* the game: the first header below this leg, else the nearest above */
+    var hd=heads.filter(function(x){return x.i>i}).sort(function(a,b){return a.i-b.i})[0]||heads.filter(function(x){return x.i<i}).sort(function(a,b){return b.i-a.i})[0];
+    var games=hd?[hd.g]:G.filter(function(g){return kind(g)!=='final'});
+    var best=null,bs=0;
+    games.forEach(function(g){
+      var cat=st.S[1][g.lg];if(!cat)return;
+      rowsFor(g.lg,cat).forEach(function(o){
+        var r=o&&o.r;if(!r||!r.n)return;var gid=null;try{gid=feedGidFor(g.lg,r.t)}catch(e){}
+        if(gid!==g.id&&[String(g.a).toUpperCase(),String(g.h).toUpperCase()].indexOf(String(r.t||'').toUpperCase())<0)return;
+        var fn=sq431(r.n),pp=normName(r.n).split(' '),last=sq431(pp[pp.length-1]),sc=0;
+        if(fn.length>4&&nsq.indexOf(fn)>=0)sc=3;
+        else if(last.length>=5&&nsq.slice(-last.length-2).indexOf(last)>=0&&nsq.indexOf(sq431(pp[0]).charAt(0))>=0)sc=2;
+        if(sc>bs){bs=sc;best={r:r,g:g,cat:cat}}
+      });
+    });
+    var label=st.S[2];
+    /* not in the app's player list (a player listed out is left off it): use the names on DraftKings' lines for that game, then the rosters */
+    if(!best&&hd){
+      var cat2=st.S[1][hd.g.lg],nmOk=function(nm){var fn=sq431(nm);return fn.length>4&&nsq.indexOf(fn)>=0};
+      try{var D=S.dk186[hd.g.lg+'|'+hd.g.sid];if(D&&cat2)Object.keys(D.by).forEach(function(k){var x=D.by[k];if(!best&&x&&x.n&&nmOk(x.n))best={r:{n:x.n,t:''},g:hd.g,cat:cat2}})}catch(e){}
+      try{if(!best&&cat2)Object.keys(S.aid186||{}).forEach(function(k){if(best||k.indexOf(hd.g.lg+'|')!==0)return;var nm=S.aid186[k];if(nm&&nmOk(nm))best={r:{n:nm,t:''},g:hd.g,cat:cat2}})}catch(e){}
+    }
+    if(!best){var nm0=namePart.replace(/[^A-Za-z.' ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(function(w){return w.length>1}).slice(-3).join(' ');unres.push((nm0?nm0+' ':'')+dir+' '+ln+' '+label);return}
+    var key=best.g.id+'|'+best.cat+'|'+normName(best.r.n);if(seen[key])return;seen[key]=1;
+    props.push({n:best.r.n,t:best.r.t,lg:best.g.lg,gid:best.g.id,g:best.g,cat:best.cat,dir:dir,ln:ln,pick:best.r.n+' '+dir+' '+ln+' '+label});
+  });
+  return {props:props,unres:unres};
+}
+(function(){
+  var ps=parseSlip;
+  parseSlip=function(raw){
+    var P=ps.apply(this,arguments);
+    try{
+      var L=legs431(raw),n=L.props.length+L.unres.length;if(!n)return P;
+      var n0=((P&&P.legs)||[]).length+((P&&P.glegs)||[]).length;
+      if(!L.props.length||n<n0)return P;
+      var t=String(raw||'').replace(/[−–—]/g,'-'),Q={type:'parlay',legs:[],glegs:(P&&P.glegs)||[],games:[],trk431:L.props,man431:L.unres};
+      L.props.forEach(function(x){if(Q.games.indexOf(x.gid)<0)Q.games.push(x.gid)});
+      Q.glegs.forEach(function(x){if(x.gid&&Q.games.indexOf(x.gid)<0)Q.games.push(x.gid)});
+      var ex=t.match(/(\d{1,2})\s*pick\s*(?:parlay|sgp)/i);if(ex)Q.expect=parseInt(ex[1],10);
+      var w=t.match(/wager(?:\s*amount)?\s*:?\s*\$?\s*([\d,]+(?:\.\d\d)?)/i),py=t.match(/(?:total\s*payout|to\s*pay|to\s*win|payout)\s*:?\s*\$?\s*([\d,]+(?:\.\d\d)?)/i);
+      var stk=w?parseFloat(w[1].replace(/,/g,'')):null,pay=py?parseFloat(py[1].replace(/,/g,'')):null;
+      if(stk!=null)Q.stake=stk;
+      /* the payout decides the price (a boosted slip shows the old price crossed out next to the new one) */
+      if(stk&&pay&&pay/stk>1)Q.odds=amFromDec(pay/stk);
+      else{var hl=(t.split('\n').filter(function(l){return /pick|parlay/i.test(l)})[0]||''),om=hl.match(/[+-]\d{3,6}\b/g);if(om)Q.odds=parseInt(om[om.length-1],10);else if(P&&P.odds!=null)Q.odds=P.odds}
+      return Q;
+    }catch(e){return P}
+  };
+  var sv=saveParsed;
+  saveParsed=function(P,text,dry){
+    if(!P||!P.trk431)return sv.apply(this,arguments);
+    var n=P.trk431.length+(P.man431||[]).length+(P.glegs||[]).length;
+    if(n<1||(P.expect&&n<P.expect))return null;
+    if(dry)return true;
+    var manual=[],legs=[],games=(P.games||[]).slice();
+    P.trk431.forEach(function(x){
+      var id='scan431|'+x.gid+'|'+x.cat+'|'+normName(x.n)+'|'+x.dir+'|'+x.ln;
+      TRK185[id]={id:id,gid:x.gid,lg:x.lg,n:x.n,t:x.t,cat:x.cat,ln:x.ln,dir:x.dir,start:x.g.start,game:x.g.a+' @ '+x.g.h,at:Date.now(),pk:x.pick,scan431:1};
+      manual.push(x.pick);legs.push(x.pick);
+    });
+    (P.man431||[]).forEach(function(s){manual.push(s);legs.push(s)});
+    (P.glegs||[]).forEach(function(l){legs.push(l.pick)});
+    try{trk185Save()}catch(e){}
+    var one=n===1,g1=P.trk431[0]&&P.trk431[0].g;
+    S.mine.push({id:String(Date.now())+Math.floor(Math.random()*1000),at:Date.now(),type:'parlay',builder:true,lg:'mixed',side:null,line:null,
+      odds:P.odds!=null?P.odds:null,oddsGiven:P.odds!=null,stake:P.stake!=null?P.stake:null,p:null,partial:false,legs:legs,
+      pick:one?legs[0]:n+'-leg parlay',game:one&&g1?g1.a+' @ '+g1.h:'Parlay'+(P.stake?', $'+Number(P.stake).toFixed(2)+' wager':''),res:null,
+      legD:[],glegs:(P.glegs||[]).map(function(l){return {gid:l.gid,t:l.t,side:l.side,num:l.num,over:l.over,pick:l.pick}}),manual:manual,games:games,whyLegs:[],src:'slip',scan431:1});
+    return 'parlay';
+  };
+})();
+
+
+/* v431: after a scan that saved every slip, the form folds away and a short note says what was saved */
+(function(){
+  var sh=scanHtml,seen='';
+  scanHtml=function(){
+    try{
+      var b=S.scan||{},m=String(b.msg||'');
+      var ok=!b.busy&&/^Read \d+ screenshots? and saved \d+ to My bets\./.test(m)&&!m.replace(/^Read \d+ screenshots? and saved \d+ to My bets\.\s*/,'').replace('Check each one and remove any the reader got wrong.','').trim();
+      if(ok&&m!==seen){seen=m;S.scan385=false}
+      if(ok&&!S.scan385)return '<div class="card" style="padding:10px 14px;margin:0 0 8px"><b>Saved.</b> <span class="src">'+esc(m.replace(/\s*Check each one.*$/,''))+' Its legs are followed live and graded when the games end. Swipe left on it if the reader got something wrong.</span></div><button class="btn add385" data-act="scan385">+ Add another bet</button>';
+    }catch(e){}
+    return sh.apply(this,arguments);
   };
 })();
 
