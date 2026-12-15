@@ -21,6 +21,15 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
 
+// v430 check: what ESPN's site API answers this machine directly (no browser)
+if (process.env.HB_NETCHECK) {
+  const urls = ['https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams?limit=500&groups=80', 'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', 'https://cdn.espn.com/core/nhl/scoreboard?xhr=1'];
+  for (const u of urls) for (const ua of [UA, 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'hitboard-data/1.0']) {
+    try { const r = await fetch(u, { headers: { 'user-agent': ua, accept: 'application/json', origin: 'null' } }); const t = await r.text();
+      log('netcheck', r.status, u.slice(8, 70), ua.slice(0, 22), 'acao=' + r.headers.get('access-control-allow-origin'), 'server=' + r.headers.get('server'), t.slice(0, 80).replace(/\s+/g, ' ')); }
+    catch (e) { log('netcheck error', u.slice(8, 70), e.message); }
+  }
+}
 let prev = {};
 if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
 let prevPicks = {};
