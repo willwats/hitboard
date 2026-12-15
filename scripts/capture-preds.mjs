@@ -89,6 +89,7 @@ const res = await page.evaluate(() => {
   const all = {};
   Object.keys(S.feed || {}).forEach(lg => (S.feed[lg] || []).forEach(g => {
     if (kind(g) !== 'up' || g.start < now || g.start > now + 2 * 864e5) return;
+    try { dd(g); } catch (e) {}   // the score needs the game's breakdown worked out first (it was cached only for games on the card)
     let o = null; try { o = one(g); } catch (e) {}
     let sc = null; try { const C = __hbEval('feedCalc')(g); sc = C && C.parts309 && C.parts309.sc; } catch (e) {}
     if (o && isFinite(o.a) && isFinite(o.h)) all[g.id] = { lg: g.lg, sid: g.sid || null, a: g.a, h: g.h, pa: Math.round(o.a * 10) / 10, ph: Math.round(o.h * 10) / 10, sca: sc ? Math.round(sc.a * 100) / 100 : 0, sch: sc ? Math.round(sc.h * 100) / 100 : 0, st: g.start, at: now };
