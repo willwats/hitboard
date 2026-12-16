@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v432, Dec 15';
+var BUILD='v433, Dec 15';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26384,7 +26384,7 @@ S.bbt=S.bbt||'all';
       var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||conf374(c)-conf374(a)||c.sum-a.sum||a.g.start-c.g.start};L.sort(by);
       var nm={sp:'spread',ml:'moneyline',tot:'total'}[cur];
       var body='<h3 style="margin:8px 0 4px">Every '+nm+' pick</h3><p class="src" style="margin:0 0 8px">Hitboard’s '+nm+' pick for each game, best grade first. ★ marks a bet that is on the Best bets card; only those count in the record. Tap a bet’s game for the full breakdown before you bet.</p>';
-      if(lo430)body+='<p class="src" style="margin:0 0 8px">'+lo430+' pick'+(lo430>1?'s':'')+' left out: under 55% for Hitboard, or the price needs more than Hitboard gives it.</p>';
+      if(lo430)body+='<p class="src" style="margin:0 0 8px">'+lo430+' pick'+(lo430>1?'s':'')+' left out: Hitboard gives '+(lo430>1?'them':'it')+' under 55%.</p>';
       if(L.length)body+=L.map(function(it){var on=cardK[it.gid+'|'+it.pick];return (on?'<div class="src" style="margin:0 0 2px 2px;color:var(--good,#5bd08a)"><b>★ On the Best bets card</b></div>':'')+bbCard328(it)}).join('');
       else if(!pend)body+='<div class="card empty">No '+nm+' picks for these games'+(none?' (no line posted yet)':'')+'. Try Tomorrow, This week or another sport.</div>';
       if(pend)body+='<p class="src" style="margin:4px 0 8px">Grading '+pend+' more game'+(pend>1?'s':'')+'…</p>';
@@ -26948,18 +26948,15 @@ function undoToast426(txt){
    and day buttons, the card at C or better, leans with the reason they missed, its own record from GitHub). Props keeps All props and
    Parlays. Each record line counts only its own kind: Best bets game lines, Best props player props. */
 var MINP430=.55;
-/* a bet must have Hitboard at 55% or more and beat what its price needs; a thin edge caps the grade (under 3 points C, under 6 B-) */
+/* v433 (user: "Game lines, spreads and totals should do the same. They should not look at the price for the picks or do the check"):
+   every pick, game line or prop, is graded by Hitboard's chance that it hits (80%+ A+, 75 A, 70 A-, 66 B+, 62 B, 58 B-, 55 C+,
+   under 55 C) and needs 55% or more to make a card, a list or a parlay. The price is shown for reference only. */
+function byP432(p){return p>=.8?'A+':p>=.75?'A':p>=.7?'A-':p>=.66?'B+':p>=.62?'B':p>=.58?'B-':p>=.55?'C+':'C'}
 function gate430(x){
   if(!x||x.p==null||!isFinite(x.p))return x;
   if(x.p<MINP430)return null;
-  if(x.type==='prop')return x;
-  var pr=x.pr;
-  if(pr!=null&&isFinite(pr)&&pr!==0){
-    var need=pr<0?-pr/(-pr+100):100/(pr+100),ed=x.p-need;x.edge430=ed;
-    if(ed<=0)return null;
-    var cap=ed<.03?'C':ed<.06?'B-':null;
-    if(cap&&gradeRank(x.l)>gradeRank(cap)){x.l=cap;if(x.leg)x.leg.mk='Grade '+cap}
-  }
+  var pr=x.pr;if(pr!=null&&isFinite(pr)&&pr!==0)x.edge430=x.p-(pr<0?-pr/(-pr+100):100/(pr+100));
+  var l2=byP432(x.p);if(l2!==x.l){x.l=l2;if(x.leg)x.leg.mk='Grade '+l2}
   return x;
 }
 var REC428={k:''};
@@ -27053,7 +27050,7 @@ RC_MIN293='C';_pp293={};
       /* v432 (user: "I also don't need it compared to the price. If the prop will hit based on what draftkings has that should be
          confidence pick"): a prop's grade is Hitboard's chance of beating the DraftKings line, price left out.
          80%+ A+, 75 A, 70 A-, 66 B+, 62 B, 58 B-, 55 C+, under 55 C (cards need 55% or more) */
-      var byP=function(p){return p>=.8?'A+':p>=.75?'A':p>=.7?'A-':p>=.66?'B+':p>=.62?'B':p>=.58?'B-':p>=.55?'C+':'C'};
+      var byP=byP432;
       L.forEach(function(x){
         try{
           var ln=x.o&&x.o.ln;if(!ln||ln.base!=='dk'||!(x.p>0))return;
@@ -27091,7 +27088,7 @@ RC_MIN293='C';_pp293={};
   var vb=vBest328;
   vBest328=function(){
     var h=vb.apply(this,arguments);
-    try{h=h.replace('no player in doubt,','Hitboard gives it 55% or better and more than the price needs, no player in doubt,')}catch(e){}
+    try{h=h.replace('no player in doubt,','Hitboard gives it 55% or better (graded by that chance: A+ is 80% or more; the price is shown but not used), no player in doubt,')}catch(e){}
     return h;
   };
 })();
@@ -27306,6 +27303,18 @@ function legs431(raw){
       if(ok&&!S.scan385)return '<div class="card" style="padding:10px 14px;margin:0 0 8px"><b>Saved.</b> <span class="src">'+esc(m.replace(/\s*Check each one.*$/,''))+' Its legs are followed live and graded when the games end. Swipe left on it if the reader got something wrong.</span></div><button class="btn add385" data-act="scan385">+ Add another bet</button>';
     }catch(e){}
     return sh.apply(this,arguments);
+  };
+})();
+
+
+/* v433: game-line picks are graded by Hitboard's chance before the Best bets card sorts them (so a heavy favorite at a long price is
+   no longer a pass because of the price) */
+(function(){
+  var bg=bbGame328;
+  bbGame328=function(){
+    var it=bg.apply(this,arguments);
+    try{if(it&&it.p!=null&&isFinite(it.p)){var l2=byP432(it.p);if(l2!==it.l){it.l=l2;if(it.leg)it.leg.mk='Grade '+l2}}}catch(e){}
+    return it;
   };
 })();
 
