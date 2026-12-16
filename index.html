@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v438, Dec 16';
+var BUILD='v439, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27223,7 +27223,9 @@ function legs431(raw){
     if(!st)for(var k=i+1;k<=Math.min(lines.length-1,i+2);k++){if(/\b(Over|Under)\s*\d/i.test(lines[k]))break;var s2=statOf(lines[k]);if(s2){st=s2;desc=lines[k];break}}
     if(!st){var before=l.slice(0,m.index),s3=statOf(before);if(s3){st=s3;desc=before}}
     if(!st)return;
-    var namePart=desc.slice(0,st.at),nsq=sq431(namePart.replace(/\b[A-Z]{2,4}\b(?=\s*$)/,''));
+    var namePart=desc.slice(0,st.at);
+    if(sq431(namePart.replace(/\b(Over|Under)\s*\d+(\.\d)?/ig,'')).length<4&&i>0&&!/\b(Over|Under)\s*\d/i.test(lines[i-1])&&!statOf(lines[i-1]))namePart=lines[i-1]+' '+namePart;
+    var nsq=sq431(namePart.replace(/\b(Over|Under)\s*\d+(\.\d)?/ig,'').replace(/\b[A-Z]{2,4}\b(?=\s*$)/,''));
     /* the game: the first header below this leg, else the nearest above */
     var hd=heads.filter(function(x){return x.i>i}).sort(function(a,b){return a.i-b.i})[0]||heads.filter(function(x){return x.i<i}).sort(function(a,b){return b.i-a.i})[0];
     var games=hd?[hd.g]:G.filter(function(g){return kind(g)!=='final'});
@@ -27246,8 +27248,10 @@ function legs431(raw){
       try{var D=S.dk186[hd.g.lg+'|'+hd.g.sid];if(D&&cat2)Object.keys(D.by).forEach(function(k){var x=D.by[k];if(!best&&x&&x.n&&nmOk(x.n))best={r:{n:x.n,t:''},g:hd.g,cat:cat2}})}catch(e){}
       try{if(!best&&cat2)Object.keys(S.aid186||{}).forEach(function(k){if(best||k.indexOf(hd.g.lg+'|')!==0)return;var nm=S.aid186[k];if(nm&&nmOk(nm))best={r:{n:nm,t:''},g:hd.g,cat:cat2}})}catch(e){}
     }
+    if(!best){var rz=res439(namePart,dir,ln,st.S);if(rz){var key2=rz.gid+'|'+rz.cat+'|'+normName(rz.n);if(!seen[key2]){seen[key2]=1;props.push(rz)}return}}
     if(!best){var nm0=namePart.replace(/[^A-Za-z.' ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(function(w){return w.length>1}).slice(-3).join(' ');unres.push((nm0?nm0+' ':'')+dir+' '+ln+' '+label);return}
     var key=best.g.id+'|'+best.cat+'|'+normName(best.r.n);if(seen[key])return;seen[key]=1;
+    ln=fixLn439(best.g,best.cat,best.r.n,ln);
     props.push({n:best.r.n,t:best.r.t,lg:best.g.lg,gid:best.g.id,g:best.g,cat:best.cat,dir:dir,ln:ln,pick:best.r.n+' '+dir+' '+ln+' '+label});
   });
   return {props:props,unres:unres};
@@ -27581,6 +27585,61 @@ function dkRow438(legs){
     return r;
   };
 })();
+
+
+/* v439 (user, a scanned 4-leg parlay where every leg said "Not tracked automatically, mark it yourself": "These bets should be tracked by
+   the app and not by me. That's why I upload the screenshots. Each bet should be tracked for the parlay"): the reader only looked for a
+   player in the game named on the slip, and the DraftKings and roster names only when the slip named the game, so a slip without game
+   lines, or scanned before the player list had loaded, left every leg to mark by hand. Now a player not found in the slip's game is
+   looked for in every game today and in the next days (the player list, then DraftKings' names), the player name may sit on the line
+   above "Over 4.5 Assists", and a line the photo misread is set from DraftKings' line for that player ("Over 55 rebounds" when
+   DraftKings has 5.5). Legs already saved to mark by hand are matched again in the background until their games start, and become
+   tracked props: followed live and graded automatically, and the parlay with them. */
+function fixLn439(g,cat,n,ln){
+  try{var D2=S.dk186[g.lg+'|'+g.sid],x2=D2&&D2.by[cat+'|'+normName(n)];if(x2&&x2.ln!=null&&Math.abs(ln-x2.ln)>Math.max(3,x2.ln*.6)&&(Math.abs(ln/10-x2.ln)<.01||Math.abs(ln-x2.ln*10)<.01||Math.abs(ln/10-x2.ln)<=1))return x2.ln}catch(e){}
+  return ln;
+}
+function res439(namePart,dir,ln,ST){
+  var nsq=sq431(String(namePart||'').replace(/\b(Over|Under)\s*\d+(\.\d)?/ig,''));if(nsq.length<5)return null;
+  var now=Date.now(),best=null,bs=0;
+  var okG=function(g){return g&&(kind(g)==='live'||(kind(g)==='up'&&g.start-now<3*864e5)||(kind(g)==='final'&&now-g.start<10*36e5))};
+  var score=function(nm){var fn=sq431(nm),pp=normName(nm).split(' '),last=sq431(pp[pp.length-1]);if(fn.length>4&&(nsq===fn||nsq.indexOf(fn)>=0||(fn.indexOf(nsq)>=0&&nsq.length>=8)))return 3;if(last.length>=5&&nsq.slice(-last.length-2).indexOf(last)>=0&&nsq.indexOf(sq431(pp[0]).charAt(0))>=0)return 2;return 0};
+  Object.keys(ST[1]).forEach(function(lg){
+    var cat=ST[1][lg];
+    try{(pbRows(lg,cat)||[]).forEach(function(o){var r=o&&o.r;if(!r||!r.n)return;var sc=score(r.n);if(sc<=bs)return;var gid=null;try{gid=feedGidFor(lg,r.t)}catch(e){}var g=gid?find(gid):null;if(!okG(g))return;bs=sc;best={n:r.n,t:r.t,lg:lg,g:g,cat:cat}})}catch(e){}
+    try{Object.keys(S.dk186||{}).forEach(function(k){if(k.indexOf(lg+'|')!==0)return;var sid=k.split('|')[1],D=S.dk186[k];var g=(S.feed[lg]||[]).filter(function(x){return String(x.sid)===String(sid)})[0];if(!okG(g))return;
+      Object.keys(D.by||{}).forEach(function(kk){var x=D.by[kk];if(!x||!x.n)return;var sc=score(x.n);if(sc>bs){bs=sc;best={n:x.n,t:'',lg:lg,g:g,cat:cat}}})})}catch(e){}
+  });
+  if(!best)return null;
+  /* a line the photo misread (55 for 5.5): use DraftKings' line for this player */
+  var ln2=fixLn439(best.g,best.cat,best.n,ln);
+  return {n:best.n,t:best.t,lg:best.lg,gid:best.g.id,g:best.g,cat:best.cat,dir:dir,ln:ln2,pick:best.n+' '+dir+' '+ln2+' '+ST[2]};
+}
+/* legs already saved to mark by hand: match them again until their games start */
+function rematch439(){
+  try{
+    var ch=false,ct=false;
+    (S.mine||[]).forEach(function(m){
+      if(!m||m.res||!m.manual||!m.manual.length||Date.now()-(m.at||0)>3*864e5)return;
+      var byPk={};Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t&&t.pk)byPk[t.pk]=1});
+      m.manual=m.manual.map(function(txt){
+        if(byPk[txt])return txt;
+        var mm=String(txt).match(/^(.*?)\s*\b(Over|Under)\s+(\d+(?:\.\d+)?)\s+(.+)$/i);if(!mm)return txt;
+        var ST=null;for(var k=0;k<STAT431.length;k++){if(STAT431[k][0].test(mm[4])){ST=STAT431[k];break}}if(!ST)return txt;
+        var dir=/^o/i.test(mm[2])?'Over':'Under',rz=res439(mm[1],dir,parseFloat(mm[3]),ST);if(!rz)return txt;
+        if(kind(rz.g)==='final'&&!(TRK185[rz.id]))void 0;
+        var id='scan431|'+rz.gid+'|'+rz.cat+'|'+normName(rz.n)+'|'+rz.dir+'|'+rz.ln;
+        TRK185[id]={id:id,gid:rz.gid,lg:rz.lg,n:rz.n,t:rz.t,cat:rz.cat,ln:rz.ln,dir:rz.dir,start:rz.g.start,game:rz.g.a+' @ '+rz.g.h,at:Date.now(),pk:rz.pick,scan431:1};ct=true;
+        if(rz.pick!==txt){m.legs=(m.legs||[]).map(function(l){return l===txt?rz.pick:l});if(m.pick===txt)m.pick=rz.pick}
+        if(m.games&&m.games.indexOf(rz.gid)<0)m.games.push(rz.gid);
+        ch=true;return rz.pick;
+      });
+    });
+    if(ct)try{trk185Save()}catch(e){}
+    if(ch){try{saveMine()}catch(e){}try{if(!S.sheet&&S.tab==='picks')softRender()}catch(e){}}
+  }catch(e){}
+}
+setTimeout(rematch439,8000);setTimeout(rematch439,30000);setInterval(rematch439,90000);
 
 })();
 
