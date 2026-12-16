@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v442, Dec 16';
+var BUILD='v443, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27799,6 +27799,82 @@ function noPriceH442(h){
 (function(){
   var a=vBest328;vBest328=function(){return noPriceH442(a.apply(this,arguments))};
   var b=vBoard;vBoard=function(){return noPriceH442(b.apply(this,arguments))};
+})();
+
+
+/* v443 (refresh item 4, live legs as progress bars): every tracked leg of a slip in My bets, and every prop under "Props you are
+   tracking", shows a bar that fills as the stat comes in, with the game clock.
+   - Over: the bar fills toward the number that clears the line (7.5 → 8); it turns solid green when it hits.
+   - Under: the bar fills toward the number that would break it (6.5 → 7); amber when one away, red when it is over.
+   - Before the game: an empty bar with the start time. Game lines (spread, total, winner) keep their text status. */
+function clk443(g){try{if(!g||kind(g)!=='live')return '';return (g.lg!=='mlb'&&g.q?(g.lg==='nhl'?periodLabel('nhl',+g.q):'Q'+g.q):'Live')+(g.clock?' '+g.clock:'')}catch(e){return ''}}
+function bar443(cur,ln,dir,st){
+  var over=dir!=='Under',tgt=Math.floor(+ln)+1,c=cur==null?0:+cur,pc=Math.max(0,Math.min(100,Math.round(100*c/tgt)));
+  var cls=st==='hit'?'hit':st==='miss'?'miss':over?'go':(c>=tgt?'miss':c>=tgt-1?'warn':'ok');
+  return '<div class="b443 '+cls+'"><i style="width:'+(st==='wait'?0:pc)+'%"></i></div>';
+}
+(function(){
+  try{var st=document.createElement('style');st.textContent=[
+    '.lg443{padding:9px 0;border-top:1px solid var(--line)}.lg443:first-child{border-top:0}',
+    '.lg443 .t{display:flex;align-items:baseline;gap:8px;font-size:14px}.lg443 .t .n{flex:1;min-width:0}.lg443 .t .v{font:700 15px var(--font-data);white-space:nowrap}',
+    '.lg443 .ic{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;background:var(--surface2);color:var(--muted);align-self:center}',
+    '.lg443.hit .ic{background:var(--hit);color:var(--surface)}.lg443.miss .ic{background:var(--miss);color:var(--surface)}',
+    '.lg443.live .ic{background:transparent;box-shadow:inset 0 0 0 2px var(--hit)}.lg443.live .ic:after{content:"";width:6px;height:6px;border-radius:50%;background:var(--hit);animation:p443 1.4s ease-in-out infinite}',
+    '@keyframes p443{50%{opacity:.25}}',
+    '.lg443 .s{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:4px;padding-left:26px}.lg443 .s .c{font-family:var(--font-data)}',
+    '.b443{height:8px;border-radius:99px;background:var(--surface2);margin:6px 0 0 26px;overflow:hidden}',
+    '.b443 i{display:block;height:100%;border-radius:99px;background:var(--hit);opacity:.75;transition:width .6s ease}',
+    '.b443.hit i{opacity:1}.b443.ok i{background:var(--hit)}.b443.warn i{background:var(--amber);opacity:1}.b443.miss i{background:var(--miss);opacity:1}',
+    '.sum443{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:13px;font-weight:700}.sum443 .d{display:flex;gap:4px}.sum443 .d span{width:9px;height:9px;border-radius:50%;background:var(--surface2)}',
+    '.sum443 .d span.hit{background:var(--hit)}.sum443 .d span.miss{background:var(--miss)}.sum443 .d span.live{background:var(--hit);opacity:.45}',
+    '.trk443{margin-top:2px}.trk443 .b443{margin-left:0}.trk443 .c{font:12px var(--font-data);color:var(--muted);margin-top:3px}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+
+  bLiveHtml=function(x){
+    var s=bStates(x),byPk={};
+    Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t&&t.pk)byPk[t.pk]=t});
+    var nh=0,nm=0,mn=0,dots='';
+    var rows=s.map(function(v){
+      if(v.st==='hit')nh++;if(v.st==='miss')nm++;if(v.st==='manual')mn++;
+      dots+='<span class="'+(v.st==='hit'?'hit':v.st==='miss'||v.st==='dnp'?'miss':v.st==='live'?'live':'')+'"></span>';
+      var t=byPk[v.t],g=t?find(t.gid):null,cls=v.st==='hit'?'hit':v.st==='miss'||v.st==='dnp'?'miss':v.st==='live'?'live':'';
+      var ic=v.st==='hit'?'✓':v.st==='miss'||v.st==='dnp'?'✕':'';
+      var val='',sub='',bar='',clk=g?clk443(g):'';
+      if(t&&(v.st==='live'||v.st==='hit'||v.st==='miss'||v.st==='wait')){
+        var tgt=Math.floor(+t.ln)+1,cur=v.cur;
+        if(v.st==='wait'){sub=g?'Starts '+gTime(g):'Not started';val=''}
+        else if(cur==null){sub='Waiting for stats';}
+        else{
+          val=fmt106(cur)+' <span style="font-weight:400;color:var(--muted)">/ '+(t.dir==='Under'?'max '+(tgt-1):tgt)+'</span>';
+          if(v.st==='hit')sub=t.dir==='Under'?'Stayed under '+t.ln:'Cleared '+t.ln;
+          else if(v.st==='miss')sub=t.dir==='Under'?'Went over '+t.ln:'Finished short of '+t.ln;
+          else sub=t.dir==='Under'?(tgt-1-cur>0?(tgt-1-cur)+' to spare':'No room left'):'Needs '+Math.max(0,tgt-cur)+' more';
+        }
+        bar=bar443(cur,t.ln,t.dir,v.st);
+      }else{
+        sub=v.st==='wait'?(v.txt||'Not started'):v.st==='push'?'Push':v.st==='dnp'?'No stats, may not have played':v.st==='manual'?'Not tracked automatically, mark it yourself':v.st==='none'?'Game not found':(v.txt||(v.st==='hit'?'Hit':v.st==='miss'?'Missed':'Waiting for stats'));
+      }
+      return '<div class="lg443 '+cls+'"><div class="t"><span class="ic">'+ic+'</span><span class="n">'+esc(v.t)+'</span>'+(val?'<span class="v">'+val+'</span>':'')+'</div>'+bar+
+        '<div class="s"><span>'+esc(sub)+'</span>'+(clk?'<span class="c">'+esc(clk)+'</span>':'')+'</div>'+(v.score?'<div class="s"><span>'+esc(v.score)+'</span></div>':'')+'</div>';
+    });
+    var sum=nm?'Slip is dead · '+nm+' leg'+(nm>1?'s':'')+' missed':nh===s.length?'Every leg has hit':nh+' of '+s.length+' legs hit';
+    return '<div class="sum443"><span class="d">'+dots+'</span><span>'+sum+'</span></div>'+
+      '<div class="src" style="margin:0 0 2px">'+(mn?mn+' leg'+(mn>1?'s':'')+' you must check yourself. ':'')+'Updates every 30 seconds while the app is open.</div>'+
+      '<div>'+rows.join('')+'</div>';
+  };
+
+  var ts=trkStatus185;
+  trkStatus185=function(g,t){
+    var h=ts.apply(this,arguments);
+    try{
+      if(!t||t.res||!g)return h;
+      var k=kind(g);
+      if(k==='up')return h+'<div class="trk443">'+bar443(0,t.ln,t.dir,'wait')+'</div>';
+      var v=trkVal185(g,t);if(v==null||v==='void')return h;
+      var ok=t.dir==='Over'?v>t.ln:v<t.ln,st=t.dir==='Over'&&ok?'hit':'live',c=clk443(g);
+      return h+'<div class="trk443">'+bar443(v,t.ln,t.dir,st)+(c?'<div class="c">'+esc(c)+'</div>':'')+'</div>';
+    }catch(e){return h}
+  };
 })();
 
 })();
