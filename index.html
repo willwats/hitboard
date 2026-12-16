@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v435, Dec 16';
+var BUILD='v436, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27454,6 +27454,67 @@ setTimeout(pj436Load,800);setInterval(pj436Load,60*60000);
     try{if(PJ436.used){var t=new Date(PJ436.used).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
       h=h.replace('<p class="src" style="margin:0 0 8px">Player props graded','<div class="src" style="margin:0 0 8px"><b>From GitHub’s read at '+esc(t)+'.</b> The app’s own numbers replace it once they are ready.</div><p class="src" style="margin:0 0 8px">Player props graded')}}catch(e){}
     return h;
+  };
+})();
+
+
+/* v437 (user: "Can the data load on the GitHub and then get pushed to the app? Right now it's in the process of being graded"): every
+   hour GitHub also saves each upcoming game's full breakdown (predicted score, winner / spread / total picks with Hitboard's chances and
+   reasons; games.json: the next 2 days, football the next 8). When the phone has not worked out a game yet, it uses GitHub's breakdown
+   if that game's lines are the same as when GitHub read them, so Best bets, the bet-type lists and parlays show at once instead of
+   "Grading games". A game whose line has moved is worked out on the phone as before. */
+function sig437(g){var d=(g&&g.dk)||{};var ml='';try{ml=JSON.stringify(d.ml||null)}catch(e){}return (d.sp?d.sp.fav+d.sp.pts:'')+'|'+(d.tt!=null?d.tt:'')+'|'+ml}
+var GD437={o:null,busy:0,hit:0};
+function gd437Load(){
+  if(GD437.busy||typeof fetch!=='function'||window.claude)return;GD437.busy=1;
+  fetch(HBD_URL333+'games.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    GD437.busy=0;if(!o||!o.games)return;var ch=!GD437.o||GD437.o.at!==o.at;GD437.o=o;
+    if(ch&&!S.sheet&&(S.tab==='best'||S.tab==='props'))try{softRender()}catch(e){}
+  }).catch(function(){GD437.busy=0});
+}
+setTimeout(gd437Load,600);setInterval(gd437Load,60*60000);
+(function(){
+  var dc=ddCached;
+  ddCached=function(g){
+    var v=dc.apply(this,arguments);if(v!==undefined)return v;
+    try{
+      var o=GD437.o;if(!o||navigator.webdriver||!g)return v;
+      var x=o.games[g.id];if(!x||!x.d||kind(g)!=='up'||!(g.start>Date.now()))return v;
+      if(!(Date.now()-Date.parse(o.at)<4*36e5)||x.sig!==sig437(g))return v;
+      GD437.hit=Date.parse(o.at);return x.d;
+    }catch(e){return v}
+  };
+  var vb=vBest328;
+  vBest328=function(){
+    GD437.hit=0;var h=vb.apply(this,arguments);
+    try{if(GD437.hit&&(S.tab==='best'||BT428.on)){var t=new Date(GD437.hit).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      var i=h.indexOf('</h2>');if(i>=0)h=h.slice(0,i+5)+'<div class="src" style="margin:0 0 8px">Some games are from <b>GitHub’s read at '+esc(t)+'</b> (same lines as now); the app works them out again in the background.</div>'+h.slice(i+5)}}catch(e){}
+    return h;
+  };
+})();
+
+
+/* v437: the phone's own game breakdowns were thrown away every 2 minutes and on every data refresh (the cache key holds the refresh
+   time), so Best bets kept starting over ("Grading games", the card dropping back to 7 bets and 0 leans) and never settled. An
+   upcoming game's breakdown is now kept 15 minutes while its lines are unchanged. Order: the app's fresh result, then its own result
+   from the last 15 minutes, then GitHub's. */
+var DC437={};
+(function(){
+  var df=ddFor;
+  ddFor=function(g){
+    var v=df.apply(this,arguments);
+    try{if(v&&v.mk&&v.mk.length&&v.pred&&g&&g.id&&kind(g)==='up')DC437[g.id]={sig:sig437(g),v:v,at:Date.now()}}catch(e){}
+    return v;
+  };
+  var dc=ddCached;
+  ddCached=function(g){
+    try{
+      var c=g&&DC437[g.id];
+      if(c&&kind(g)==='up'&&Date.now()-c.at<15*60000&&c.sig===sig437(g)){
+        var own=dc.apply(this,arguments);return own!==undefined?own:c.v;
+      }
+    }catch(e){}
+    return dc.apply(this,arguments);
   };
 })();
 

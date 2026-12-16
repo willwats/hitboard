@@ -156,12 +156,35 @@ try {
     return { at: new Date().toISOString(), items, dk };
   });
 } catch (e) { log('capture: props list failed', e.message); }
+// v437: each upcoming game's full breakdown, so the phone can show Best bets without working every game out first
+let gamesOut = null;
+try {
+  gamesOut = await page.evaluate(async () => {
+    const E = __hbEval, S = E('S'), kind = E('kind'), now = Date.now(), out = {};
+    let n = 0;
+    for (const lg of Object.keys(S.feed || {})) for (const g of (S.feed[lg] || [])) {
+      if (kind(g) !== 'up' || !(g.start > now)) continue;
+      const hz = (lg === 'nfl' || lg === 'ncaafb') ? 8 * 864e5 : 2 * 864e5; if (g.start - now > hz) continue;
+      let d; try { d = E('ddCached')(g); if (d === undefined) d = E('ddFor')(g); } catch (e) { d = null; }
+      if (!d || !d.mk || !d.mk.length) continue;
+      let c = null; try { c = JSON.parse(JSON.stringify(d)); } catch (e) { c = null; } if (!c) continue;
+      out[g.id] = { sig: E('sig437')(g), d: c }; n++;
+      if (n % 20 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    return { at: new Date().toISOString(), games: out };
+  });
+} catch (e) { log('capture: game breakdowns failed', e.message); }
 await browser.close();
 if (propsOut && propsOut.items && propsOut.items.length) {
   fs.writeFileSync(path.join(OUT, 'props.json'), JSON.stringify(propsOut));
   const byLg = {}; propsOut.items.forEach(x => { byLg[x.lg] = (byLg[x.lg] || 0) + 1; });
   log('capture: props list', propsOut.items.length, 'graded props', JSON.stringify(byLg), '·', Object.keys(propsOut.dk).length, 'games with DraftKings prop lines');
 } else log('capture: props list empty, the previous props.json is kept');
+if (gamesOut && Object.keys(gamesOut.games).length) {
+  fs.writeFileSync(path.join(OUT, 'games.json'), JSON.stringify(gamesOut));
+  const byLg = {}; Object.keys(gamesOut.games).forEach(k => { const lg = k.split(':')[0]; byLg[lg] = (byLg[lg] || 0) + 1; });
+  log('capture: game breakdowns', Object.keys(gamesOut.games).length, JSON.stringify(byLg));
+}
 
 const got = res.out;
 // keep entries for games that have started; replace upcoming ones with today's numbers
