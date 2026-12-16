@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v437, Dec 16';
+var BUILD='v438, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24715,6 +24715,7 @@ function pqHtml365(kind){
       o.legs.map(function(x){
         var sim=x.type==='game'?simTxt293(x.g,x.x):'<div class="src">'+esc(rcPTxt293(x))+'</div>';
         return '<div '+legOpen365(x)+' role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:flex-start"><div style="flex:none;padding-top:2px">'+grPill(x.l)+'</div><div style="min-width:0"><b>'+esc(x.pick)+'</b><div class="src">'+esc(lgName(x.lg)+' · '+x.g.a+' @ '+x.g.h+' · '+gTime(x.g))+'</div>'+sim+'</div></div>'}).join('')+
+      dkRow438(o.legs)+
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span class="src">All '+o.n+' hit: about '+Math.round(o.p*100)+'%</span><button class="btn'+(inAll?'':' primary')+'" style="flex:none;padding:8px 12px" data-act="rc293add" data-k="'+id+'">'+(inAll?'In slip ✓':'+ Add to slip')+'</button></div></div>';
   });
   retry293('pl4',R.pend);
@@ -27537,6 +27538,47 @@ S.pgs='all';
       h=h.replace(/<p class="src" style="margin:0 0 8px">Player props graded C or better[^<]*<\/p>/,'<p class="src" style="margin:0 0 8px">Player props only: NFL, NBA and NHL, and college games when DraftKings posts props. Spreads, winners and totals are in Best bets.</p>');
     }catch(e){}
     return h;
+  };
+})();
+
+
+/* v438 (user: "give the option to open up that game window in Draftkings to be able to select the prop manually"): every place a prop
+   shows now has a way to open its game on DraftKings (the DraftKings app opens it when installed). Best props and the All props board
+   had it; added to prop and game-line parlays (one button per game in the parlay) and to the prop sheet that opens when a prop is
+   tapped. The link goes to the game's page at that stat's tab when DraftKings gives the game page, else to the sport's page. */
+function dkUrl438(lg,cat,g){
+  var u=null;try{if(cat)u=dkSection324(lg,cat,g)}catch(e){}
+  if(!u){try{var L=dkLink319(g,null);u=L&&L.u}catch(e){}}
+  if(u&&/gateway/.test(u))u=dkEv434(u);
+  return u;
+}
+function dkRow438(legs){
+  try{
+    var seen={},bt=[];
+    (legs||[]).forEach(function(x){
+      var g=x&&x.g;if(!g||seen[g.id])return;seen[g.id]=1;
+      var u=dkUrl438(x.lg,x.type==='prop'?(x.cat||(x.o&&x.o.cat)):null,g);if(!u)return;
+      bt.push('<a class="btn" style="flex:none;padding:6px 10px;font-size:12.5px;text-decoration:none" href="'+esc(u)+'" target="_blank" rel="noopener" title="Opens this game on DraftKings">'+esc(g.a+' @ '+g.h)+' ↗</a>');
+    });
+    if(!bt.length)return '';
+    return '<div style="margin-top:8px"><div class="src" style="margin-bottom:4px">Open the game'+(bt.length>1?'s':'')+' on DraftKings to pick the props there:</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+bt.join('')+'</div></div>';
+  }catch(e){return ''}
+}
+(function(){
+  var rs=renderSheet;
+  renderSheet=function(){
+    var r=rs.apply(this,arguments);
+    try{
+      var sh=S.sheet;if(!sh||sh.type!=='pbk')return r;
+      var root=document.querySelector('#sheetRoot .sheet');if(!root||root.querySelector('[data-dk438]'))return r;
+      var gid=null;try{gid=feedGidFor(sh.lg,sh.team)}catch(e){}
+      var g=gid?find(gid):null;var u=g?dkUrl438(sh.lg,sh.cat,g):null;if(!u)return r;
+      var nm=(typeof DK_SECNM324!=='undefined'&&DK_SECNM324[sh.cat])||'';
+      var d=document.createElement('div');d.setAttribute('data-dk438','1');d.style.margin='8px 0 10px';
+      d.innerHTML='<a class="btn primary" style="display:inline-block;padding:8px 12px;text-decoration:none" href="'+esc(u)+'" target="_blank" rel="noopener">Open this game on DraftKings ↗</a><div class="src" style="margin-top:4px">'+esc(g.a+' @ '+g.h)+(nm?' · opens at the '+nm+' props':'')+'. Find '+esc(sh.n)+' there and pick the line.</div>';
+      var h=root.querySelector('h2,h3');if(h&&h.parentNode)h.parentNode.insertBefore(d,h.nextSibling);else root.insertBefore(d,root.firstChild);
+    }catch(e){}
+    return r;
   };
 })();
 
