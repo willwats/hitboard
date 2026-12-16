@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v436, Dec 16';
+var BUILD='v437, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22347,7 +22347,7 @@ function bbCard328(it){
   if(it.watch)h+='<div class="src" style="margin-top:4px"><b>Watch out:</b> '+esc(it.watch)+'</div>';
   if(it.ex)h+='<div class="src" style="margin-top:4px">Experts '+(it.ex.ok?'<span class="ok256">agree</span>':'<span class="no256">disagree</span>')+'</div>';
   var bt='';try{bt=it.btn()}catch(e){}
-  return h+'</div>'+(bt?'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">'+bt+'</div>':'')+'</div>';
+  return h+'</div>'+(bt?'<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px">'+bt+'</div>':'')+'</div>';
 }
 /* v330: Parlays inside Best bets. For each sport, three 3-leg parlays from three different games: the best
    legs of any kind, game lines only (spread, winner, total) and props only. All sports adds one mixed parlay first. */
@@ -26808,7 +26808,7 @@ var PV425={inner:0};
   };
   var vp=vBoard;
   vBoard=function(){
-    var v=S.pv425||'board',sw='<div class="chips" role="group" aria-label="Props view">'+[['board','All props'],['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+    var v=S.pv425||'board',sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays'],['board','All props']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(v==='board'){var h=vp.apply(this,arguments);var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+sw+h.slice(i+5):sw+h}
     var k=S.bbk,pk=S.plk;S.bbk=v==='best'?'prop':'parl';S.plk='props';PV425.inner=1;var b='';
     try{b=vBest328()}finally{S.bbk=k;S.plk=pk;PV425.inner=0}
@@ -27031,7 +27031,7 @@ var BT428={on:0};
   var vp=vBoard;
   vBoard=function(){
     if(S.pv425!=='best')return vp.apply(this,arguments);
-    var sw='<div class="chips" role="group" aria-label="Props view">'+[['board','All props'],['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(x[0]==='best')+'">'+x[1]+'</button>'}).join('')+'</div>';
+    var sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays'],['board','All props']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(x[0]==='best')+'">'+x[1]+'</button>'}).join('')+'</div>';
     return '<h2>Props</h2>'+sw+vBprops428();
   };
   try{renderNav()}catch(e){}
@@ -27346,7 +27346,7 @@ function dkEv434(u){
         if(!u){var L=dkLink319(g,null);u=L&&L.u}
         if(!u)return h;
         var nm=(typeof DK_SECNM324!=='undefined'&&DK_SECNM324[x.cat])||'';
-        return '<a class="btn" style="flex:none;padding:8px 10px;text-decoration:none" href="'+esc(u)+'" target="_blank" rel="noopener" data-noopen="1" title="Opens this game on DraftKings'+(nm?' at its '+esc(nm)+' props':'')+'">Game on DraftKings ↗</a>'+h;
+        return '<a class="btn" style="flex:none;padding:8px 10px;text-decoration:none" href="'+esc(u)+'" target="_blank" rel="noopener" data-noopen="1" title="Opens this game on DraftKings'+(nm?' at its '+esc(nm)+' props':'')+'">DraftKings ↗</a>'+h;
       };
     }catch(e){}
     return it;
@@ -27515,6 +27515,28 @@ var DC437={};
       }
     }catch(e){}
     return dc.apply(this,arguments);
+  };
+})();
+
+
+/* v437 (user: "Fix the layout of the props to mirror the best bets. I like how it loads to all sports for the bets. Make that happen
+   for the props"): Props has its own sport choice (S.pgs), which starts on All sports every time the app opens; picking a sport on
+   Games, Best bets or the All props board no longer changes it, and picking one here does not change theirs. The tab opens on
+   Best props (as Best bets opens on its card), buttons in Best bets' order (Best props, Parlays, then All props), and a one-line
+   note like Best bets'. */
+S.pgs='all';
+(function(){
+  var vb=vBoard;
+  vBoard=function(){
+    if(!S.pv425)S.pv425='best';
+    if(S.pv425==='board')return vb.apply(this,arguments);
+    var g0=S.gs,s0=S.sport,k0=S.pks,h;S.gs=S.pgs||'all';
+    try{h=vb.apply(this,arguments)}finally{S.gs=g0;S.sport=s0;S.pks=k0}
+    try{
+      h=h.replace(/data-k="gs"/g,'data-k="pgs"');
+      h=h.replace(/<p class="src" style="margin:0 0 8px">Player props graded C or better[^<]*<\/p>/,'<p class="src" style="margin:0 0 8px">Player props only: NFL, NBA and NHL, and college games when DraftKings posts props. Spreads, winners and totals are in Best bets.</p>');
+    }catch(e){}
+    return h;
   };
 })();
 
