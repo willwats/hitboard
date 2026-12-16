@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v434, Dec 15';
+var BUILD='v435, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -4195,8 +4195,12 @@ function slipBtnHtml(act,attrs,on){
 /* ---------- shell ---------- */
 var TABS=[['games','Games','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],['parlay','Picks','<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],['props','Props','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],['picks','My bets','<path d="M5 4h14v17l-7-4-7 4z"/>']];
 var NAVG={games:['games','scores','div','home','more','about'],parlay:['parlay','builder'],props:['props'],picks:['picks','record']};
+/* v435: the bottom bar is rebuilt only when something on it changes; it used to be replaced on every redraw (about every 3 seconds),
+   and a tap that landed while its buttons were being replaced was lost, so switching tabs sometimes seemed stuck */
+var NAV435='';
 function renderNav(){
-  $('#nav').innerHTML=TABS.map(function(t){return '<button data-act="tab" data-t="'+t[0]+'"'+(NAVG[t[0]].indexOf(S.tab)>=0?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+t[2]+'</svg>'+t[1]+(t[0]==='picks'&&S.picks.length?'<span class="badge">'+S.picks.length+'</span>':'')+'</button>'}).join('');
+  var h=TABS.map(function(t){return '<button data-act="tab" data-t="'+t[0]+'"'+(NAVG[t[0]].indexOf(S.tab)>=0?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+t[2]+'</svg>'+t[1]+(t[0]==='picks'&&S.picks.length?'<span class="badge">'+S.picks.length+'</span>':'')+'</button>'}).join('');
+  if(h===NAV435&&$('#nav').childElementCount)return;NAV435=h;$('#nav').innerHTML=h;
 }
 function scY(){return window.pageYOffset||0}
 function scSet(y){window.scrollTo(0,y)}
@@ -27346,6 +27350,110 @@ function dkEv434(u){
       };
     }catch(e){}
     return it;
+  };
+})();
+
+
+/* v435 (user: "Sometimes it gets stuck moving over to another [tab]"): measured with the CPU slowed to phone speed, a tap on a tab
+   waited 2 to 27 seconds. The tab itself draws in 25 to 1,000 ms; the wait was background work holding the screen for 1 to 10 seconds
+   at a time: after every data refresh the app logged every pick (trackPicks) and re-recorded every prop prediction three times
+   (autoRecordProps), each rebuilding every player's projections. Now: player projections are kept for a minute (or until new lines or
+   scores arrive), pick logging runs at most every 2 minutes, prop recording at most every 5 minutes, and both wait until the screen has
+   not been touched for 4 seconds. */
+(function(){
+  var idle=function(){try{return Date.now()-(HB_LAST_TOUCH||0)>4000}catch(e){return true}};
+  var a0=autoRecordProps,aLast=0,aT=0;
+  autoRecordProps=function(){
+    var now=Date.now();if(now-aLast<5*60000)return;
+    if(!idle()){clearTimeout(aT);aT=setTimeout(function(){aT=0;autoRecordProps()},5000);return}
+    aLast=now;return a0.apply(this,arguments);
+  };
+  var t0=trackPicks,tLast=0,tT=0;
+  trackPicks=function(){
+    var now=Date.now();
+    if(now-tLast<2*60000){if(!tT)tT=setTimeout(function(){tT=0;trackPicks()},2*60000-(now-tLast)+500);return}
+    if(!idle()){clearTimeout(tT);tT=setTimeout(function(){tT=0;trackPicks()},5000);return}
+    tLast=now;return t0.apply(this,arguments);
+  };
+  var pr=pbRows,PC={};
+  pbRows=function(lg,cat){
+    if(arguments.length>2)return pr.apply(this,arguments);
+    var sig=(S.feedAt||0)+'|'+Object.keys(S.dk186||{}).length+'|'+Math.floor(Date.now()/60000);
+    var k=lg+'|'+cat,c=PC[k];if(c&&c.sig===sig)return c.v;
+    var v=pr.apply(this,arguments);PC[k]={sig:sig,v:v};return v;
+  };
+})();
+
+
+/* v435: tabs switch at once. Each tab's last screen is kept; a tap shows it immediately (bar, content, top of page) and the fresh
+   redraw follows a moment later, instead of the tap waiting for the whole redraw before anything moves. */
+var VC435={};
+(function(){
+  var r0=render;
+  render=function(){
+    var v=r0.apply(this,arguments);
+    try{if(!S.sheet){var el=document.getElementById('view');if(el)VC435[S.tab]=el.innerHTML}}catch(e){}
+    return v;
+  };
+  document.addEventListener('click',function(e){
+    try{
+      var b=e.target&&e.target.closest?e.target.closest('#nav [data-act="tab"]'):null;if(!b)return;
+      var t=b.getAttribute('data-t');if(!t||t===S.tab||!VC435[t]||S.sheet)return;
+      e.stopImmediatePropagation();e.preventDefault();
+      S.tab=t;try{HB_LAST_TOUCH=Date.now()}catch(x){}
+      try{renderNav()}catch(x){}
+      var el=document.getElementById('view');if(el)el.innerHTML=VC435[t];
+      try{scTop()}catch(x){}
+      requestAnimationFrame(function(){setTimeout(function(){try{_usrAt=Date.now();render()}catch(x){}},30)});
+    }catch(x){}
+  },true);
+})();
+
+
+/* v436 (user: "Yes, let's set that up" — GitHub builds the props list): every hour GitHub saves the graded props list for the next
+   8 days and the DraftKings prop lines (props.json on the data branch). The phone loads it at start and hourly: the lines are used at
+   once (no per-game fetching first), and while the phone is still building its own projections, Best props and prop parlays show
+   GitHub's list, so they open right away. The phone's own numbers take over as soon as they are ready. */
+var PJ436={o:null,busy:0,used:0};
+function pj436Load(){
+  if(PJ436.busy||typeof fetch!=='function'||window.claude)return;PJ436.busy=1;
+  fetch(HBD_URL333+'props.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    PJ436.busy=0;if(!o||!o.items)return;var fresh=!PJ436.o||PJ436.o.at!==o.at;PJ436.o=o;if(!fresh)return;
+    /* DraftKings lines: used now, read again from DraftKings 10 minutes from now */
+    try{S.dk186=S.dk186||{};S.dkAt186=S.dkAt186||{};var n=0;
+      Object.keys(o.dk||{}).forEach(function(k){if(S.dk186[k])return;S.dk186[k]={at:o.dk[k].at,by:o.dk[k].by};S.dkAt186[k]=Date.now()-10*60000;n++});
+      if(n){try{_pp293={}}catch(e){}}
+    }catch(e){}
+    try{if(!S.sheet&&S.tab==='props')softRender()}catch(e){}
+  }).catch(function(){PJ436.busy=0});
+}
+setTimeout(pj436Load,800);setInterval(pj436Load,60*60000);
+(function(){
+  var pb=propBets293;
+  propBets293=function(T){
+    var L=pb.apply(this,arguments);PJ436.used=0;
+    try{
+      if((L&&L.length)||!PJ436.o||navigator.webdriver)return L;
+      var at=Date.parse(PJ436.o.at);if(!(Date.now()-at<4*36e5))return L;
+      var now=Date.now(),Bm=gradeRank('B-'),out=[];
+      PJ436.o.items.forEach(function(x){
+        var g=find(x.gid);if(!g||kind(g)!=='up'||!(g.start>now))return;
+        if(S.gs&&S.gs!=='all'&&S.gs!==g.lg)return;
+        try{if(T&&T.ok&&!T.ok(g))return}catch(e){}
+        if(!BP429.all&&gradeRank(x.l)<Bm)return;
+        var y={};for(var k in x)y[k]=x[k];y.g=g;y.gh436=1;out.push(y);
+      });
+      out.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
+      if(out.length){PJ436.used=at;return out}
+    }catch(e){}
+    return L;
+  };
+  var vp=vBprops428;
+  vBprops428=function(){
+    var h=vp.apply(this,arguments);
+    try{if(PJ436.used){var t=new Date(PJ436.used).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      h=h.replace('<p class="src" style="margin:0 0 8px">Player props graded','<div class="src" style="margin:0 0 8px"><b>From GitHub’s read at '+esc(t)+'.</b> The app’s own numbers replace it once they are ready.</div><p class="src" style="margin:0 0 8px">Player props graded')}}catch(e){}
+    return h;
   };
 })();
 

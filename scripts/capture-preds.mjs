@@ -21,14 +21,6 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
 
-// one-off check: can this machine read DraftKings' own odds data? (HB_DKCHECK=1)
-if (process.env.HB_DKCHECK) {
-  const urls = ['https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/leagues/88808',
-    'https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/events/34118146/categories/1000',
-    'https://sportsbook.draftkings.com/event/34118146'];
-  for (const u of urls) { try { const r = await fetch(u, { headers: { 'user-agent': UA, accept: 'application/json, text/plain, */*' } }); const t = await r.text();
-    log('dkcheck', r.status, u.slice(8, 90), 'len', t.length, t.slice(0, 160).replace(/\s+/g, ' ')); } catch (e) { log('dkcheck error', u.slice(8, 90), e.message); } }
-}
 let prev = {};
 if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
 let prevPicks = {};
@@ -132,7 +124,44 @@ const res = await page.evaluate(() => {
   }));
   return { out, picks, all };
 });
+// v436: the graded props list (every sport, the next 8 days) and the DraftKings prop lines, so the phone can show Best props at once
+// instead of building every player's projection first (up to a minute on a fresh start)
+let propsOut = null;
+try {
+  propsOut = await page.evaluate(async () => {
+    const E = __hbEval, S = E('S'), sleep = ms => new Promise(r => setTimeout(r, ms));
+    try { E('dkSweep186')(); } catch (e) {}
+    await sleep(15000);
+    S.gs = 'all'; S.gd = 'week';
+    let L = [];
+    E('BP429').all = 1;
+    for (let i = 0; i < 20; i++) { try { E('_pp293={}'); L = E('propBets293')(E('gdTest')()) || []; } catch (e) { L = []; } if (L.length && !E('_simWait293')) break; await sleep(4000); }
+    E('BP429').all = 0;
+    const cp = o => { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } };
+    const find = E('find'), now = Date.now(), rnd = (v, d) => v == null || !isFinite(v) ? v : Math.round(v * d) / d;
+    // nightly sports: the next 2 days; football: the whole week. Props under 50% are left out (no card or lean uses them)
+    const keep = x => { const g = find(x.gid); if (!g || !(g.start > now)) return false; const hz = (x.lg === 'nfl' || x.lg === 'ncaafb') ? 8 * 864e5 : 2 * 864e5; return g.start - now < hz && x.p >= 0.5; };
+    const items = L.filter(x => x && x.gid && x.o && x.o.ln && x.o.ln.base === 'dk' && keep(x)).map(x => {
+      const o = x.o, r = o.r || {}, ln = o.ln;
+      const leg = cp(x.leg); if (leg) { if (leg.pro) leg.pro = leg.pro.slice(0, 1); if (leg.con) leg.con = leg.con.slice(0, 1); if (leg.p != null) leg.p = rnd(leg.p, 1000); }
+      return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn,
+        o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
+             r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt } : null } },
+        leg };
+    });
+    const dk = {};
+    Object.keys(S.dk186 || {}).forEach(k => { const D = S.dk186[k]; if (!D || !D.by) return; const by = {};
+      Object.keys(D.by).forEach(kk => { const v = D.by[kk]; if (!v) return; by[kk] = v.am != null ? { am: v.am, n: v.n } : { ln: v.ln, o: v.o, u: v.u, n: v.n }; });
+      dk[k] = { at: D.at, by }; });
+    return { at: new Date().toISOString(), items, dk };
+  });
+} catch (e) { log('capture: props list failed', e.message); }
 await browser.close();
+if (propsOut && propsOut.items && propsOut.items.length) {
+  fs.writeFileSync(path.join(OUT, 'props.json'), JSON.stringify(propsOut));
+  const byLg = {}; propsOut.items.forEach(x => { byLg[x.lg] = (byLg[x.lg] || 0) + 1; });
+  log('capture: props list', propsOut.items.length, 'graded props', JSON.stringify(byLg), '·', Object.keys(propsOut.dk).length, 'games with DraftKings prop lines');
+} else log('capture: props list empty, the previous props.json is kept');
 
 const got = res.out;
 // keep entries for games that have started; replace upcoming ones with today's numbers
