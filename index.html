@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v439, Dec 16';
+var BUILD='v440, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -5115,7 +5115,7 @@ function bLiveHtml(x){
   var s=bStates(x),nh=s.filter(function(v){return v.st==='hit'}).length,nm=s.filter(function(v){return v.st==='miss'}).length,mn=s.filter(function(v){return v.st==='manual'}).length;
   var sum=nm?'Slip is dead: '+nm+' leg'+(nm>1?'s':'')+' missed.':nh===s.length?'Every leg has hit.':nh+' of '+s.length+' legs hit so far.';
   var rows=s.map(function(v){
-    var t=v.st==='wait'?'Not started':v.st==='hit'?(v.cur!=null?'Hit '+v.cur+'/'+v.thr:(v.txt||'Hit')):v.st==='miss'?(v.cur!=null?'Missed '+v.cur+'/'+v.thr:(v.txt||'Missed')):v.st==='push'?'Push':v.st==='dnp'?'No stats, may not have played':v.st==='manual'?'Not tracked automatically, mark it yourself':v.st==='none'?'Game not found':v.txt?v.txt:(v.cur!=null?v.cur+' of '+v.thr:'Waiting for stats');
+    var t=v.st==='wait'?(v.txt||'Not started'):v.st==='hit'?(v.cur!=null?'Hit '+v.cur+'/'+v.thr:(v.txt||'Hit')):v.st==='miss'?(v.cur!=null?'Missed '+v.cur+'/'+v.thr:(v.txt||'Missed')):v.st==='push'?'Push':v.st==='dnp'?'No stats, may not have played':v.st==='manual'?'Not tracked automatically, mark it yourself':v.st==='none'?'Game not found':v.txt?v.txt:(v.cur!=null?v.cur+' of '+v.thr:'Waiting for stats');
     return '<li>'+(v.st==='hit'?'✓ ':v.st==='miss'||v.st==='dnp'?'✗ ':'')+esc(v.t)+': <b>'+esc(t)+'</b>'+(v.score?'<br><span class="src">'+esc(v.score)+'</span>':'')+'</li>';
   });
   return '<div class="src" style="margin-top:6px"><b>Live tracking: '+sum+'</b>'+(mn?' ('+mn+' leg'+(mn>1?'s':'')+' you must check yourself)':' (checks every 30 seconds while the app is open)')+'</div><ul class="pts" style="margin:2px 0">'+rows.join('')+'</ul>';
@@ -26670,7 +26670,7 @@ function td419View(){
    reader, its legs are used, so every leg is followed live and graded on the final. */
 function legs420(raw){
   var t=String(raw||'').replace(/[−–—]/g,'-').replace(/\s+/g,' '),out=[],seen={};
-  var G=[];Object.keys(S.feed||{}).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)!=='final'||Date.now()-g.start<12*36e5)G.push(g)})});
+  var G=[];Object.keys(S.feed||{}).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)!=='final'||Date.now()-g.start<40*36e5)G.push(g)})});
   var find2=function(ab,nick){
     var n=normName(nick),hit=null;
     G.forEach(function(g){[['a',g.a,g.an],['h',g.h,g.hn]].forEach(function(x){if(hit)return;var full=' '+normName(x[2]||'')+' ';if(String(x[1]).toUpperCase()===ab&&n&&full.indexOf(' '+n+' ')>=0)hit={g:g,side:x[0]}})});
@@ -27205,7 +27205,7 @@ var STAT431=[
 function sq431(s){return String(s||'').toLowerCase().replace(/[^a-z]/g,'')}
 function legs431(raw){
   var lines=String(raw||'').replace(/[−–—]/g,'-').split(/\n+/).map(function(x){return x.trim()}).filter(Boolean),props=[],unres=[],seen={};
-  var G=[];Object.keys(S.feed||{}).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)!=='final'||Date.now()-g.start<12*36e5)G.push(g)})});
+  var G=[];Object.keys(S.feed||{}).forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)!=='final'||Date.now()-g.start<40*36e5)G.push(g)})});
   /* game headers: a line naming both teams' codes, e.g. "SAS Today 8:10 PM CLE" */
   var heads=[];
   lines.forEach(function(l,i){
@@ -27248,6 +27248,9 @@ function legs431(raw){
       try{var D=S.dk186[hd.g.lg+'|'+hd.g.sid];if(D&&cat2)Object.keys(D.by).forEach(function(k){var x=D.by[k];if(!best&&x&&x.n&&nmOk(x.n))best={r:{n:x.n,t:''},g:hd.g,cat:cat2}})}catch(e){}
       try{if(!best&&cat2)Object.keys(S.aid186||{}).forEach(function(k){if(best||k.indexOf(hd.g.lg+'|')!==0)return;var nm=S.aid186[k];if(nm&&nmOk(nm))best={r:{n:nm,t:''},g:hd.g,cat:cat2}})}catch(e){}
     }
+    /* v440: the slip names the game and the player, so a leg in a game the app no longer lists players for (it already started or ended) still tracks from the box score */
+    if(!best&&hd&&kind(hd.g)!=='up'&&st.S[1][hd.g.lg]){var nmS=namePart.replace(/\b(Over|Under)\s*\d+(\.\d)?/ig,'').replace(/[^A-Za-z.' -]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(function(w){return w.length>1}).slice(-3).join(' ');
+      if(/^[A-Z][A-Za-z.'-]+( [A-Z][A-Za-z.'-]+){1,2}$/.test(nmS))best={r:{n:nmS,t:''},g:hd.g,cat:st.S[1][hd.g.lg]}}
     if(!best){var rz=res439(namePart,dir,ln,st.S);if(rz){var key2=rz.gid+'|'+rz.cat+'|'+normName(rz.n);if(!seen[key2]){seen[key2]=1;props.push(rz)}return}}
     if(!best){var nm0=namePart.replace(/[^A-Za-z.' ]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(function(w){return w.length>1}).slice(-3).join(' ');unres.push((nm0?nm0+' ':'')+dir+' '+ln+' '+label);return}
     var key=best.g.id+'|'+best.cat+'|'+normName(best.r.n);if(seen[key])return;seen[key]=1;
@@ -27602,7 +27605,7 @@ function fixLn439(g,cat,n,ln){
 function res439(namePart,dir,ln,ST){
   var nsq=sq431(String(namePart||'').replace(/\b(Over|Under)\s*\d+(\.\d)?/ig,''));if(nsq.length<5)return null;
   var now=Date.now(),best=null,bs=0;
-  var okG=function(g){return g&&(kind(g)==='live'||(kind(g)==='up'&&g.start-now<3*864e5)||(kind(g)==='final'&&now-g.start<10*36e5))};
+  var okG=function(g){return g&&(kind(g)==='live'||(kind(g)==='up'&&g.start-now<3*864e5)||(kind(g)==='final'&&now-g.start<(window.W440||10*36e5)))};
   var score=function(nm){var fn=sq431(nm),pp=normName(nm).split(' '),last=sq431(pp[pp.length-1]);if(fn.length>4&&(nsq===fn||nsq.indexOf(fn)>=0||(fn.indexOf(nsq)>=0&&nsq.length>=8)))return 3;if(last.length>=5&&nsq.slice(-last.length-2).indexOf(last)>=0&&nsq.indexOf(sq431(pp[0]).charAt(0))>=0)return 2;return 0};
   Object.keys(ST[1]).forEach(function(lg){
     var cat=ST[1][lg];
@@ -27640,6 +27643,36 @@ function rematch439(){
   }catch(e){}
 }
 setTimeout(rematch439,8000);setTimeout(rematch439,30000);setInterval(rematch439,90000);
+
+
+/* v440 (user: "I want the bets to be tracked when the game goes live"): checked on Dec 15's games: as soon as a game starts, every tracked
+   leg of a parlay reads the player's number from the live box score every 30 seconds while the app is open (it cannot run while the app
+   is closed; it catches up on opening). The leg now says where it stands the way tracked props do, with the game clock:
+   "3 so far · needs 5 more · Q3 5:12", "4 so far · 2 to spare · 2nd 8:40". */
+(function(){
+  var bs=bStates;
+  bStates=function(x){
+    var out=bs.apply(this,arguments);
+    try{
+      var byPk={};Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t&&t.pk)byPk[t.pk]=t});
+      out.forEach(function(v){
+        var t=byPk[v.t];if(!t)return;var g=find(t.gid);if(!g)return;
+        var clk='';try{if(g.q&&g.lg!=='mlb')clk=' · '+(g.lg==='nhl'?periodLabel('nhl',+g.q):'Q'+g.q)+(g.clock?' '+g.clock:'')}catch(e){}
+        if(v.st==='wait'){v.txt='Starts '+gTime(g);return}
+        if(v.st!=='live'||v.cur==null)return;
+        var ln=t.ln,cur=v.cur;
+        if(t.dir==='Over'){var need=Math.floor(ln)+1-cur;v.txt=cur+' so far · needs '+need+' more'+clk}
+        else{var room=Math.floor(ln)-cur;v.txt=cur+' so far · '+(room>0?room+' to spare':'no room left')+clk}
+      });
+    }catch(e){}
+    return out;
+  };
+})();
+
+
+/* v440: a slip uploaded after its games ended (or the next morning) still matches: game headers on the slip ("SAS Today 8:10 PM CLE")
+   now look back 40 hours instead of 12, and a player found in no current game is looked up in games that ended in the last 40 hours. */
+(function(){var r0=res439;res439=function(){var r=r0.apply(this,arguments);if(r)return r;window.W440=40*36e5;try{return r0.apply(this,arguments)}finally{window.W440=0}}})();
 
 })();
 
