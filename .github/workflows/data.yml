@@ -50,6 +50,8 @@ jobs:
       - name: Capture pre-game scores
         continue-on-error: true
         run: node "$RUNNER_TEMP/pw/capture-preds.mjs" "$GITHUB_WORKSPACE/index.html" "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev/pred_nfl.json"
+        env:
+          HB_DKCHECK: '1'
       - name: Keep the previous pre-game scores if the capture failed
         run: |
           mkdir -p "$RUNNER_TEMP/out"

@@ -21,6 +21,14 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const HOOK_AT = '<script>\n(function(){\n"use strict";\n';
 
+// one-off check: can this machine read DraftKings' own odds data? (HB_DKCHECK=1)
+if (process.env.HB_DKCHECK) {
+  const urls = ['https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/leagues/88808',
+    'https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/events/34118146/categories/1000',
+    'https://sportsbook.draftkings.com/event/34118146'];
+  for (const u of urls) { try { const r = await fetch(u, { headers: { 'user-agent': UA, accept: 'application/json, text/plain, */*' } }); const t = await r.text();
+    log('dkcheck', r.status, u.slice(8, 90), 'len', t.length, t.slice(0, 160).replace(/\s+/g, ' ')); } catch (e) { log('dkcheck error', u.slice(8, 90), e.message); } }
+}
 let prev = {};
 if (PREV) { try { prev = JSON.parse(fs.readFileSync(PREV, 'utf8')).games || {}; } catch (e) { log('capture: no previous file'); } }
 let prevPicks = {};
