@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v440, Dec 16';
+var BUILD='v441, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27673,6 +27673,71 @@ setTimeout(rematch439,8000);setTimeout(rematch439,30000);setInterval(rematch439,
 /* v440: a slip uploaded after its games ended (or the next morning) still matches: game headers on the slip ("SAS Today 8:10 PM CLE")
    now look back 40 hours instead of 12, and a player found in no current game is looked up in games that ended in the last 40 hours. */
 (function(){var r0=res439;res439=function(){var r=r0.apply(this,arguments);if(r)return r;window.W440=40*36e5;try{return r0.apply(this,arguments)}finally{window.W440=0}}})();
+
+
+/* v441 (user picked items 2 and 3 of the refresh: "Let's do 2 and 3"):
+   2. Each Best bets and Best props card leads with a big letter-grade badge and a bar showing Hitboard's chance it hits, with a tick at
+      55% (the line a pick needs to make the card). The old text line "Hitboard 64%, needs 52% at -110" is gone (price is not used).
+   3. Compact cards: league, time, the pick, the grade, the matchup and the bar. The reasons and the watch-out are folded under
+      "Why · 3 reasons"; one tap opens them in place (the card's other buttons work as before). Tags (experts, Check why, lineups) stay. */
+var R441={};
+(function(){
+  try{var st=document.createElement('style');st.textContent=[
+    '.g441{flex:none;min-width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:800 26px/1 var(--font-display);letter-spacing:.01em;background:var(--surface2);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}',
+    '.g441.gA{background:var(--hit);color:var(--surface);box-shadow:none}',
+    '.g441.gB{background:var(--hit-bg);color:var(--hit);box-shadow:inset 0 0 0 1.5px var(--hit)}',
+    '.g441.gC{background:var(--amber-bg);color:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber)}',
+    '.g441.gD{background:var(--miss-bg);color:var(--miss);box-shadow:none}',
+    '.cb441{margin-top:8px}.cb441 .t{display:flex;justify-content:space-between;font:600 12px var(--font-data);color:var(--muted);margin-bottom:4px}.cb441 .t b{color:var(--ink);font-size:13px}',
+    '.cb441 .b{position:relative;height:8px;border-radius:99px;background:var(--surface2);overflow:visible}',
+    '.cb441 .b i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--hit);transition:width .5s ease}',
+    '.cb441 .b i.gC{background:var(--amber)}.cb441 .b i.gD{background:var(--miss)}',
+    '.cb441 .b s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);opacity:.45;border-radius:2px}',
+    '.r441{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}',
+    '.r441>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink);padding:4px 0;width:100%}',
+    '.r441>button:after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;margin-right:4px}',
+    '.r441.on>button:after{transform:rotate(-135deg)}',
+    '.r441 .rx441{display:none;font-size:13px}.r441.on .rx441{display:block}',
+    '.r441 .rx441 ul{margin:4px 0 2px}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('[data-r441]'):null;if(!b)return;
+    e.stopPropagation();var w=b.parentNode,k=b.getAttribute('data-r441');R441[k]=!R441[k];w.classList.toggle('on',!!R441[k]);
+  },true);
+  var b0=bbCard328;
+  bbCard328=function(it){
+    if(!it||!it.g)return b0.apply(this,arguments);
+    var it2={};for(var k in it)it2[k]=it[k];
+    it2.why=[];it2.watch='';it2.ex=null;it2.p=null;
+    var h=b0.call(this,it2);
+    try{
+      var l=it.l||'',band=l[0]==='A'?'A':l[0]==='B'?'B':l[0]==='C'?'C':'D';
+      var gp=grPill(l);
+      if(l&&h.indexOf(gp)>=0)h=h.replace(gp,'<span class="g441 g'+band+'" aria-label="Grade '+esc(l)+'">'+esc(l)+'</span>');
+      /* the chance bar, under the matchup line */
+      var p=it.p;
+      if(p!=null&&isFinite(p)){
+        var pc=Math.max(1,Math.min(99,Math.round(p*100)));
+        var bar='<div class="cb441"><div class="t"><span>Hitboard chance</span><b>'+pc+'%</b></div><div class="b"><i class="g'+band+'" style="width:'+pc+'%"></i><s style="left:55%" title="55%: the line a pick needs to make the card"></s></div></div>';
+        var a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);
+        if(i>=0){var e2=h.indexOf('</div>',i)+6;h=h.slice(0,e2)+bar+h.slice(e2)}
+      }
+      /* the reasons, folded */
+      var why=(it.why||[]),x='';
+      if(why.length)x+='<ul class="pts">'+why.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
+      if(it.watch)x+='<div class="src" style="margin-top:4px"><b>Watch out:</b> '+esc(it.watch)+'</div>';
+      if(it.ex)x+='<div class="src" style="margin-top:4px">Experts '+(it.ex.ok?'<span class="ok256">agree</span>':'<span class="no256">disagree</span>')+'</div>';
+      if(x){
+        var key=(it.g.id||'')+'|'+(it.pick||'')+'|'+(it.mk||''),on=!!R441[key],n=why.length+(it.watch?1:0);
+        var blk='<div class="r441'+(on?' on':'')+'"><button type="button" data-r441="'+esc(key)+'" aria-expanded="'+on+'">Why · '+n+' reason'+(n===1?'':'s')+(it.watch?' and a watch-out':'')+'</button><div class="rx441">'+x+'</div></div>';
+        /* outside the tappable part of the card, just above its buttons */
+        var bi=h.lastIndexOf('<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px">');
+        if(bi>=0)h=h.slice(0,bi)+blk+h.slice(bi);else h=h.slice(0,h.length-6)+blk+'</div>';
+      }
+    }catch(e){}
+    return h;
+  };
+})();
 
 })();
 
