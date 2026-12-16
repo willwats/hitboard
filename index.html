@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v431, Dec 15';
+var BUILD='v432, Dec 15';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22394,7 +22394,7 @@ function vBest328(){
       try{
         if(!x||!x.g||!ok[x.g.id]||gradeRank(x.l)<C)return;
         if(!(x.o&&x.o.ln&&x.o.ln.base==='dk')&&!S.bbAnyLine328)return;
-        if(x.pn&&pl[x.pn])return;if((pg[x.gid]||0)>=2)return;
+        if(x.pn&&pl[x.pn])return;if((pg[x.gid]||0)>=5)return;
         if(x.pn)pl[x.pn]=1;pg[x.gid]=(pg[x.gid]||0)+1;
         top.push(bbProp328(x));
       }catch(e){}
@@ -25319,7 +25319,7 @@ function pick377(top,close,by){
     else{
       why=agree377(x);
       if(!why){
-        if(usedG[x.gid])why='another bet from this game ranks higher';
+        if(usedG[x.gid]&&x.type!=='prop')why='another bet from this game ranks higher';
         else if(x.pn&&usedP[x.pn])why='he is already on the card';
         else if(card.length>=CAP377)why='over the limit of '+CAP377;
       }
@@ -25328,15 +25328,15 @@ function pick377(top,close,by){
        card first; extra ones of that type only fill slots nothing else at the bar can take */
     var ty=x.type==='prop'?'prop':((x.x&&x.x.t)||'game');
     if(!why&&(byT[ty]||0)>=MAXT414){defer.push(x);return}
-    if(!why){card.push(x);usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1;byT[ty]=(byT[ty]||0)+1}
+    if(!why){card.push(x);if(x.type!=='prop')usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1;byT[ty]=(byT[ty]||0)+1}
     else{NC377[key]=why;rest.push(x)}
   });
   defer.forEach(function(x){
     var key=x.gid+'|'+x.pick,why='';
-    if(usedG[x.gid])why='another bet from this game ranks higher';
+    if(usedG[x.gid]&&x.type!=='prop')why='another bet from this game ranks higher';
     else if(x.pn&&usedP[x.pn])why='he is already on the card';
-    else if(card.length>=CAP377)why='the card already has 3 of this bet type';
-    if(!why){card.push(x);usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1}
+    else if(card.length>=CAP377)why='the card is full ('+CAP377+' bets)';
+    if(!why){card.push(x);if(x.type!=='prop')usedG[x.gid]=1;if(x.pn)usedP[x.pn]=1}
     else{NC377[key]=why;rest.push(x)}
   });
   card.sort(by);
@@ -26952,6 +26952,7 @@ var MINP430=.55;
 function gate430(x){
   if(!x||x.p==null||!isFinite(x.p))return x;
   if(x.p<MINP430)return null;
+  if(x.type==='prop')return x;
   var pr=x.pr;
   if(pr!=null&&isFinite(pr)&&pr!==0){
     var need=pr<0?-pr/(-pr+100):100/(pr+100),ed=x.p-need;x.edge430=ed;
@@ -27006,6 +27007,7 @@ var BT428={on:0};
     try{
       b=strip(b);b=b.replace(/<h2[^>]*>[\s\S]*?<\/h2>/,'');b=b.replace('Today’s card','Today’s best props');
       b=b.replace('For ready-made 3-leg parlays, tap Parlays above.','Ready-made prop parlays are in Props › Parlays.');
+      b=b.replace(/The few bets worth making:[^<]*/,'The props most likely to beat their DraftKings line: Hitboard 55% or more, graded by that chance (A+ is 80% or more), no player in doubt, no “Check why” flag. Several can come from the same game, one per player, 10 at most. The price is shown but not used.');
     }catch(e){}
     /* the prop list is cached for 2 minutes; while the card is empty right after opening, look again every 6 seconds (2 minutes at most) */
     var emp=/Nothing on the card/.test(b);if(emp&&!RT428.t0)RT428.t0=Date.now();var win=emp&&Date.now()-RT428.t0<150000;
@@ -27048,19 +27050,18 @@ RC_MIN293='C';_pp293={};
     var L=pb.apply(this,arguments)||[];
     try{
       L=L.filter(function(x){return !(x&&x.cat==='hg'&&x.dir!=='Over')});
-      /* the price decides: Hitboard's chance has to beat what the DraftKings price needs. No edge = not a bet; a thin edge caps the grade */
-      var imp=function(a){return a<0?-a/(-a+100):100/(a+100)},cap=function(l,m){return gradeRank(l)>gradeRank(m)?m:l};
-      L=L.filter(function(x){
+      /* v432 (user: "I also don't need it compared to the price. If the prop will hit based on what draftkings has that should be
+         confidence pick"): a prop's grade is Hitboard's chance of beating the DraftKings line, price left out.
+         80%+ A+, 75 A, 70 A-, 66 B+, 62 B, 58 B-, 55 C+, under 55 C (cards need 55% or more) */
+      var byP=function(p){return p>=.8?'A+':p>=.75?'A':p>=.7?'A-':p>=.66?'B+':p>=.62?'B':p>=.58?'B-':p>=.55?'C+':'C'};
+      L.forEach(function(x){
         try{
-          var ln=x.o&&x.o.ln;if(!ln||ln.base!=='dk'||!(x.p>0))return true;
-          var am=x.dir==='Over'?ln.o:ln.u;if(am==null||!isFinite(am))return true;
-          var ed=x.p-imp(am);x.edge429=ed;
-          if(ed<=0)return false;
-          var l2=ed<.03?cap(x.l,'C'):ed<.06?cap(x.l,'B-'):x.l;
-          if(l2!==x.l){x.l=l2;if(x.leg)x.leg.mk='Grade '+l2}
-          return true;
-        }catch(e){return true}
+          var ln=x.o&&x.o.ln;if(!ln||ln.base!=='dk'||!(x.p>0))return;
+          var am=x.dir==='Over'?ln.o:ln.u;if(am!=null&&isFinite(am)){var q=am<0?-am/(-am+100):100/(am+100);x.edge429=x.p-q}
+          var l2=byP(x.p);if(l2!==x.l){x.l=l2;if(x.leg)x.leg.mk='Grade '+l2}
+        }catch(e){}
       });
+      L.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
       if(!BP429.all)L=L.filter(function(x){return gradeRank(x.l)>=Bm});
     }catch(e){}
     return L;
