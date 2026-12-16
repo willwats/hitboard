@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v441, Dec 16';
+var BUILD='v442, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27737,6 +27737,68 @@ var R441={};
     }catch(e){}
     return h;
   };
+})();
+
+
+/* v442 (user: "Take out the lines that mention the price"): reasons on the cards no longer talk about the price ("the -142 price pays like
+   a 59% shot", break-even, implied odds). Hitboard's grade never used it. Each reason loses only the sentence about price; a reason that
+   was only about price is dropped. */
+function noPrice442(t){
+  var re=/\bprice\b|pays like|break-?even|\bimplied\b|\bodds\b|\bjuice\b|\bvig\b|(^|[\s(])[+\-−]\d{3,4}\b/i;
+  var parts=String(t||'').split(/(?<=[.;])\s+/);
+  return parts.filter(function(p){return !re.test(p)}).join(' ').replace(/;\s*$/,'.').trim();
+}
+(function(){
+  var b0=bbCard328;
+  bbCard328=function(it){
+    if(it&&(it.why||it.watch)){var c={};for(var k in it)c[k]=it[k];
+      c.why=(it.why||[]).map(noPrice442).filter(function(s){return s&&s.length>3});
+      c.watch=it.watch?noPrice442(it.watch):'';it=c}
+    return b0.call(this,it);
+  };
+})();
+
+/* v442 (refresh item 1, dark-first): the app opens in the dark theme on every phone, the way sports apps do. A sun / moon button beside
+   search switches to light and back; the choice is kept on this phone. */
+(function(){
+  var K='hb.theme442',root=document.documentElement;
+  var get=function(){try{return localStorage.getItem(K)==='light'?'light':'dark'}catch(e){return 'dark'}};
+  var SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  var btn=null;
+  var apply=function(t){
+    root.setAttribute('data-theme',t);
+    try{var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0D1512':'#EDF1EE')}catch(e){}
+    if(btn){btn.innerHTML=t==='dark'?SUN:MOON;btn.setAttribute('aria-label',t==='dark'?'Switch to light theme':'Switch to dark theme')}
+  };
+  apply(get());
+  try{
+    var st=document.createElement('style');st.textContent='#thmBtn{background:none;border:1px solid var(--line);border-radius:10px;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);padding:0}#thmBtn svg{width:19px;height:19px}';
+    document.head.appendChild(st);
+    var sb=document.getElementById('srchBtn');
+    if(sb&&!document.getElementById('thmBtn')){
+      btn=document.createElement('button');btn.id='thmBtn';btn.type='button';
+      sb.parentNode.insertBefore(btn,sb);apply(get());
+      btn.addEventListener('click',function(){var t=get()==='dark'?'light':'dark';try{localStorage.setItem(K,t)}catch(e){}apply(t)});
+    }
+  }catch(e){}
+})();
+
+
+/* v442: the Best bets and Props screens no longer mention price either: the record line shows wins, losses and hit rate only, and the
+   "needs 52.4% to break even" and "price is shown but not used" notes are gone. */
+function noPriceH442(h){
+  try{
+    return String(h)
+      .replace(/\((\d+(?:\.\d+)?%), [^()<]*?at the prices shown\)/g,'($1)')
+      .replace(/ A bet at −110 needs 52\.4% to break even\./g,'')
+      .replace(/; the price is shown but not used\)/g,')')
+      .replace(/ “Needs” is the win rate the price requires to break even\./g,'');
+  }catch(e){return h}
+}
+(function(){
+  var a=vBest328;vBest328=function(){return noPriceH442(a.apply(this,arguments))};
+  var b=vBoard;vBoard=function(){return noPriceH442(b.apply(this,arguments))};
 })();
 
 })();
