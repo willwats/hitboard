@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v443, Dec 16';
+var BUILD='v444, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27874,6 +27874,87 @@ function bar443(cur,ln,dir,st){
       var ok=t.dir==='Over'?v>t.ln:v<t.ln,st=t.dir==='Over'&&ok?'hit':'live',c=clk443(g);
       return h+'<div class="trk443">'+bar443(v,t.ln,t.dir,st)+(c?'<div class="c">'+esc(c)+'</div>':'')+'</div>';
     }catch(e){return h}
+  };
+})();
+
+
+/* v444 (user: "let's do 1 and 2"): calibration and a grade bar that adjusts itself.
+   GitHub (scripts/calibrate.mjs, every hourly run) groups every graded game-line pick by its grade and by sport and bet type, and the
+   Best props card's graded props by grade, and saves calibration.json: how many, how many hit, and what Hitboard said on average.
+   1. My bets › How the app is doing opens with "Do the grades hold up?": per grade, the picks, the record, how often they hit against what
+      Hitboard said, and whether that grade is allowed on the card. Below it, any sport and bet type that has been kept off.
+   2. The card reads the same file: a grade or a sport-and-bet-type group is kept off once it has 30+ graded picks hitting under 55%, or
+      20+ hitting under 45%. It comes back by itself when its hit rate recovers. Those bets still show under Leans with the reason. */
+var CAL444={o:null,busy:0};
+function cal444Load(){
+  if(CAL444.busy||typeof fetch!=='function'||window.claude)return;CAL444.busy=1;
+  fetch(HBD_URL333+'calibration.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    CAL444.busy=0;if(!o||!o.bands)return;var ch=!CAL444.o||CAL444.o.at!==o.at;CAL444.o=o;try{localStorage.setItem('hb.cal444',JSON.stringify(o))}catch(e){}
+    if(ch&&!S.sheet)try{softRender()}catch(e){}
+  }).catch(function(){CAL444.busy=0});
+}
+try{var c0=localStorage.getItem('hb.cal444');if(c0)CAL444.o=JSON.parse(c0)}catch(e){}
+setTimeout(cal444Load,3000);setInterval(cal444Load,60*60000);
+var MKT444={ml:'winner',sp:'spread',tot:'total'};
+function mktName444(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(MKT444[a[1]]||a[1])}
+/* why a bet is kept off by calibration, or '' */
+function calOff444(x){
+  var C=CAL444.o;if(!C||!C.off||!x||x.p==null)return '';
+  var l=byP432(x.p);
+  if(x.type==='prop'){if((C.off.props||[]).indexOf(l)>=0)return l+' props are hitting under 55% so far';return ''}
+  if((C.off.bands||[]).indexOf(l)>=0){var b=(C.bands||[]).filter(function(y){return y.g===l})[0];return l+' picks are '+(b?b.w+'-'+(b.n-b.w):'')+' so far'}
+  var t=x.b&&x.b.t,lg=x.g&&x.g.lg;
+  if(t&&lg&&(C.off.markets||[]).indexOf(lg+'|'+t)>=0){var m=(C.markets||{})[lg+'|'+t];return mktName444(lg+'|'+t)+' picks are '+(m?m.w+'-'+(m.n-m.w):'')+' so far'}
+  return '';
+}
+(function(){
+  /* 2. the card */
+  var p0=pick377;
+  pick377=function(top,close,by){
+    var off=[],keep=function(L){return (L||[]).filter(function(x){var w='';try{if(x&&x.p!=null&&x.p>=MINP430)w=calOff444(x)}catch(e){}if(w){off.push([x,w]);return false}return true})};
+    var r=p0.call(this,keep(top),keep(close),by);
+    try{off.forEach(function(o){NC377[o[0].gid+'|'+o[0].pick]='kept off by results: '+o[1];r.rest.push(o[0])});if(off.length&&by)r.rest.sort(by)}catch(e){}
+    return r;
+  };
+  /* 1. the panel */
+  try{var st=document.createElement('style');st.textContent=[
+    '.cal444 table{width:100%}.cal444 td,.cal444 th{padding:6px 4px;text-align:right;font-size:13px}.cal444 td:first-child,.cal444 th:first-child{text-align:left}',
+    '.cal444 .gb{display:inline-block;min-width:30px;text-align:center;border-radius:7px;padding:2px 5px;font:800 13px var(--font-display);background:var(--surface2)}',
+    '.cal444 .ok{color:var(--hit);font-weight:700}.cal444 .no{color:var(--miss);font-weight:700}.cal444 .th{color:var(--muted)}',
+    '.cal444 .mini{position:relative;height:6px;border-radius:9px;background:var(--surface2);margin-top:3px;min-width:60px}',
+    '.cal444 .mini i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--hit)}.cal444 .mini i.lo{background:var(--miss)}',
+    '.cal444 .mini s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.55}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+  var pc=function(a,b){return b?Math.round(100*a/b)+'%':'—'};
+  var rowsFor=function(L,offL){
+    return L.map(function(b){
+      var hit=b.w/b.n,off=offL.indexOf(b.g)>=0,thin=b.n<20;
+      var bar='<div class="mini"><i class="'+(hit<.55?'lo':'')+'" style="width:'+Math.round(hit*100)+'%"></i><s style="left:'+Math.round(b.said*100)+'%"></s></div>';
+      return '<tr><td><span class="gb">'+esc(b.g)+'</span></td><td>'+b.w+'-'+(b.n-b.w)+'</td><td style="min-width:92px"><b>'+pc(b.w,b.n)+'</b> <span class="th">/ '+Math.round(b.said*100)+'%</span>'+bar+'</td><td>'+
+        (off?'<span class="no">Off</span>':thin?'<span class="th">On · few</span>':'<span class="ok">On</span>')+'</td></tr>';
+    }).join('');
+  };
+  window.cal444Html=function(){
+    var C=CAL444.o;
+    if(!C)return '<div class="card cal444"><b>Do the grades hold up?</b><p class="src" style="margin:4px 0 0">'+(window.claude?'This check is kept on GitHub; open the phone app to see it.':'Loading the check from GitHub…')+'</p></div>';
+    var h='<div class="card cal444"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:15px">Do the grades hold up?</b><span class="src" style="margin:0">'+esc(new Date(C.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</span></div>';
+    h+='<p class="src" style="margin:4px 0 8px">Every game-line pick Hitboard made, graded. “Hit” is how often that grade won; the second number and the tick are what Hitboard said it would.</p>';
+    h+='<div class="tblwrap"><table><thead><tr><th>Grade</th><th>Record</th><th>Hit / said</th><th>Card</th></tr></thead><tbody>'+rowsFor(C.bands||[],(C.off&&C.off.bands)||[])+'</tbody></table></div>';
+    var mk=C.markets||{},offM=(C.off&&C.off.markets)||[],keys=Object.keys(mk).filter(function(k){return mk[k].n>=10}).sort(function(a,b){return mk[a].w/mk[a].n-mk[b].w/mk[b].n});
+    if(keys.length){
+      h+='<h3 style="margin:12px 0 4px;font-size:14px">By sport and bet (picks at 55%+)</h3><div class="tblwrap"><table><tbody>'+keys.map(function(k){var m=mk[k],hit=m.w/m.n,off=offM.indexOf(k)>=0;
+        return '<tr><td>'+esc(mktName444(k))+'</td><td>'+m.w+'-'+(m.n-m.w)+'</td><td><b>'+pc(m.w,m.n)+'</b> <span class="th">/ '+Math.round(m.said*100)+'%</span></td><td>'+(off?'<span class="no">Off</span>':hit<.55?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'}).join('')+'</tbody></table></div>';
+    }
+    if((C.props||[]).length){var pn=C.props.reduce(function(a,b){return a+b.n},0),pw=C.props.reduce(function(a,b){return a+b.w},0);
+      h+='<p class="src" style="margin:10px 0 0">Props on the Best props card: '+pw+'-'+(pn-pw)+' ('+pc(pw,pn)+') so far'+(pn<30?', too few to judge by grade yet':'')+'.</p>'}
+    h+='<p class="src" style="margin:8px 0 0">'+esc(C.rule)+' “On · few” means not enough picks yet to judge.</p></div>';
+    return h;
+  };
+  var vp=vPicks;
+  vPicks=function(){
+    var h=vp.apply(this,arguments);if(S.mbv!=='rec')return h;
+    try{var k=h.indexOf('<h3 style="margin-top:6px">Record</h3>');if(k>=0)return h.slice(0,k)+cal444Html()+h.slice(k)}catch(e){}
+    return h;
   };
 })();
 

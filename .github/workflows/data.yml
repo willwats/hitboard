@@ -90,6 +90,8 @@ jobs:
       - name: Grade every pick
         continue-on-error: true
         run: node scripts/grade-picks.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
+      - name: Check the grades against results
+        run: node scripts/calibrate.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
       - name: Save to the data branch
         run: |
           set -e
