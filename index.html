@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v433, Dec 15';
+var BUILD='v434, Dec 15';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -15440,7 +15440,8 @@ function dkFor186(lg,cat,name){
 }
 /* load lines for the next day's games in the background, and whenever a game is opened */
 function dkSweep186(){
-  ['nfl','nba','nhl'].forEach(function(lg){(S.feed[lg]||[]).forEach(function(g){if(kind(g)==='up'&&g.start-Date.now()<40*3600e3)dkLoad186(g)})});
+  /* v434: the NFL is a weekly slate and DraftKings posts its props days ahead, so the whole week is read */
+  ['nfl','nba','nhl'].forEach(function(lg){var hz=lg==='nfl'?8*864e5:40*3600e3;(S.feed[lg]||[]).forEach(function(g){if(kind(g)==='up'&&g.start-Date.now()<hz)dkLoad186(g)})});
   /* v429: college games, nearest first (DraftKings posts props for only some of them; rosters load only when it does) */
   ['ncaafb','ncaamb'].forEach(function(lg){(S.feed[lg]||[]).filter(function(g){return kind(g)==='up'&&g.start-Date.now()<30*3600e3}).sort(function(a,b){return a.start-b.start}).slice(0,lg==='ncaamb'?40:20).forEach(function(g){dkLoad186(g)})});
 }
@@ -22133,7 +22134,7 @@ var DK_SEC324={
 var DK_SECNM324={pass:'passing',cpass:'passing',rush:'rushing',crush:'rushing',rec:'receiving',crec:'receiving',recp:'receptions',td:'touchdown scorer',npts:'points',nreb:'rebounds',nast:'assists',ntpm:'threes',hg:'goals',hs:'shots',hp:'points',ha:'assists'};
 function dkSection324(lg,cat,g){
   var s=DK_SEC324[cat];
-  var base=null;try{var lk=g&&g.dk&&g.dk.lk;if(lk&&lk.ev)base=String(lk.ev).split('?')[0]}catch(e){}
+  var base=null;try{var lk=g&&g.dk&&g.dk.lk;if(lk&&lk.ev)base=dkEv434(lk.ev)}catch(e){}
   if(!base){var L=dkLg319(lg);if(!L)return null;base='https://sportsbook.draftkings.com/leagues/'+L}
   return s?base+'?category='+s[0]+'&subcategory='+s[1]:base;
 }
@@ -26990,7 +26991,7 @@ var BT428={on:0};
   var loading=function(){
     var n=0;
     try{var now=Date.now();['nfl','nba','nhl'].forEach(function(lg){if(S.gs!=='all'&&S.gs!==lg)return;(S.feed[lg]||[]).forEach(function(g){
-      if(kind(g)!=='up'||g.start-now>40*36e5||!g.sid)return;var key=lg+'|'+g.sid;if(S.dk186[key])return;
+      if(kind(g)!=='up'||g.start-now>(lg==='nfl'?8*864e5:40*36e5)||!g.sid)return;var key=lg+'|'+g.sid;if(S.dk186[key])return;
       if(P428[key]===1){n++;return}if(P428[key])return;
       P428[key]=1;n++;
       Promise.resolve(dkLoad186(g)).catch(function(){}).then(function(){P428[key]=2;setTimeout(function(){try{if(onBP()){_pp293={};render()}}catch(e){}},300)});
@@ -27314,6 +27315,36 @@ function legs431(raw){
   bbGame328=function(){
     var it=bg.apply(this,arguments);
     try{if(it&&it.p!=null&&isFinite(it.p)){var l2=byP432(it.p);if(l2!==it.l){it.l=l2;if(it.leg)it.leg.mk='Grade '+l2}}}catch(e){}
+    return it;
+  };
+})();
+
+
+/* v434 (user: "If you can't link the prop directly to draftkings at least have an option where I can click for that game to open up on
+   the app"): every prop on the cards gets a DraftKings button. When DraftKings gives no link for that exact prop, the button opens the
+   game on DraftKings at that stat's tab (the DraftKings app opens it if installed). Fixed: ESPN wraps the game link in a redirect
+   ("…/gateway?…preurl=…/event/123"); the game page is now read from inside it (it was cut to a dead "/gateway" address). */
+function dkEv434(u){
+  u=String(u||'');var m=u.match(/[?&]preurl=([^&]+)/);
+  if(m){try{return decodeURIComponent(m[1]).split('?')[0]}catch(e){}}
+  return u.split('?')[0];
+}
+(function(){
+  var bp=bbProp328;
+  bbProp328=function(x){
+    var it=bp.apply(this,arguments);
+    try{
+      var b0=it.btn;
+      it.btn=function(){
+        var h=b0?b0():'';if(h.indexOf('DraftKings ↗')>=0)return h;
+        var g=x&&x.gid?find(x.gid):null,u=null;
+        try{u=dkSection324(x.lg,x.cat,g)}catch(e){}
+        if(!u){var L=dkLink319(g,null);u=L&&L.u}
+        if(!u)return h;
+        var nm=(typeof DK_SECNM324!=='undefined'&&DK_SECNM324[x.cat])||'';
+        return '<a class="btn" style="flex:none;padding:8px 10px;text-decoration:none" href="'+esc(u)+'" target="_blank" rel="noopener" data-noopen="1" title="Opens this game on DraftKings'+(nm?' at its '+esc(nm)+' props':'')+'">Game on DraftKings ↗</a>'+h;
+      };
+    }catch(e){}
     return it;
   };
 })();
