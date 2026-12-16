@@ -156,6 +156,57 @@ try {
     return { at: new Date().toISOString(), items, dk };
   });
 } catch (e) { log('capture: props list failed', e.message); }
+// v445: every prop Hitboard grades at 55%+ is logged before its game (the last pre-game read is kept) and graded from ESPN's box
+// score once the game is final, here in the app itself (the same box-score reading the phone uses to track props live).
+// props_log.json { at, props: { "<gid>|<cat>|<player>|<dir>": { lg, gid, sid, cat, n, t, dir, ln, p, l, st, res?, act? } } }
+// res: W hit, L missed, P push, V did not play (not counted). Graded entries are kept 180 days.
+let propsLog = null;
+try {
+  let prevLog = {};
+  if (PREV) { try { prevLog = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'props_log.json'), 'utf8')).props || {}; } catch (e) { log('capture: no previous props log'); } }
+  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55).map(x => ({ lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, l: x.l, pn: x.pn }));
+  propsLog = await page.evaluate(async ({ prevLog, items }) => {
+    const E = __hbEval, find = E('find'), kind = E('kind'), now = Date.now(), L = {};
+    const norm = E('normName');
+    Object.keys(prevLog).forEach(k => { const x = prevLog[k]; if (x && x.st && now - x.st < 180 * 864e5) L[k] = x; });
+    let added = 0;
+    items.forEach(x => {
+      const g = find(x.gid); if (!g || !(g.start > now) || x.ln == null || !x.n) return;
+      const k = x.gid + '|' + x.cat + '|' + norm(x.n) + '|' + x.dir;
+      if (L[k] && L[k].res) return;
+      if (!L[k]) added++;
+      L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, l: x.l, st: g.start };
+    });
+    // grade: one box score per finished game
+    const ESPN = E('ESPN'), want = {};
+    Object.keys(L).forEach(k => { const x = L[k]; if (x.res || !x.sid || !(x.st < now - 2 * 36e5)) return; (want[x.lg + '|' + x.sid] = want[x.lg + '|' + x.sid] || []).push(k); });
+    let graded = 0, boxes = 0, notFinal = 0;
+    const keys = Object.keys(want).slice(0, 80);
+    for (let i = 0; i < keys.length; i += 6) {
+      await Promise.all(keys.slice(i, i + 6).map(async gk => {
+        const [lg, sid] = gk.split('|');
+        let j = null; try { const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/' + ESPN[lg] + '/summary?event=' + encodeURIComponent(sid)); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
+        if (!j) return;
+        let fin = false; try { const c = j.header.competitions[0]; fin = !!(c.status && c.status.type && c.status.type.completed); } catch (e) {}
+        if (!fin) { notFinal++; return; }
+        boxes++;
+        let B = null;
+        try { B = lg === 'nfl' ? { P: E('trkParseBox')(j) } : lg === 'nhl' ? { P: E('trkParseNhl')(j) } : lg === 'mlb' ? { P: E('trkParseMlb')(j) } : E('trkBox')(lg, j); } catch (e) { B = null; }
+        if (!B) return;
+        want[gk].forEach(k => {
+          const x = L[k]; let v = null;
+          try { v = E('trkValue')({ lg: x.lg, cat: x.cat, n: x.n, t: x.t }, B); } catch (e) { v = null; }
+          // football: a player missing from every box-score table did not play (a book voids his prop), so it is not counted
+          if (x.lg === 'nfl' && B.P && !B.P[norm(x.n)]) { try { if (!B.P[E('fxKey')(x.n, x.t)]) v = 'void'; } catch (e) { v = 'void'; } }
+          if (v === 'void') { x.res = 'V'; graded++; return; }
+          if (v == null || !isFinite(v)) { if (now - x.st > 3 * 864e5) { x.res = 'V'; graded++; } return; }
+          x.act = v; x.res = v === x.ln ? 'P' : ((x.dir === 'Over') === (v > x.ln) ? 'W' : 'L'); graded++;
+        });
+      }));
+    }
+    return { at: new Date().toISOString(), props: L, added, graded, boxes, notFinal, waiting: Object.keys(want).length };
+  }, { prevLog, items });
+} catch (e) { log('capture: props log failed', e.message); }
 // v437: each upcoming game's full breakdown, so the phone can show Best bets without working every game out first
 let gamesOut = null;
 try {
@@ -175,6 +226,11 @@ try {
   });
 } catch (e) { log('capture: game breakdowns failed', e.message); }
 await browser.close();
+if (propsLog && propsLog.props) {
+  const P = propsLog.props, all = Object.values(P), W = all.filter(x => x.res === 'W').length, Ls = all.filter(x => x.res === 'L').length;
+  fs.writeFileSync(path.join(OUT, 'props_log.json'), JSON.stringify({ at: propsLog.at, props: P }));
+  log('capture: props log', all.length, 'props (', propsLog.added, 'new,', propsLog.graded, 'graded this run from', propsLog.boxes, 'box scores,', propsLog.notFinal, 'games not final ) ·', W + '-' + Ls, 'all time');
+}
 if (propsOut && propsOut.items && propsOut.items.length) {
   fs.writeFileSync(path.join(OUT, 'props.json'), JSON.stringify(propsOut));
   const byLg = {}; propsOut.items.forEach(x => { byLg[x.lg] = (byLg[x.lg] || 0) + 1; });

@@ -41,6 +41,7 @@ jobs:
           git show origin/data:pred_all.json > "$RUNNER_TEMP/prev/pred_all.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/pred_all.json"
           git show origin/data:picks_graded.json > "$RUNNER_TEMP/prev/picks_graded.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/picks_graded.json"
           git show origin/data:props.json > "$RUNNER_TEMP/prev/props.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props.json"
+          git show origin/data:props_log.json > "$RUNNER_TEMP/prev/props_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props_log.json"
           git show origin/data:games.json > "$RUNNER_TEMP/prev/games.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/games.json"
       - name: Install headless browser
         continue-on-error: true

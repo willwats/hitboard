@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v444, Dec 16';
+var BUILD='v445, Dec 16';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27896,12 +27896,18 @@ function cal444Load(){
 try{var c0=localStorage.getItem('hb.cal444');if(c0)CAL444.o=JSON.parse(c0)}catch(e){}
 setTimeout(cal444Load,3000);setInterval(cal444Load,60*60000);
 var MKT444={ml:'winner',sp:'spread',tot:'total'};
+var PCN445={npts:'points',nreb:'rebounds',nast:'assists',ntpm:'threes',hs:'shots',ha:'assists',hp:'points',hg:'goals',hsv:'saves',rec:'receiving yards',recp:'receptions',rush:'rushing yards',pass:'passing yards',td:'anytime TD',cpass:'passing yards',crush:'rushing yards',crec:'receiving yards'};
+function pmName445(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(PCN445[a[1]]||a[1])}
 function mktName444(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(MKT444[a[1]]||a[1])}
 /* why a bet is kept off by calibration, or '' */
 function calOff444(x){
   var C=CAL444.o;if(!C||!C.off||!x||x.p==null)return '';
   var l=byP432(x.p);
-  if(x.type==='prop'){if((C.off.props||[]).indexOf(l)>=0)return l+' props are hitting under 55% so far';return ''}
+  if(x.type==='prop'){
+    if((C.off.props||[]).indexOf(l)>=0){var pb=(C.props||[]).filter(function(y){return y.g===l})[0];return l+' props are '+(pb?pb.w+'-'+(pb.n-pb.w):'')+' so far'}
+    var plg=(x.g&&x.g.lg)||(x.px&&x.px.lg),pcat=(x.px&&(x.px.cat||(x.px.o&&x.px.o.cat)))||'';
+    if(plg&&pcat&&(C.off.propMarkets||[]).indexOf(plg+'|'+pcat)>=0){var pm=(C.propMarkets||{})[plg+'|'+pcat];return pmName445(plg+'|'+pcat)+' props are '+(pm?pm.w+'-'+(pm.n-pm.w):'')+' so far'}
+    return ''}
   if((C.off.bands||[]).indexOf(l)>=0){var b=(C.bands||[]).filter(function(y){return y.g===l})[0];return l+' picks are '+(b?b.w+'-'+(b.n-b.w):'')+' so far'}
   var t=x.b&&x.b.t,lg=x.g&&x.g.lg;
   if(t&&lg&&(C.off.markets||[]).indexOf(lg+'|'+t)>=0){var m=(C.markets||{})[lg+'|'+t];return mktName444(lg+'|'+t)+' picks are '+(m?m.w+'-'+(m.n-m.w):'')+' so far'}
@@ -27938,15 +27944,20 @@ function calOff444(x){
     var C=CAL444.o;
     if(!C)return '<div class="card cal444"><b>Do the grades hold up?</b><p class="src" style="margin:4px 0 0">'+(window.claude?'This check is kept on GitHub; open the phone app to see it.':'Loading the check from GitHub…')+'</p></div>';
     var h='<div class="card cal444"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:15px">Do the grades hold up?</b><span class="src" style="margin:0">'+esc(new Date(C.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</span></div>';
-    h+='<p class="src" style="margin:4px 0 8px">Every game-line pick Hitboard made, graded. “Hit” is how often that grade won; the second number and the tick are what Hitboard said it would.</p>';
+    h+='<p class="src" style="margin:4px 0 8px">Game lines: every pick Hitboard made, graded. “Hit” is how often that grade won; the second number and the tick are what Hitboard said it would.</p>';
     h+='<div class="tblwrap"><table><thead><tr><th>Grade</th><th>Record</th><th>Hit / said</th><th>Card</th></tr></thead><tbody>'+rowsFor(C.bands||[],(C.off&&C.off.bands)||[])+'</tbody></table></div>';
     var mk=C.markets||{},offM=(C.off&&C.off.markets)||[],keys=Object.keys(mk).filter(function(k){return mk[k].n>=10}).sort(function(a,b){return mk[a].w/mk[a].n-mk[b].w/mk[b].n});
     if(keys.length){
       h+='<h3 style="margin:12px 0 4px;font-size:14px">By sport and bet (picks at 55%+)</h3><div class="tblwrap"><table><tbody>'+keys.map(function(k){var m=mk[k],hit=m.w/m.n,off=offM.indexOf(k)>=0;
         return '<tr><td>'+esc(mktName444(k))+'</td><td>'+m.w+'-'+(m.n-m.w)+'</td><td><b>'+pc(m.w,m.n)+'</b> <span class="th">/ '+Math.round(m.said*100)+'%</span></td><td>'+(off?'<span class="no">Off</span>':hit<.55?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'}).join('')+'</tbody></table></div>';
     }
-    if((C.props||[]).length){var pn=C.props.reduce(function(a,b){return a+b.n},0),pw=C.props.reduce(function(a,b){return a+b.w},0);
-      h+='<p class="src" style="margin:10px 0 0">Props on the Best props card: '+pw+'-'+(pn-pw)+' ('+pc(pw,pn)+') so far'+(pn<30?', too few to judge by grade yet':'')+'.</p>'}
+    if(C.propsFrom==='all'&&(C.props||[]).length){
+      h+='<h3 style="margin:14px 0 4px;font-size:14px">Player props, every prop at 55%+</h3><div class="tblwrap"><table><thead><tr><th>Grade</th><th>Record</th><th>Hit / said</th><th>Card</th></tr></thead><tbody>'+rowsFor(C.props||[],(C.off&&C.off.props)||[])+'</tbody></table></div>';
+      var pm=C.propMarkets||{},offP=(C.off&&C.off.propMarkets)||[],pk=Object.keys(pm).filter(function(k){return pm[k].n>=10}).sort(function(a,b){return pm[a].w/pm[a].n-pm[b].w/pm[b].n});
+      if(pk.length)h+='<div class="tblwrap" style="margin-top:8px"><table><tbody>'+pk.map(function(k){var m=pm[k],hit=m.w/m.n,off=offP.indexOf(k)>=0;
+        return '<tr><td>'+esc(pmName445(k))+'</td><td>'+m.w+'-'+(m.n-m.w)+'</td><td><b>'+pc(m.w,m.n)+'</b> <span class="th">/ '+Math.round(m.said*100)+'%</span></td><td>'+(off?'<span class="no">Off</span>':hit<.55?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'}).join('')+'</tbody></table></div>';
+    }else if((C.props||[]).length){var pn=C.props.reduce(function(a,b){return a+b.n},0),pw=C.props.reduce(function(a,b){return a+b.w},0);
+      h+='<p class="src" style="margin:10px 0 0">Props on the Best props card: '+pw+'-'+(pn-pw)+' ('+pc(pw,pn)+') so far. From Dec 16 every prop at 55%+ is graded; those results show here as games finish.</p>'}
     h+='<p class="src" style="margin:8px 0 0">'+esc(C.rule)+' “On · few” means not enough picks yet to judge.</p></div>';
     return h;
   };
