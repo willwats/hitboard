@@ -1,6 +1,6 @@
-# Hitboard nightly data job: GitHub runs this on its own servers every hour from noon to 11 pm Eastern, plus early morning
-# (and any time from the Actions tab). GitHub sometimes starts scheduled runs late or skips them, so the hourly runs make
-# sure the last read of each card before a game starts is a recent one.
+# Hitboard nightly data job: GitHub runs this on its own servers every hour from 5 am to 11 pm Eastern (and any time from
+# the Actions tab). GitHub skips many scheduled starts (only 4 of about 16 ran overnight Dec 16-17), so since v450 each run
+# starts the next one itself an hour later (the "next" job below); the schedule below only restarts the chain if it stops.
 # It builds small team-ratings files (scripts/build-data.mjs), saves Hitboard's pre-game NFL scores, every pick and the
 # Best bets card (scripts/capture-preds.mjs), grades the Best bets record (scripts/grade-record.mjs),
 # reviews finished NFL games (scripts/build-reviews.mjs) and saves them on the "data" branch, which the app reads.
@@ -8,12 +8,13 @@
 name: Nightly data
 on:
   schedule:
-    - cron: '23 10 * * *'      # after the NFL play-by-play update (9:00 UTC) and last night's games
-    - cron: '23 16-23 * * *'   # every hour, 11 am to 6 pm Eastern
-    - cron: '23 0-4 * * *'     # every hour, 7 pm to 11 pm Eastern (late games)
+    - cron: '23 10,11,12 * * *' # morning: after the NFL play-by-play update (9:00 UTC) and last night's games; starts the chain
+    - cron: '23 16-23 * * *'    # backups during the day, in case the chain stopped
+    - cron: '23 0-4 * * *'      # backups in the evening (late games)
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: data
   cancel-in-progress: false
@@ -111,3 +112,24 @@ jobs:
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push origin data
+  # v450: start the next run at the next :23, every hour from 5 am to 11 pm Eastern, unless a run is already waiting.
+  # (GitHub lets a run start another with workflow_dispatch; scheduled starts are unreliable.)
+  next:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Start the next hourly run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          H=$(date -u +%H); H=$((10#$H))
+          if [ $H -ge 5 ] && [ $H -lt 9 ]; then echo "overnight: the morning schedule restarts the chain"; exit 0; fi
+          now=$(date -u +%s); target=$(( now/3600*3600 + 23*60 )); [ $target -le $((now+120)) ] && target=$((target+3600))
+          echo "waiting $(( (target-now)/60 )) minutes"; sleep $((target-now))
+          H=$(date -u +%H); H=$((10#$H))
+          if [ $H -ge 5 ] && [ $H -lt 9 ]; then echo "overnight now"; exit 0; fi
+          waiting=$(gh run list -R "$GITHUB_REPOSITORY" -w data.yml -L 10 --json status,databaseId -q "[.[]|select(.databaseId!=${GITHUB_RUN_ID})|select(.status!=\"completed\")]|length")
+          if [ "$waiting" != "0" ]; then echo "a run is already waiting ($waiting)"; exit 0; fi
+          gh workflow run data.yml -R "$GITHUB_REPOSITORY" --ref main && echo "next run started"
