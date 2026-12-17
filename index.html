@@ -208,10 +208,10 @@ details.more{margin-top:16px;border-top:1px solid rgba(128,128,128,.3)}details.m
 </style>
 <script>
 /* v426 (user: "add a loading screen when the app refreshes when it's been a while since it's been launched"): when the app opens or comes back
-   to the screen 15+ minutes after it was last on screen (or after an app update), a loading screen covers the old scores until fresh scores,
+   to the screen 5+ minutes after it was last on screen (v448: was 15) (or after an app update), a loading screen covers the old scores until fresh scores,
    lines and picks are in (at least 0.9 s, at most 12 s). Inside the app it never shows (artifact copy) or for automated runs. */
 (function(){
-  var K='hb.seen426',GAP=15*60000,L=window.LD426={on:false,t0:0,GAP:GAP};
+  var K='hb.seen426',GAP=5*60000,L=window.LD426={on:false,t0:0,GAP:GAP};
   var skip=!!window.claude;try{if(navigator.webdriver&&!localStorage.getItem('hb.ld426t'))skip=true}catch(e){}
   var seen=function(){try{localStorage.setItem(K,String(Date.now()))}catch(e){}};
   var last=function(){try{return +localStorage.getItem(K)||0}catch(e){return 0}};
@@ -1773,7 +1773,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v447, Dec 17';
+var BUILD='v448, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
