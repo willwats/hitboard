@@ -1774,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.0, Dec 17';
+var BUILD='2.1, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -10762,7 +10762,9 @@ function pbCard(o){
     '<div style="margin-top:6px;font-size:13.5px">'+l2+'</div><div style="margin-top:2px;font-size:13.5px">'+l3+d+'</div></div>';
 }
 S.bf=S.bf||'all';S.pbs=S.pbs||'trend';S.bn=40;
-function vBoard(){
+/* merged vBoard (2.0): the base, then 20 steps that used to be separate layers, in the order they ran.
+   Each step runs its "before" part first (outermost first, as the layers did), then its post part changes the finished page. */
+function vBoard__base(){
   var lg=S.sport;if(['nfl','nba','ncaafb','ncaamb','nhl','mlb'].indexOf(lg)<0){lg='nfl';S.sport='nfl'}
   var cats=pbCats(lg),cat=cats.some(function(c){return c[0]===S.bc})?S.bc:cats[0][0];
   var h='<h2>Props</h2><div class="chips" role="group" aria-label="Sport">'+LG.map(function(l){return '<button class="chip" data-act="sport" data-v="'+l[0]+'" aria-pressed="'+(S.sport===l[0])+'">'+l[1]+'</button>'}).join('')+'</div>';
@@ -10781,6 +10783,329 @@ function vBoard(){
   if(!rows.length)h+='<div class="card empty">No players match these filters. Teams without a game in the next 8 days are hidden.</div>';
   else h+=rows.slice(0,n0).map(pbCard).join('')+(more?'<p style="text-align:center"><button class="btn" data-act="set" data-k="bn" data-v="'+(n0+40)+'">Show more ('+(rows.length-n0)+')</button></p>':'');
   return h+foot();
+}
+var vBoard__steps=[
+  /* v170: say why Hot and Cold are missing, and read game logs when they are not there */
+  function(g){
+    return {post:function(h){
+      try{
+    var lg=S.sport,n=Object.keys(S.dlog).filter(function(k){return S.dlog[k].lg===lg}).length,msg='';
+    h=h.replace(/<p class="note">(Reading finished games|No finished games are loaded)[\s\S]*?<\/p>/,'');
+    if(window.claude)msg='<p class="note"><b>Hot, Cold and hit rates are off in this preview link.</b> They need finished-game box scores, and those load only in the installed app. Open Hitboard from your home screen (willwats.github.io/hitboard) to see them.</p>';
+    else if(lg==='nhl'||lg==='mlb')msg='';
+    else if(!n){
+      msg='<p class="note">'+(S.dlBusy?'<b>Reading finished games…</b> '+esc(S.dlMsg||'')+' Hot, Cold and hit rates appear when this finishes, usually within a minute.':'<b>No game logs yet for '+esc(lgName(lg))+'.</b> Hot, Cold and hit rates need them. <button class="linkbtn" data-act="dldeep">Read games now</button>')+'</p>';
+      try{var t=+localStorage.getItem('hb.deepAt2')||0;if(!S.dlBusy&&Date.now()-t>30*60000){localStorage.setItem('hb.deepAt2',String(Date.now()));setTimeout(function(){try{dlogSync(true)}catch(e){}},50)}}catch(e){}
+    }else msg='<p class="src" style="margin:0 0 8px">Form comes from '+n+' finished '+esc(lgName(lg))+' games this season.'+(S.dlBusy?' Reading more…':'')+'</p>';
+    var i=h.indexOf('</p>',h.indexOf('Tap a player for the full breakdown'));if(i>=0&&msg)h=h.slice(0,i+4)+msg+h.slice(i+4);
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    h=h.replace(/<div class="chips" role="group" aria-label="Filter">[\s\S]*?<\/div>/,'<div style="margin:2px 0 10px"><button class="btn" data-act="bdrawer" style="width:100%;text-align:left">Filter and sort: <b>'+BF_L[S.bf||'all']+'</b> · <b>'+BS_L[S.pbs||'trend']+'</b> ›</button></div>');
+    var lg=S.sport,cats=pbCats(lg),cat=cats.some(function(c){return c[0]===S.bc})?S.bc:cats[0][0],rows=[];
+    if(lg!=='nhl'&&lg!=='mlb'){try{rows=pbRows(lg,cat)}catch(e){rows=[]}}
+    var w=rows.filter(function(o){return o.c&&o.c.l5.n>=3}).length;
+    if(rows.length){
+      var line='<p class="src" style="margin:0 0 8px">Game logs match '+w+' of '+rows.length+' players on this stat.'+(S.bf==='hot'||S.bf==='cold'?' Hot needs the last 5 games 10% above the season average, Cold 10% below, with at least 3 games.':'')+'</p>';
+      var i=h.indexOf('</p>',h.indexOf('Tap a player for the full breakdown'));if(i>=0)h=h.slice(0,i+4)+line+h.slice(i+4);
+    }
+    if(S.bdr){
+      var opt=function(k,L,cur){return Object.keys(L).map(function(v){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(cur===v)+'" style="width:100%;text-align:left;margin:0 0 6px">'+L[v]+'</button>'}).join('')};
+      h+='<div class="scrim" data-act="bdrawer" style="z-index:50"></div><aside role="dialog" aria-label="Filter and sort" style="position:fixed;top:0;right:0;bottom:0;width:min(84vw,320px);background:var(--bg);border-left:1px solid var(--line);z-index:51;padding:16px;overflow:auto;box-shadow:-8px 0 24px rgba(0,0,0,.25)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Filter and sort</b><button class="btn" data-act="bdrawer">Done ✕</button></div><div class="src" style="margin:0 0 6px"><b>Show</b></div>'+opt('bf',BF_L,S.bf||'all')+'<div class="src" style="margin:14px 0 6px"><b>Sort by</b></div>'+opt('pbs',BS_L,S.pbs||'trend')+'</aside>';
+    }
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    h=h.replace('data-act="dldeep">Read games now','data-act="dlread" data-v="'+S.sport+'">Read games now');
+    if(!window.claude&&S.sport!=='nhl'&&S.sport!=='mlb'){
+      var n=Object.keys(S.dlog).filter(function(k){return S.dlog[k].lg===S.sport}).length;
+      var box=(S.dgMsg&&(!S.dgLg||S.dgLg===S.sport)?'<p class="src" style="margin:0 0 8px"><b>Game-log reader:</b> '+esc(S.dgMsg)+'</p>':'');
+      if(n<5&&!S.dgBusy&&!S.dgMsg)box+='';
+      var i=h.indexOf('</p>',h.indexOf('Game logs match'));if(i>=0)h=h.slice(0,i+4)+box+h.slice(i+4);
+      S.dgAutoM=S.dgAutoM||{};if(!S.dgAutoM[S.sport]&&n<5&&!S.dgBusy){S.dgAutoM[S.sport]=1;setTimeout(function(){try{dlRead(S.sport)}catch(e){}},400)}
+    }
+  }catch(e){}
+      return h;
+    }};
+  },
+  /* v181: no filter and sort panel. Just All, Hot and Cold (Cold is where the unders are) */
+  function(g){
+    if(S.bf==='over')S.bf='all';
+    S.pbs='trend';
+    S.bdr=false;
+    return {post:function(h){
+      try{
+    h=h.replace(/<div style="margin:2px 0 10px"><button class="btn" data-act="bdrawer"[\s\S]*?<\/button><\/div>/,'<div class="chips" role="group" aria-label="Show">'+[['all','All'],['hot','Hot · over'],['cold','Cold · under']].map(function(c){return '<button class="chip" data-act="set" data-k="bf" data-v="'+c[0]+'" aria-pressed="'+((S.bf||'all')===c[0])+'">'+c[1]+'</button>'}).join('')+'</div>');
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var lg=S.sport,c=pbCover(lg);
+    if(c){var i=h.indexOf('aria-label="Show"');if(i>=0){var j=h.indexOf('</div>',i);if(j>=0)h=h.slice(0,j+6)+c+h.slice(j+6)}}
+  }catch(e){}
+      return h;
+    }};
+  },
+  /* show progress on the board */
+  function(g){
+    return {post:function(h){
+      try{if(S.dtMsg){var i=h.indexOf('<b>Game-log reader:</b>');if(i>=0){var j=h.indexOf('</p>',i);h=h.slice(0,j)+'<br>'+esc(S.dtMsg)+h.slice(j)}else{var k=h.indexOf('aria-label="Show"');if(k>=0){var e=h.indexOf('</div>',k);if(e>=0)h=h.slice(0,e+6)+'<p class="src" style="margin:0 0 8px">'+esc(S.dtMsg)+'</p>'+h.slice(e+6)}}}}catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    var lg=S.sport,fb=lg==='nfl'||lg==='ncaafb';
+    return {post:function(h){
+      if(!fb)return h;
+      try{
+    var i=h.indexOf('aria-label="Stat"');
+    if(i>=0){
+      var j=h.indexOf('</div>',i);
+      var chip='<button class="chip" data-act="set" data-k="bc" data-v="atd" aria-pressed="'+(S.bc==='atd')+'">Anytime TD</button><button class="chip" data-act="set" data-k="bc" data-v="parl" aria-pressed="'+(S.bc==='parl')+'">Parlays</button>';
+      var grp=h.slice(i,j);
+      if(S.bc==='atd'||S.bc==='parl')grp=grp.replace(/aria-pressed="true"/g,'aria-pressed="false"');
+      var head=h.slice(0,i)+grp+chip+'</div>';
+      if(S.bc==='atd')return head+vAtd(lg)+foot();
+      if(S.bc==='parl')return head+vParl(lg)+foot();
+      return head+h.slice(j+6);
+    }
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
+    var e=h.indexOf('</div>',k)+6,rest=h.slice(e),m=/^(\s*<p class="src"[^>]*>[\s\S]*?<\/p>)+/.exec(rest);
+    if(!m)return h;
+    var seg=m[0].replace('<b>Game-log reader:</b> ','<b>Game-log reader:</b> <span data-rdmsg>').replace(/(<span data-rdmsg>[\s\S]*?)<\/p>/,'$1</span></p>');
+    h=h.slice(0,e)+'<details class="more" style="margin:6px 0 10px"><summary>About this list</summary>'+seg+'</details>'+rest.slice(m[0].length);
+  }catch(x){}
+      return h;
+    }};
+  },
+  /* v200: Best matchups view on the props board */
+  function(g){
+    var wasM=S.bf==='match';
+    if(wasM)S.bf='all';
+    var h;
+    return {fin:function(){
+      if(wasM)S.bf='match'
+    },post:function(h){
+      try{
+    if(S.bc==='atd')return h;
+    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
+    var e=h.indexOf('</div>',k);
+    h=h.slice(0,e)+'<button class="chip" data-act="set" data-k="bf" data-v="match" aria-pressed="'+(S.bf==='match')+'">Best matchups</button>'+h.slice(e);
+    if(S.bf==='match'){h=h.replace(/aria-pressed="true"([^>]*>(?:All|Hot · over|Cold · under)<)/g,'aria-pressed="false"$1');
+      var lg=S.sport,rows=[];
+      try{pbRows(lg,bcOf293(lg)).forEach(function(o){
+        var M=pbMatch(lg,o);if(!M||M.sum<15)return;
+        rows.push({o:o,M:M,s:M.sum});
+      })}catch(x){}
+      rows.sort(function(a,b){return b.s-a.s});
+      var seen={},L=[];rows.forEach(function(r){var n=normName(r.o.r.n);if(seen[n]||L.length>=40)return;seen[n]=1;L.push(r)});
+      var a=h.indexOf('</details>',k),b=h.indexOf('<p class="foot">');
+      if(a<0){var cs=h.indexOf('<div class="card"',k);a=cs>0?cs-10:-1}
+      if(a>0&&b>a){
+        var body='<p class="src" style="margin:4px 0 8px">Players whose matchup grades B or better. The matchup grade comes from how the opponent’s defense ranks against this stat and how the player has done in past games against similar defenses. Best first. “Soft defense” means that team gives up more of this stat than most teams do.</p>'+(L.length?L.map(function(r){var c=pbCard(r.o),i=c.indexOf('</b>');return i>=0?c.slice(0,i+4)+' <span class="src">Matchup</span> '+grPill(r.M.letter,r.M.dir)+c.slice(i+4):c}).join(''):'<div class="card empty">No matchups graded B or better on this stat right now.</div>');
+        h=h.slice(0,a+10)+body+h.slice(b);
+      }
+    }
+  }catch(x){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var lg=S.sport;
+    if(!(S.bf==='hot'||S.bf==='cold'||S.bf==='match')||S.bc==='atd'||!DL_LG[lg]||window.claude)return h;
+    var n=Object.keys(S.dlog).filter(function(k){return S.dlog[k].lg===lg}).length,rows=[];
+    try{rows=pbRows(lg,bcOf293(lg))}catch(e){}
+    var withLog=rows.filter(function(o){return o.c}).length;
+    var thin=n<12||!rows.length||withLog<rows.length*.6;
+    if(thin)loadPrev(lg);
+    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
+    var e=h.indexOf('</div>',k)+6;
+    var busy=S.dgBusy||S.dtBusy;
+    var card='<div class="card" style="padding:10px 12px;margin:6px 0 10px"><b>Previous games</b> <span class="src">'+n+' games read for '+esc(lgName(lg))+' · '+withLog+' of '+rows.length+' players have a history</span>'+
+      '<div class="src" style="margin-top:4px">Hot, Cold and Best matchups are built from each player’s past games. '+(busy?'Reading more now…':thin?'Not enough yet, so the app is loading them.':'')+'</div>'+
+      '<div class="src" style="margin-top:4px" data-rdmsg>'+esc(S.dgMsg||'')+(S.dtMsg?'<br>'+esc(S.dtMsg):'')+'</div>'+
+      '<div style="margin-top:6px"><button class="btn" data-act="dlread" data-v="'+esc(lg)+'">Load previous games now</button></div></div>';
+    if(!thin&&!busy)card='';
+    h=h.slice(0,e)+card+h.slice(e);
+  }catch(x){}
+      return h;
+    }};
+  },
+  function(g){
+    var wasG=S.bf==='grade';
+    if(wasG)S.bf='all';
+    var h;
+    return {fin:function(){
+      if(wasG)S.bf='grade'
+    },post:function(h){
+      try{
+    if(S.bc==='atd'||S.bc==='parl')return h;
+    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
+    var e=h.indexOf('</div>',k);
+    h=h.slice(0,e)+'<button class="chip" data-act="set" data-k="bf" data-v="grade" aria-pressed="'+(S.bf==='grade')+'">B or better</button>'+h.slice(e);
+    if(S.bf!=='grade')return h;
+    h=h.replace(/aria-pressed="true"([^>]*>(?:All|Hot · over|Cold · under|Best matchups)<)/g,'aria-pressed="false"$1');
+    var lg=S.sport,rows=[];
+    try{pbRows(lg,bcOf293(lg)).forEach(function(o){var G=gradeBest(lg,o.cat,o.r,o);if(G&&rcOk292(G.letter))rows.push({o:o,G:G})})}catch(x){}
+    rows.sort(function(a,b){return b.G.sum-a.G.sum});
+    var seen={},L=[],more=0;rows.forEach(function(r){var n=normName(r.o.r.n);if(seen[n])return;seen[n]=1;if(L.length>=(S.bgn||40)){more++;return}L.push(r)});
+    var a=h.indexOf('</details>',k),b=h.indexOf('<p class="foot">');
+    if(a<0){var cs=h.indexOf('<div class="card"',k);a=cs>0?cs-10:-1}
+    if(a>0&&b>a){
+      var body='<p class="src" style="margin:4px 0 8px">Every player graded B- or better on the side the app likes (Over or Under), best first. The grade weighs the projection, the opponent’s defense, past games when loaded, health and weather. Tap a player for the full breakdown.</p>'+(L.length?L.map(function(r){return pbCard(r.o)}).join('')+(more?'<button class="btn" style="width:100%;margin:4px 0 10px" data-act="set" data-k="bgn" data-v="'+((S.bgn||40)+40)+'">Show more ('+more+' left)</button>':''):'<div class="card empty">No B- or better players for this stat yet.</div>');
+      h=h.slice(0,a+10)+body+h.slice(b);
+    }
+  }catch(x){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    h=h.replace('Hot · over<','Hot<').replace('Cold · under<','Cold<');
+    var lab={Sport:'Sport',Stat:'Stat',Show:'View'};
+    h=h.replace(/<div class="chips" role="group" aria-label="(Sport|Stat|Show)">/g,function(m,k){return '<div class="ctl-l">'+lab[k]+'</div>'+m});
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{h=h.replace(/(data-k="bc" data-v="parl"[^>]*>)Parlays</,'$1Angles<')}catch(e){}
+      return h
+    }};
+  },
+  function(g){
+    var isK=S.sport==='nfl'&&S.bc==='kick',sv=S.bc;
+    if(isK)S.bc='pass';
+    var h;
+    return {fin:function(){
+      S.bc=sv
+    },post:function(h){
+      if(S.sport!=='nfl')return h;
+      try{
+    var a=h.indexOf('aria-label="Stat">');if(a<0)return h;var end=h.indexOf('</div>',a);if(end<0)return h;
+    var grp=h.slice(a,end);if(isK)grp=grp.replace(/aria-pressed="true"/g,'aria-pressed="false"');
+    var chip='<button class="chip" data-act="set" data-k="bc" data-v="kick" aria-pressed="'+isK+'">Kickers</button>',pi=grp.indexOf('<button class="chip" data-act="set" data-k="bc" data-v="parl"');
+    grp=pi>=0?grp.slice(0,pi)+chip+grp.slice(pi):grp+chip;
+    h=h.slice(0,a)+grp+h.slice(end);
+    if(isK){var e2=h.indexOf('</div>',h.indexOf('aria-label="Stat">'))+6;h=h.slice(0,e2)+kickTab270()+foot()}
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    var isI=S.sport==='nfl'&&S.bc==='int',sv=S.bc;
+    if(isI)S.bc='pass';
+    var h;
+    return {fin:function(){
+      S.bc=sv
+    },post:function(h){
+      if(S.sport!=='nfl')return h;
+      try{
+    var a=h.indexOf('aria-label="Stat">');if(a<0)return h;var end=h.indexOf('</div>',a);if(end<0)return h;
+    var grp=h.slice(a,end);if(isI)grp=grp.replace(/aria-pressed="true"/g,'aria-pressed="false"');
+    var chip='<button class="chip" data-act="set" data-k="bc" data-v="int" aria-pressed="'+isI+'">Interceptions</button>',pi=grp.indexOf('<button class="chip" data-act="set" data-k="bc" data-v="parl"');
+    grp=pi>=0?grp.slice(0,pi)+chip+grp.slice(pi):grp+chip;
+    h=h.slice(0,a)+grp+h.slice(end);
+    if(isI){var e2=h.indexOf('</div>',h.indexOf('aria-label="Stat">'))+6;h=h.slice(0,e2)+intTab271()+foot()}
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      if(S.bf!=='match')return h;
+      try{
+      h=h.replace('Players whose matchup grades B or better. The matchup grade comes from how the opponent’s defense ranks against this stat and how the player has done in past games against similar defenses.',
+        'Players whose matchup grades B or better. Each card has two grades. The big letter is Hitboard’s overall grade for the prop, with the side it favors (Over or Under) under it; it weighs the hit rate on the line, recent form, the matchup, injuries and more. The Matchup tag grades only the matchup: how the opponent’s defense ranks against this stat and how the player has done against similar defenses.');
+      var parts=h.split('<div class="card pc"');
+      for(var i=1;i<parts.length;i++){
+        var c=parts[i],re=/<b>([A-F][+-]?)<\/b> <span class="src">Matchup<\/span> <span class="hrpill[^"]*"[^>]*>([A-F][+-]?)\s*(Over|Under)?<\/span>(<small>(Over|Under)<\/small>)?/i,m=re.exec(c);
+        if(!m)continue;
+        var ov=m[5]||'',md=m[3]||'',tag='Matchup '+m[2]+(md?' · leans '+md:'')+(ov&&md&&ov.toLowerCase()!==md.toLowerCase()?' (overall grade leans '+ov+')':'');
+        c=c.replace(m[0],'<b>'+m[1]+'</b>'+(m[4]||''));
+        var t=c.indexOf('<div class="pc-tags">');
+        if(t>=0){var e=c.indexOf('</div>',t);c=c.slice(0,e)+'<span class="pc-tag">'+esc(tag)+'</span>'+c.slice(e)}
+        else{var s2=c.indexOf('<div class="pc-sub">');if(s2>=0){var e2=c.indexOf('</div>',s2)+6;c=c.slice(0,e2)+'<div class="pc-tags"><span class="pc-tag">'+esc(tag)+'</span></div>'+c.slice(e2)}}
+        parts[i]=c;
+      }
+      h=parts.join('<div class="card pc"');
+    }catch(e){}
+      return h;
+    }};
+  },
+  /* ---------- Props: fewer chips ---------- */
+  function(g){
+    if(S.bf==='hot'||S.bf==='cold')S.bf='all';
+    return {post:function(h){
+      try{
+      h=h.replace(/<button class="chip" data-act="set" data-k="bf" data-v="(hot|cold|over)"[^>]*>[\s\S]*?<\/button>/g,'');
+      var ex=[],more=/^(parl|kick|int)$/.test(S.bc||'')||S.bmore==='1';
+      h=h.replace(/<button class="chip" data-act="set" data-k="bc" data-v="(parl|kick|int)"[^>]*>[\s\S]*?<\/button>/g,function(x){ex.push(x);return ''});
+      if(ex.length){
+        var k=h.indexOf('aria-label="Stat"'),e=k>=0?h.indexOf('</div>',k):-1;
+        if(e>0){
+          var btn='<button class="chip" data-act="set" data-k="bmore" data-v="'+(more?'':'1')+'" aria-pressed="'+more+'">More '+(more?'▴':'▾')+'</button>';
+          h=h.slice(0,e)+btn+'</div>'+(more?'<div class="chips" role="group" aria-label="More stats">'+ex.join('')+'</div>':'')+h.slice(e+6);
+        }
+      }
+    }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    if(S.bc==='parl')S.bc=null;
+    return {post:function(h){
+      try{
+      h=h.replace(/<button class="chip" data-act="set" data-k="bc" data-v="parl"[^>]*>[\s\S]*?<\/button>/g,'');
+      if(S.bf==='grade'){var k=h.indexOf('Every player graded B- or better');if(k>=0){var s0=h.lastIndexOf('<p',k);h=h.slice(0,s0)+recLine298(propRec298(S.sport),'Hitboard’s prop picks')+h.slice(s0)}}
+    }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    if(S.bf==='grade')S.bf='match';
+    return {post:function(h){
+      try{h=h.replace(/<button class="chip" data-act="set" data-k="bf" data-v="grade"[^>]*>[\s\S]*?<\/button>/g,'')}catch(e){}
+      return h;
+    }};
+  },
+  /* the switch on the three main screens */
+  function(g){
+    return {post:function(h){
+      try{var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+ddSw370()+h.slice(i+5):h}catch(e){return h}
+    }};
+  }
+];
+function vBoard(){
+  var t=this,a=arguments,S=(vBoard__steps||[]),P=new Array(S.length),i,j;
+  for(i=S.length-1;i>=0;i--)P[i]=S[i].apply(t,a);
+  try{
+    var h=vBoard__base.apply(t,a);
+    for(i=0;i<S.length;i++){var f=P[i].fin;if(f){P[i].fin=null;f()}h=P[i].post(h)}
+    return h;
+  }finally{for(j=0;j<P.length;j++)if(P[j]&&P[j].fin){var f2=P[j].fin;P[j].fin=null;f2()}}
 }
 function pbSheet(s){
   var lg=s.lg,c=null;
@@ -10974,44 +11299,13 @@ S.tab='picks2';try{render()}catch(e){}
 
 /* v170: say why Hot and Cold are missing, and read game logs when they are not there */
 var vBoard127=vBoard;
-vBoard=function(){
-  var h=vBoard127();
-  try{
-    var lg=S.sport,n=Object.keys(S.dlog).filter(function(k){return S.dlog[k].lg===lg}).length,msg='';
-    h=h.replace(/<p class="note">(Reading finished games|No finished games are loaded)[\s\S]*?<\/p>/,'');
-    if(window.claude)msg='<p class="note"><b>Hot, Cold and hit rates are off in this preview link.</b> They need finished-game box scores, and those load only in the installed app. Open Hitboard from your home screen (willwats.github.io/hitboard) to see them.</p>';
-    else if(lg==='nhl'||lg==='mlb')msg='';
-    else if(!n){
-      msg='<p class="note">'+(S.dlBusy?'<b>Reading finished games…</b> '+esc(S.dlMsg||'')+' Hot, Cold and hit rates appear when this finishes, usually within a minute.':'<b>No game logs yet for '+esc(lgName(lg))+'.</b> Hot, Cold and hit rates need them. <button class="linkbtn" data-act="dldeep">Read games now</button>')+'</p>';
-      try{var t=+localStorage.getItem('hb.deepAt2')||0;if(!S.dlBusy&&Date.now()-t>30*60000){localStorage.setItem('hb.deepAt2',String(Date.now()));setTimeout(function(){try{dlogSync(true)}catch(e){}},50)}}catch(e){}
-    }else msg='<p class="src" style="margin:0 0 8px">Form comes from '+n+' finished '+esc(lgName(lg))+' games this season.'+(S.dlBusy?' Reading more…':'')+'</p>';
-    var i=h.indexOf('</p>',h.indexOf('Tap a player for the full breakdown'));if(i>=0&&msg)h=h.slice(0,i+4)+msg+h.slice(i+4);
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 
 /* v171: filter and sort live together in a side panel; the board says how many players have game logs */
 S.bdr=false;
 var BF_L={all:'All',hot:'Hot',cold:'Cold',over:'70%+ over'},BS_L={trend:'Trending',hit:'Hit rate',proj:'Projection'};
 var vBoard128=vBoard;
-vBoard=function(){
-  var h=vBoard128();
-  try{
-    h=h.replace(/<div class="chips" role="group" aria-label="Filter">[\s\S]*?<\/div>/,'<div style="margin:2px 0 10px"><button class="btn" data-act="bdrawer" style="width:100%;text-align:left">Filter and sort: <b>'+BF_L[S.bf||'all']+'</b> · <b>'+BS_L[S.pbs||'trend']+'</b> ›</button></div>');
-    var lg=S.sport,cats=pbCats(lg),cat=cats.some(function(c){return c[0]===S.bc})?S.bc:cats[0][0],rows=[];
-    if(lg!=='nhl'&&lg!=='mlb'){try{rows=pbRows(lg,cat)}catch(e){rows=[]}}
-    var w=rows.filter(function(o){return o.c&&o.c.l5.n>=3}).length;
-    if(rows.length){
-      var line='<p class="src" style="margin:0 0 8px">Game logs match '+w+' of '+rows.length+' players on this stat.'+(S.bf==='hot'||S.bf==='cold'?' Hot needs the last 5 games 10% above the season average, Cold 10% below, with at least 3 games.':'')+'</p>';
-      var i=h.indexOf('</p>',h.indexOf('Tap a player for the full breakdown'));if(i>=0)h=h.slice(0,i+4)+line+h.slice(i+4);
-    }
-    if(S.bdr){
-      var opt=function(k,L,cur){return Object.keys(L).map(function(v){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(cur===v)+'" style="width:100%;text-align:left;margin:0 0 6px">'+L[v]+'</button>'}).join('')};
-      h+='<div class="scrim" data-act="bdrawer" style="z-index:50"></div><aside role="dialog" aria-label="Filter and sort" style="position:fixed;top:0;right:0;bottom:0;width:min(84vw,320px);background:var(--bg);border-left:1px solid var(--line);z-index:51;padding:16px;overflow:auto;box-shadow:-8px 0 24px rgba(0,0,0,.25)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>Filter and sort</b><button class="btn" data-act="bdrawer">Done ✕</button></div><div class="src" style="margin:0 0 6px"><b>Show</b></div>'+opt('bf',BF_L,S.bf||'all')+'<div class="src" style="margin:14px 0 6px"><b>Sort by</b></div>'+opt('pbs',BS_L,S.pbs||'trend')+'</aside>';
-    }
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 document.addEventListener('click',function(e){
   var el=e.target&&e.target.closest?e.target.closest('[data-act="bdrawer"]'):null;if(!el)return;
   e.stopImmediatePropagation();e.preventDefault();S.bdr=!S.bdr;render();
@@ -11061,20 +11355,7 @@ function dlRead(lg){
   }).catch(function(e){say('Stopped: '+String(e&&e.message||e).slice(0,80))}).then(function(){S.dgBusy=false;doneRender();var q=S.dgQ&&Object.keys(S.dgQ)[0];if(q){delete S.dgQ[q];setTimeout(function(){try{dlRead(q)}catch(e){}},500)}if(S['dgMore_'+lg]&&(S.dgRep=(S.dgRep||0)+1)<=10)setTimeout(function(){try{dlRead(lg)}catch(e){}},3000)});
 }
 var vBoard129=vBoard;
-vBoard=function(){
-  var h=vBoard129();
-  try{
-    h=h.replace('data-act="dldeep">Read games now','data-act="dlread" data-v="'+S.sport+'">Read games now');
-    if(!window.claude&&S.sport!=='nhl'&&S.sport!=='mlb'){
-      var n=Object.keys(S.dlog).filter(function(k){return S.dlog[k].lg===S.sport}).length;
-      var box=(S.dgMsg&&(!S.dgLg||S.dgLg===S.sport)?'<p class="src" style="margin:0 0 8px"><b>Game-log reader:</b> '+esc(S.dgMsg)+'</p>':'');
-      if(n<5&&!S.dgBusy&&!S.dgMsg)box+='';
-      var i=h.indexOf('</p>',h.indexOf('Game logs match'));if(i>=0)h=h.slice(0,i+4)+box+h.slice(i+4);
-      S.dgAutoM=S.dgAutoM||{};if(!S.dgAutoM[S.sport]&&n<5&&!S.dgBusy){S.dgAutoM[S.sport]=1;setTimeout(function(){try{dlRead(S.sport)}catch(e){}},400)}
-    }
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 document.addEventListener('click',function(e){
   var el=e.target&&e.target.closest?e.target.closest('[data-act="dlread"]'):null;if(!el)return;
   e.stopImmediatePropagation();e.preventDefault();dlRead(el.dataset.v||S.sport);
@@ -11122,7 +11403,9 @@ function angGrade(){
   if(ch)angSave();
 }
 function angRows(arr,keyFn){return grpRows(arr,keyFn,1,function(){return .524})}
-function vResults(){
+/* merged vResults (2.0): the base, then 12 steps that used to be separate layers, in the order they ran.
+   Each step runs its "before" part first (outermost first, as the layers did), then its post part changes the finished page. */
+function vResults__base(){
   try{angRecord();angGrade()}catch(e){}
   var h='<h2>Results</h2><p class="src" style="margin:0 0 8px">Every player angle and game pick the app shows is saved and graded on the final box score or score. This shows which kinds of suggestion actually hit.</p>';
   var G=ANG.filter(function(x){return x.res==='W'||x.res==='L'}),W=G.filter(function(x){return x.res==='W'}).length,O=ANG.filter(function(x){return !x.res}).length;
@@ -11149,6 +11432,186 @@ function vResults(){
   }
   h+='<div class="actions" style="margin-top:10px"><button class="btn" data-act="set" data-k="tab" data-v="record">Full record by sport</button></div>';
   return h+foot();
+}
+var vResults__steps=[
+  /* Results: by grade */
+  function(g){
+    return {post:function(h){
+      try{
+    var A=ANG.filter(function(x){return x.gr}),L=S.log.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')});
+    var t='<h3>Hit rate by grade</h3><p class="src" style="margin:0 0 8px">If the grades work, A picks should hit more often than B, and B more than C. Needs about 20 graded picks in a row to mean anything.</p>';
+    t+=grpTable('Player props',angRows(A,function(x){return grBand(x.gr)}).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even');
+    t+=grpTable('Game picks',grpRows(L,function(x){return grBand(x.gr)},1,function(x){return .524}).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even');
+    if(!A.length&&!L.length)t+='<div class="card empty">Grades are saved from now on. Results show up here after the games finish.</div>';
+    var i=h.indexOf('<h3>Player angles</h3>');h=i>=0?h.slice(0,i)+t+h.slice(i):h+t;
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    try{gbRun()}catch(e){}
+    return {post:function(h){
+      try{
+    var i=h.indexOf('<h3>Hit rate by grade</h3>');
+    if(i>=0){
+      var j=h.indexOf('<p class="src"',i),k=h.indexOf('</p>',j);
+      var A=ANG.filter(function(x){return x.gr}).concat(S.auto.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')})),L=S.log.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')});
+      var key=function(x){return grBand(x.gr)+(x.grb?' (past, rebuilt)':'')};
+      var tbl=grpTable('Player props',angRows(A,key).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even')+grpTable('Game picks',grpRows(L,key,1,function(){return .524}).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even');
+      var end=h.indexOf('<h3>Player angles</h3>');
+      if(end<0)end=h.length;
+      h=h.slice(0,k+4)+tbl+'<p class="src">Rows marked "past, rebuilt" were graded after the fact from what the app still had: the model’s chance, the price, the writers’ view, and each team’s or player’s results from before that game. Injuries and weather were not saved back then, so rebuilt grades use fewer factors than new ones.</p>'+h.slice(end);
+    }
+  }catch(e){}
+      return h;
+    }};
+  },
+  /* Results: anytime touchdown record */
+  function(g){
+    return {post:function(h){
+      try{
+    var D=ATD.filter(function(x){return x.res==='W'||x.res==='L'});
+    var t='<h3>Anytime touchdown predictions</h3>';
+    if(!D.length)t+='<div class="card empty">'+(ATD.length?ATD.length+' touchdown picks are waiting for their games to finish.':'Touchdown estimates are saved from now on and graded when the game ends.')+'</div>';
+    else{
+      var B=[['50% or more',function(p){return p>=.5}],['35% to 50%',function(p){return p>=.35&&p<.5}],['20% to 35%',function(p){return p>=.2&&p<.35}],['Under 20%',function(p){return p<.2}]];
+      t+='<div class="tblwrap"><table><thead><tr><th>Predicted chance</th><th>Picks</th><th>Predicted</th><th>Scored</th></tr></thead><tbody>'+B.map(function(b){var E=D.filter(function(x){return b[1](x.p)});if(!E.length)return '';var w=E.filter(function(x){return x.res==='W'}).length,ap=E.reduce(function(s,x){return s+x.p},0)/E.length;return '<tr><td>'+b[0]+'</td><td>'+E.length+'</td><td>'+Math.round(ap*100)+'%</td><td>'+Math.round(100*w/E.length)+'%</td></tr>'}).join('')+'</tbody></table></div><p class="src">If the model is right, the “Scored” column should land near “Predicted”. It needs a few dozen picks per row to mean much.</p>';
+    }
+    var i=h.indexOf('<h3>Game picks</h3>');h=i>=0?h.slice(0,i)+t+h.slice(i):h+t;
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    try{expSnap()}catch(e){}
+    return {post:function(old){
+      var j=old.lastIndexOf('<p class="foot">'),body=j>0?old:old,foot=j>0?old.slice(j):'';
+      body=j>0?old.slice(0,j):old;
+      body=body.replace(/^\s*<h2>Results<\/h2>/,'');
+      var G={},TL={ml:'Winner',sp:'Spread',tot:'Total'};
+      var get=function(id,lg,st){return G[id]||(G[id]={gid:id,lg:lg,st:st||0,app:[],ex:null,score:'',game:''})};
+      S.log.forEach(function(x){if(!x.gid||(x.t!=='ml'&&x.t!=='sp'&&x.t!=='tot'))return;var o=get(x.gid,x.lg,x.st);o.app.push(x);if(x.score)o.score=x.score;if(!o.game)o.game=x.game||''});
+      S.xlog.forEach(function(x){var o=get(x.gid,x.lg,x.st);o.ex=x;if(x.score)o.score=x.score;o.game=x.na+' @ '+x.nh});
+      var L=Object.keys(G).map(function(k){return G[k]}),done=L.filter(function(o){return o.app.some(function(x){return x.res})||(o.ex&&o.ex.res)}),wait=L.length-done.length;
+      var sf=S.rsl||'all',lgs=['all','nfl','ncaafb','nba','ncaamb','nhl','mlb'];
+      var D=done.filter(function(o){return sf==='all'||o.lg===sf}).sort(function(a,b){return b.st-a.st});
+      var ap={W:0,L:0},ew={W:0,L:0},ec={W:0,L:0};
+      D.forEach(function(o){o.app.forEach(function(x){if(x.res==='W'||x.res==='L')ap[x.res]++});if(o.ex&&o.ex.res){var r=o.ex.res;if(r.w==='W'||r.w==='L')ew[r.w]++;if(r.c==='W'||r.c==='L')ec[r.c]++}});
+      var rt=function(c){var n=c.W+c.L;return c.W+'-'+c.L+(n?' ('+Math.round(c.W/n*100)+'%)':'')};
+      var h='<h2>Results</h2><p class="src" style="margin:0 0 8px">Each finished game with the app’s picks and the expert picks side by side. Every game keeps its picks and grades; only the Best bets are scored as hits or misses (the full record is under Track record).</p>';
+      h+='<div class="facts"><span>Best bets <b>'+rec409Rt()+'</b></span><span>Experts: winner <b>'+rt(ew)+'</b></span><span>Experts: cover <b>'+rt(ec)+'</b></span></div>';
+      if(lgs.length>2)h+='<div class="chips" role="group" aria-label="Sport" style="margin:8px 0">'+lgs.map(function(l){return '<button class="chip" data-act="set" data-k="rsl" data-v="'+l+'" aria-pressed="'+(sf===l)+'">'+(l==='all'?'All':esc(lgName(l)))+'</button>'}).join('')+'</div>';
+      if(!D.length)h+='<p class="src" style="margin:0 0 6px">No finished '+(sf==='all'?'':esc(lgName(sf))+' ')+'games with saved picks yet. The app saves its picks before a game starts and grades them on the final score, so this fills in as games finish.</p>';
+      h+='<h3>By game</h3><div class="chips" role="group" aria-label="Group by grade" style="margin:4px 0 6px"><span class="src" style="align-self:center;margin-right:4px">Group by grade</span>'+[['day','None'],['ex','Expert'],['hb','Hitboard']].map(function(c){return '<button class="chip" data-act="set" data-k="rgb" data-v="'+c[0]+'" aria-pressed="'+((S.rgb||'day')===c[0])+'">'+c[1]+'</button>'}).join('')+'</div>';
+      if(!D.length)h+='<div class="card empty">No finished games with saved picks yet. '+(wait?wait+' game'+(wait===1?' is':'s are')+' waiting to finish. ':'')+'Expert picks are saved from now on for NFL and college football, and graded when each game ends.</div>';
+  else{
+    var lastDay='',rgb=S.rgb||'day',bestL=function(o){var b=null;['sp','ml','tot'].forEach(function(t){var l=S.glog[o.gid]&&S.glog[o.gid][t];if(l&&(!b||gradeRank(l)>gradeRank(b)))b=l});return b};
+    var DD=D.slice(0,60);
+    if(rgb!=='day')DD.sort(function(a,b){var la=rgb==='hb'?bestL(a):(a.ex&&a.ex.eg),lb=rgb==='hb'?bestL(b):(b.ex&&b.ex.eg);return (lb?gradeRank(lb):-99)-(la?gradeRank(la):-99)||b.st-a.st});
+    var _labf=function(o){return rgb==='day'?new Date(o.st).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'}):(function(){var l=rgb==='hb'?bestL(o):(o.ex&&o.ex.eg);return l?'Grade '+bandOf(l):'No grade saved'})()},_cnt={};DD.forEach(function(o){var d=_labf(o);_cnt[d]=(_cnt[d]||0)+1});
+    DD.forEach(function(o){
+      var day=_labf(o);
+      if(day!==lastDay){h+=bandHd(day,_cnt[day]);lastDay=day}
+      var apps=o.app.slice().sort(function(a,b){return ['ml','sp','tot'].indexOf(a.t)-['ml','sp','tot'].indexOf(b.t)}).map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">'+TL[x.t]+': '+esc(x.pick||'')+'</span><span>'+((S.glog[o.gid]&&S.glog[o.gid][x.t])?grPill(S.glog[o.gid][x.t])+' ':'')+rec409Badge(o.gid,x)+'</span></div>'}).join('');
+      var ex='';
+      if(o.ex){var e=o.ex,nm=function(s){return s==='a'?e.na:e.nh};
+        ex='<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">Winner: '+(e.win?esc(nm(e.win)):'no pick')+'</span>'+rsBadge(e.res&&e.res.w)+'</div>'+
+           '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">Cover: '+(e.cov?esc(nm(e.cov))+' ('+esc(e.ln)+')':'split')+'</span>'+(e.cov?'<span>'+(e.eg?grPill(e.eg)+' ':'')+rsBadge(e.res&&e.res.c)+'</span>':'<span class="src">no pick</span>')+'</div>';
+      }
+      h+='<div class="card" style="padding:10px 12px;margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>'+esc(o.game)+'</b><span class="src">'+esc(lgName(o.lg))+'</span></div>'+
+        (o.score?'<div class="src" style="margin-top:2px">Final: '+esc(o.score)+'</div>':'')+
+        '<div style="margin-top:8px"><div class="src"><b>App’s picks</b></div>'+(apps||'<div class="src" style="margin-top:3px">No app pick was saved for this game.</div>')+'</div>'+
+        '<div style="margin-top:8px"><div class="src"><b>Expert picks</b></div>'+(ex||'<div class="src" style="margin-top:3px">No expert pick was saved for this game.</div>')+'</div></div>';
+    });
+    if(wait)h+='<p class="src">'+wait+' more game'+(wait===1?' is':'s are')+' waiting to finish.</p>';
+  }
+      h+='<details style="margin:14px 0"><summary><b>What kinds of picks have hit</b> (angles, bet types, by sport)</summary>'+body+'</details>';
+      return h+foot;
+    }};
+  },
+  /* feedSheet step moved into the merged feedSheet */
+  function(g){
+    return {post:function(h){
+      try{
+    var rows=['nfl','ncaafb'].map(function(lg){var f=lrnFit(lg),all=Object.keys(S.lrn).filter(function(k){return S.lrn[k].lg===lg}).length;
+      var nm=lg==='nfl'?'NFL':'College football';
+      if(f.n<8)return '<li><b>'+nm+':</b> '+all+' games recorded, '+f.n+' finished. Needs 8 to start fitting and 30 to show a lean.</li>';
+      return '<li><b>'+nm+':</b> '+f.n+' finished games. Winner hit rate: app numbers '+Math.round(f.acc0*100)+'%, re-weighted '+Math.round(f.acc1*100)+'% (in-sample). '+(f.ok?'Lean is shown in game windows.':'Lean shows at 30 games.')+'</li>'}).join('');
+    var other=['nba','nhl','ncaamb','mlb'].reduce(function(s,lg){return s+Object.keys(S.lrn).filter(function(k){return S.lrn[k].lg===lg}).length},0);
+    var card='<h3>Learning model</h3><div class="card" style="padding:12px"><p class="src" style="margin:0 0 6px">Before each game the app saves its margin, the market line, both teams’ injury burden and the expert lean. After the final it records the result and re-fits how much weight each one deserves.</p><ul class="pts" style="margin:0">'+rows+'<li><b>Other sports:</b> '+other+' games recorded quietly for later; not shown yet.</li></ul></div>';
+    var k=h.indexOf('<details style="margin:14px 0">');return k>=0?h.slice(0,k)+card+h.slice(k):h+card;
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var sf=S.rsl||'all',c=trkCard(sf)+calCard(sf);
+    var k=h.indexOf('<h3>Learning model</h3>');if(k<0)k=h.indexOf('<details style="margin:14px 0">');
+    return k>=0?h.slice(0,k)+c+h.slice(k):h+c;
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      var c='';
+      try{c=learnCard262()}catch(e){c=''}
+      var i=h.indexOf('</h2>');
+      return i>=0?h.slice(0,i+5)+c+h.slice(i+5):c+h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{var i=h.indexOf('<p class="foot">');var c=fxCheck327();return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{var c=wx383Card()+cl383Card();var i=h.indexOf('<p class="foot">');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(h.indexOf('Do the grades work?')>=0)return h;
+      var t=calibHtml373(),i=h.indexOf('<h2>Results</h2>');
+      if(i>=0)h=h.slice(0,i+16)+t+h.slice(i+16);else h=t+h;
+    }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(h.indexOf('Do the experts help?')>=0)return h;
+      var t=expHtml378(),i=h.indexOf('Do the grades work?'),j=i>=0?h.indexOf('</p>',i):-1;
+      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
+      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
+    }catch(e){}
+      return h;
+    }};
+  },
+  /* feedSheet step moved into merged block 2 */
+  function(g){
+    return {post:function(h){
+      try{
+      if(h.indexOf('Does how they move the ball help?')>=0)return h;
+      var t=mvResHtml378(),i=h.indexOf('Do the experts help?'),j=i>=0?h.indexOf('</p>',i):-1;
+      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
+      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
+    }catch(e){}
+      return h;
+    }};
+  }
+];
+function vResults(){
+  var t=this,a=arguments,S=(vResults__steps||[]),P=new Array(S.length),i,j;
+  for(i=S.length-1;i>=0;i--)P[i]=S[i].apply(t,a);
+  try{
+    var h=vResults__base.apply(t,a);
+    for(i=0;i<S.length;i++){var f=P[i].fin;if(f){P[i].fin=null;f()}h=P[i].post(h)}
+    return h;
+  }finally{for(j=0;j<P.length;j++)if(P[j]&&P[j].fin){var f2=P[j].fin;P[j].fin=null;f2()}}
 }
 TABS=TABS.map(function(t){return t[0]==='injuries'?['results','Results','<path d="M4 19V9M10 19V5M16 19v-7M22 19H2M4 6l5 3 5-5 6 4"/>']:t});
 NAVG.results=['results','record'];delete NAVG.injuries;
@@ -11280,14 +11743,7 @@ try{render()}catch(e){}
 
 /* v181: no filter and sort panel. Just All, Hot and Cold (Cold is where the unders are) */
 var vBoard136=vBoard;
-vBoard=function(){
-  if(S.bf==='over')S.bf='all';S.pbs='trend';S.bdr=false;
-  var h=vBoard136();
-  try{
-    h=h.replace(/<div style="margin:2px 0 10px"><button class="btn" data-act="bdrawer"[\s\S]*?<\/button><\/div>/,'<div class="chips" role="group" aria-label="Show">'+[['all','All'],['hot','Hot · over'],['cold','Cold · under']].map(function(c){return '<button class="chip" data-act="set" data-k="bf" data-v="'+c[0]+'" aria-pressed="'+((S.bf||'all')===c[0])+'">'+c[1]+'</button>'}).join('')+'</div>');
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v182: report-card grades (A+ to F) for game picks and props. Replaces the edge number. */
@@ -11461,18 +11917,7 @@ angRecord=function(){
 setTimeout(function(){try{grStamp()}catch(e){}},26000);setInterval(function(){try{grStamp()}catch(e){}},10*60*1000);
 /* Results: by grade */
 var vResults137=vResults;
-vResults=function(){
-  var h=vResults137();
-  try{
-    var A=ANG.filter(function(x){return x.gr}),L=S.log.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')});
-    var t='<h3>Hit rate by grade</h3><p class="src" style="margin:0 0 8px">If the grades work, A picks should hit more often than B, and B more than C. Needs about 20 graded picks in a row to mean anything.</p>';
-    t+=grpTable('Player props',angRows(A,function(x){return grBand(x.gr)}).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even');
-    t+=grpTable('Game picks',grpRows(L,function(x){return grBand(x.gr)},1,function(x){return .524}).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even');
-    if(!A.length&&!L.length)t+='<div class="card empty">Grades are saved from now on. Results show up here after the games finish.</div>';
-    var i=h.indexOf('<h3>Player angles</h3>');h=i>=0?h.slice(0,i)+t+h.slice(i):h+t;
-  }catch(e){}
-  return h;
-};
+/* vResults step moved into the merged vResults */
 try{render()}catch(e){}
 
 /* v183: grade past picks after the fact and log them under Results */
@@ -11521,23 +11966,7 @@ function gbRun(){
   return g+p;
 }
 var vResults138=vResults;
-vResults=function(){
-  try{gbRun()}catch(e){}
-  var h=vResults138();
-  try{
-    var i=h.indexOf('<h3>Hit rate by grade</h3>');
-    if(i>=0){
-      var j=h.indexOf('<p class="src"',i),k=h.indexOf('</p>',j);
-      var A=ANG.filter(function(x){return x.gr}).concat(S.auto.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')})),L=S.log.filter(function(x){return x.gr&&(x.res==='W'||x.res==='L')});
-      var key=function(x){return grBand(x.gr)+(x.grb?' (past, rebuilt)':'')};
-      var tbl=grpTable('Player props',angRows(A,key).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even')+grpTable('Game picks',grpRows(L,key,1,function(){return .524}).sort(function(a,b){return a.k<b.k?-1:1}),null,'Break-even');
-      var end=h.indexOf('<h3>Player angles</h3>');
-      if(end<0)end=h.length;
-      h=h.slice(0,k+4)+tbl+'<p class="src">Rows marked "past, rebuilt" were graded after the fact from what the app still had: the model’s chance, the price, the writers’ view, and each team’s or player’s results from before that game. Injuries and weather were not saved back then, so rebuilt grades use fewer factors than new ones.</p>'+h.slice(end);
-    }
-  }catch(e){}
-  return h;
-};
+/* vResults step moved into the merged vResults */
 try{render()}catch(e){}
 
 /* v184: teammate impact shows position, health and the effect on the team, not just on the player */
@@ -11710,14 +12139,7 @@ function pbCover(lg){
   return '<p class="src" style="margin:0 0 8px">Props are available for <b>'+n+' of '+G.length+'</b> '+esc(lgName(lg))+' games coming up.'+(n<G.length?' The rest need more box scores. The app keeps reading them in the background, teams playing soonest first.':'')+'</p>';
 }
 var vBoard187=vBoard;
-vBoard=function(){
-  var h=vBoard187();
-  try{
-    var lg=S.sport,c=pbCover(lg);
-    if(c){var i=h.indexOf('aria-label="Show"');if(i>=0){var j=h.indexOf('</div>',i);if(j>=0)h=h.slice(0,j+6)+c+h.slice(j+6)}}
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v188: season stats next to every player in a game window, and a season-stats list for upcoming games */
@@ -11842,11 +12264,7 @@ var feedSheet145=feedSheet;
 /* feedSheet step moved into the merged feedSheet */
 /* show progress on the board */
 var vBoard145=vBoard;
-vBoard=function(){
-  var h=vBoard145();
-  try{if(S.dtMsg){var i=h.indexOf('<b>Game-log reader:</b>');if(i>=0){var j=h.indexOf('</p>',i);h=h.slice(0,j)+'<br>'+esc(S.dtMsg)+h.slice(j)}else{var k=h.indexOf('aria-label="Show"');if(k>=0){var e=h.indexOf('</div>',k);if(e>=0)h=h.slice(0,e+6)+'<p class="src" style="margin:0 0 8px">'+esc(S.dtMsg)+'</p>'+h.slice(e+6)}}}}catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v191: anytime touchdown predictions, props filled in for every game, and tracking */
@@ -11964,20 +12382,7 @@ spRows=function(lg,cat){
 };
 /* Results: anytime touchdown record */
 var vResults146=vResults;
-vResults=function(){
-  var h=vResults146();
-  try{
-    var D=ATD.filter(function(x){return x.res==='W'||x.res==='L'});
-    var t='<h3>Anytime touchdown predictions</h3>';
-    if(!D.length)t+='<div class="card empty">'+(ATD.length?ATD.length+' touchdown picks are waiting for their games to finish.':'Touchdown estimates are saved from now on and graded when the game ends.')+'</div>';
-    else{
-      var B=[['50% or more',function(p){return p>=.5}],['35% to 50%',function(p){return p>=.35&&p<.5}],['20% to 35%',function(p){return p>=.2&&p<.35}],['Under 20%',function(p){return p<.2}]];
-      t+='<div class="tblwrap"><table><thead><tr><th>Predicted chance</th><th>Picks</th><th>Predicted</th><th>Scored</th></tr></thead><tbody>'+B.map(function(b){var E=D.filter(function(x){return b[1](x.p)});if(!E.length)return '';var w=E.filter(function(x){return x.res==='W'}).length,ap=E.reduce(function(s,x){return s+x.p},0)/E.length;return '<tr><td>'+b[0]+'</td><td>'+E.length+'</td><td>'+Math.round(ap*100)+'%</td><td>'+Math.round(100*w/E.length)+'%</td></tr>'}).join('')+'</tbody></table></div><p class="src">If the model is right, the “Scored” column should land near “Predicted”. It needs a few dozen picks per row to mean much.</p>';
-    }
-    var i=h.indexOf('<h3>Game picks</h3>');h=i>=0?h.slice(0,i)+t+h.slice(i):h+t;
-  }catch(e){}
-  return h;
-};
+/* vResults step moved into the merged vResults */
 try{render()}catch(e){}
 
 /* v192: Anytime TD chip on the Props board, grouped by matchup */
@@ -12024,25 +12429,7 @@ function vAtd(lg){
   return h;
 }
 var vBoard147=vBoard;
-vBoard=function(){
-  var lg=S.sport,fb=lg==='nfl'||lg==='ncaafb';
-  var h=vBoard147();
-  if(!fb)return h;
-  try{
-    var i=h.indexOf('aria-label="Stat"');
-    if(i>=0){
-      var j=h.indexOf('</div>',i);
-      var chip='<button class="chip" data-act="set" data-k="bc" data-v="atd" aria-pressed="'+(S.bc==='atd')+'">Anytime TD</button><button class="chip" data-act="set" data-k="bc" data-v="parl" aria-pressed="'+(S.bc==='parl')+'">Parlays</button>';
-      var grp=h.slice(i,j);
-      if(S.bc==='atd'||S.bc==='parl')grp=grp.replace(/aria-pressed="true"/g,'aria-pressed="false"');
-      var head=h.slice(0,i)+grp+chip+'</div>';
-      if(S.bc==='atd')return head+vAtd(lg)+foot();
-      if(S.bc==='parl')return head+vParl(lg)+foot();
-      return head+h.slice(j+6);
-    }
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v193: matchup leverage. Past games decide how a player or team does against this kind of opponent, and every reason is framed as what they can exploit. */
@@ -12356,46 +12743,11 @@ function doneRender(){
   _drN=0;try{render();if(S.sheet)renderSheet()}catch(e){}
 }
 var vBoard152=vBoard;
-vBoard=function(){
-  var h=vBoard152.apply(this,arguments);
-  try{
-    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
-    var e=h.indexOf('</div>',k)+6,rest=h.slice(e),m=/^(\s*<p class="src"[^>]*>[\s\S]*?<\/p>)+/.exec(rest);
-    if(!m)return h;
-    var seg=m[0].replace('<b>Game-log reader:</b> ','<b>Game-log reader:</b> <span data-rdmsg>').replace(/(<span data-rdmsg>[\s\S]*?)<\/p>/,'$1</span></p>');
-    h=h.slice(0,e)+'<details class="more" style="margin:6px 0 10px"><summary>About this list</summary>'+seg+'</details>'+rest.slice(m[0].length);
-  }catch(x){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 
 /* v200: Best matchups view on the props board */
 var vBoard200=vBoard;
-vBoard=function(){
-  var wasM=S.bf==='match';if(wasM)S.bf='all';
-  var h;try{h=vBoard200.apply(this,arguments)}finally{if(wasM)S.bf='match'}
-  try{
-    if(S.bc==='atd')return h;
-    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
-    var e=h.indexOf('</div>',k);
-    h=h.slice(0,e)+'<button class="chip" data-act="set" data-k="bf" data-v="match" aria-pressed="'+(S.bf==='match')+'">Best matchups</button>'+h.slice(e);
-    if(S.bf==='match'){h=h.replace(/aria-pressed="true"([^>]*>(?:All|Hot · over|Cold · under)<)/g,'aria-pressed="false"$1');
-      var lg=S.sport,rows=[];
-      try{pbRows(lg,bcOf293(lg)).forEach(function(o){
-        var M=pbMatch(lg,o);if(!M||M.sum<15)return;
-        rows.push({o:o,M:M,s:M.sum});
-      })}catch(x){}
-      rows.sort(function(a,b){return b.s-a.s});
-      var seen={},L=[];rows.forEach(function(r){var n=normName(r.o.r.n);if(seen[n]||L.length>=40)return;seen[n]=1;L.push(r)});
-      var a=h.indexOf('</details>',k),b=h.indexOf('<p class="foot">');
-      if(a<0){var cs=h.indexOf('<div class="card"',k);a=cs>0?cs-10:-1}
-      if(a>0&&b>a){
-        var body='<p class="src" style="margin:4px 0 8px">Players whose matchup grades B or better. The matchup grade comes from how the opponent’s defense ranks against this stat and how the player has done in past games against similar defenses. Best first. “Soft defense” means that team gives up more of this stat than most teams do.</p>'+(L.length?L.map(function(r){var c=pbCard(r.o),i=c.indexOf('</b>');return i>=0?c.slice(0,i+4)+' <span class="src">Matchup</span> '+grPill(r.M.letter,r.M.dir)+c.slice(i+4):c}).join(''):'<div class="card empty">No matchups graded B or better on this stat right now.</div>');
-        h=h.slice(0,a+10)+body+h.slice(b);
-      }
-    }
-  }catch(x){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v202: Hot, Cold and Best matchups load previous games on their own and say so while they do */
@@ -12412,28 +12764,7 @@ function loadPrev(lg){
   },2000);
 }
 var vBoard202=vBoard;
-vBoard=function(){
-  var h=vBoard202.apply(this,arguments);
-  try{
-    var lg=S.sport;
-    if(!(S.bf==='hot'||S.bf==='cold'||S.bf==='match')||S.bc==='atd'||!DL_LG[lg]||window.claude)return h;
-    var n=Object.keys(S.dlog).filter(function(k){return S.dlog[k].lg===lg}).length,rows=[];
-    try{rows=pbRows(lg,bcOf293(lg))}catch(e){}
-    var withLog=rows.filter(function(o){return o.c}).length;
-    var thin=n<12||!rows.length||withLog<rows.length*.6;
-    if(thin)loadPrev(lg);
-    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
-    var e=h.indexOf('</div>',k)+6;
-    var busy=S.dgBusy||S.dtBusy;
-    var card='<div class="card" style="padding:10px 12px;margin:6px 0 10px"><b>Previous games</b> <span class="src">'+n+' games read for '+esc(lgName(lg))+' · '+withLog+' of '+rows.length+' players have a history</span>'+
-      '<div class="src" style="margin-top:4px">Hot, Cold and Best matchups are built from each player’s past games. '+(busy?'Reading more now…':thin?'Not enough yet, so the app is loading them.':'')+'</div>'+
-      '<div class="src" style="margin-top:4px" data-rdmsg>'+esc(S.dgMsg||'')+(S.dtMsg?'<br>'+esc(S.dtMsg):'')+'</div>'+
-      '<div style="margin-top:6px"><button class="btn" data-act="dlread" data-v="'+esc(lg)+'">Load previous games now</button></div></div>';
-    if(!thin&&!busy)card='';
-    h=h.slice(0,e)+card+h.slice(e);
-  }catch(x){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v205: grades never contradict (covering grades at least as high as winning outright) and parlays by kickoff slot */
@@ -12531,29 +12862,7 @@ gradeProp=function(lg,cat,r,o,dir){
   return grCache('nl|'+[lg,cat,r.n,dir].join('|'),function(){return gradeNoLog(lg,cat,r,o,dir)});
 };
 var vBoard155=vBoard;
-vBoard=function(){
-  var wasG=S.bf==='grade';if(wasG)S.bf='all';
-  var h;try{h=vBoard155.apply(this,arguments)}finally{if(wasG)S.bf='grade'}
-  try{
-    if(S.bc==='atd'||S.bc==='parl')return h;
-    var k=h.indexOf('aria-label="Show"');if(k<0)return h;
-    var e=h.indexOf('</div>',k);
-    h=h.slice(0,e)+'<button class="chip" data-act="set" data-k="bf" data-v="grade" aria-pressed="'+(S.bf==='grade')+'">B or better</button>'+h.slice(e);
-    if(S.bf!=='grade')return h;
-    h=h.replace(/aria-pressed="true"([^>]*>(?:All|Hot · over|Cold · under|Best matchups)<)/g,'aria-pressed="false"$1');
-    var lg=S.sport,rows=[];
-    try{pbRows(lg,bcOf293(lg)).forEach(function(o){var G=gradeBest(lg,o.cat,o.r,o);if(G&&rcOk292(G.letter))rows.push({o:o,G:G})})}catch(x){}
-    rows.sort(function(a,b){return b.G.sum-a.G.sum});
-    var seen={},L=[],more=0;rows.forEach(function(r){var n=normName(r.o.r.n);if(seen[n])return;seen[n]=1;if(L.length>=(S.bgn||40)){more++;return}L.push(r)});
-    var a=h.indexOf('</details>',k),b=h.indexOf('<p class="foot">');
-    if(a<0){var cs=h.indexOf('<div class="card"',k);a=cs>0?cs-10:-1}
-    if(a>0&&b>a){
-      var body='<p class="src" style="margin:4px 0 8px">Every player graded B- or better on the side the app likes (Over or Under), best first. The grade weighs the projection, the opponent’s defense, past games when loaded, health and weather. Tap a player for the full breakdown.</p>'+(L.length?L.map(function(r){return pbCard(r.o)}).join('')+(more?'<button class="btn" style="width:100%;margin:4px 0 10px" data-act="set" data-k="bgn" data-v="'+((S.bgn||40)+40)+'">Show more ('+more+' left)</button>':''):'<div class="card empty">No B- or better players for this stat yet.</div>');
-      h=h.slice(0,a+10)+body+h.slice(b);
-    }
-  }catch(x){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 try{render()}catch(e){}
 
 /* v211: players who are out, on injured reserve, suspended or otherwise ruled out never show up in props, grades, parlays or touchdown lists */
@@ -12624,15 +12933,7 @@ pbCard=function(o){
   }catch(e){return old}
 };
 var vBoard157=vBoard;
-vBoard=function(){
-  var h=vBoard157.apply(this,arguments);
-  try{
-    h=h.replace('Hot · over<','Hot<').replace('Cold · under<','Cold<');
-    var lab={Sport:'Sport',Stat:'Stat',Show:'View'};
-    h=h.replace(/<div class="chips" role="group" aria-label="(Sport|Stat|Show)">/g,function(m,k){return '<div class="ctl-l">'+lab[k]+'</div>'+m});
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 /* pick cards: drop the filler line, show a tap cue */
 var pkGameCard157=pkGameCard;
 pkGameCard=function(i){
@@ -12992,51 +13293,7 @@ function rsBadge(r){
 }
 
 var vResults213src=vResults;
-vResults=function(){
-  try{expSnap()}catch(e){}
-  var old=vResults213src.apply(this,arguments),j=old.lastIndexOf('<p class="foot">'),body=j>0?old:old,foot=j>0?old.slice(j):'';
-  body=j>0?old.slice(0,j):old;body=body.replace(/^\s*<h2>Results<\/h2>/,'');
-  var G={},TL={ml:'Winner',sp:'Spread',tot:'Total'};
-  var get=function(id,lg,st){return G[id]||(G[id]={gid:id,lg:lg,st:st||0,app:[],ex:null,score:'',game:''})};
-  S.log.forEach(function(x){if(!x.gid||(x.t!=='ml'&&x.t!=='sp'&&x.t!=='tot'))return;var o=get(x.gid,x.lg,x.st);o.app.push(x);if(x.score)o.score=x.score;if(!o.game)o.game=x.game||''});
-  S.xlog.forEach(function(x){var o=get(x.gid,x.lg,x.st);o.ex=x;if(x.score)o.score=x.score;o.game=x.na+' @ '+x.nh});
-  var L=Object.keys(G).map(function(k){return G[k]}),done=L.filter(function(o){return o.app.some(function(x){return x.res})||(o.ex&&o.ex.res)}),wait=L.length-done.length;
-  var sf=S.rsl||'all',lgs=['all','nfl','ncaafb','nba','ncaamb','nhl','mlb'];
-  var D=done.filter(function(o){return sf==='all'||o.lg===sf}).sort(function(a,b){return b.st-a.st});
-  /* summary */
-  var ap={W:0,L:0},ew={W:0,L:0},ec={W:0,L:0};
-  D.forEach(function(o){o.app.forEach(function(x){if(x.res==='W'||x.res==='L')ap[x.res]++});if(o.ex&&o.ex.res){var r=o.ex.res;if(r.w==='W'||r.w==='L')ew[r.w]++;if(r.c==='W'||r.c==='L')ec[r.c]++}});
-  var rt=function(c){var n=c.W+c.L;return c.W+'-'+c.L+(n?' ('+Math.round(c.W/n*100)+'%)':'')};
-  var h='<h2>Results</h2><p class="src" style="margin:0 0 8px">Each finished game with the app’s picks and the expert picks side by side. Every game keeps its picks and grades; only the Best bets are scored as hits or misses (the full record is under Track record).</p>';
-  h+='<div class="facts"><span>Best bets <b>'+rec409Rt()+'</b></span><span>Experts: winner <b>'+rt(ew)+'</b></span><span>Experts: cover <b>'+rt(ec)+'</b></span></div>';
-  if(lgs.length>2)h+='<div class="chips" role="group" aria-label="Sport" style="margin:8px 0">'+lgs.map(function(l){return '<button class="chip" data-act="set" data-k="rsl" data-v="'+l+'" aria-pressed="'+(sf===l)+'">'+(l==='all'?'All':esc(lgName(l)))+'</button>'}).join('')+'</div>';
-  if(!D.length)h+='<p class="src" style="margin:0 0 6px">No finished '+(sf==='all'?'':esc(lgName(sf))+' ')+'games with saved picks yet. The app saves its picks before a game starts and grades them on the final score, so this fills in as games finish.</p>';
-  h+='<h3>By game</h3><div class="chips" role="group" aria-label="Group by grade" style="margin:4px 0 6px"><span class="src" style="align-self:center;margin-right:4px">Group by grade</span>'+[['day','None'],['ex','Expert'],['hb','Hitboard']].map(function(c){return '<button class="chip" data-act="set" data-k="rgb" data-v="'+c[0]+'" aria-pressed="'+((S.rgb||'day')===c[0])+'">'+c[1]+'</button>'}).join('')+'</div>';
-  if(!D.length)h+='<div class="card empty">No finished games with saved picks yet. '+(wait?wait+' game'+(wait===1?' is':'s are')+' waiting to finish. ':'')+'Expert picks are saved from now on for NFL and college football, and graded when each game ends.</div>';
-  else{
-    var lastDay='',rgb=S.rgb||'day',bestL=function(o){var b=null;['sp','ml','tot'].forEach(function(t){var l=S.glog[o.gid]&&S.glog[o.gid][t];if(l&&(!b||gradeRank(l)>gradeRank(b)))b=l});return b};
-    var DD=D.slice(0,60);
-    if(rgb!=='day')DD.sort(function(a,b){var la=rgb==='hb'?bestL(a):(a.ex&&a.ex.eg),lb=rgb==='hb'?bestL(b):(b.ex&&b.ex.eg);return (lb?gradeRank(lb):-99)-(la?gradeRank(la):-99)||b.st-a.st});
-    var _labf=function(o){return rgb==='day'?new Date(o.st).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'}):(function(){var l=rgb==='hb'?bestL(o):(o.ex&&o.ex.eg);return l?'Grade '+bandOf(l):'No grade saved'})()},_cnt={};DD.forEach(function(o){var d=_labf(o);_cnt[d]=(_cnt[d]||0)+1});
-    DD.forEach(function(o){
-      var day=_labf(o);
-      if(day!==lastDay){h+=bandHd(day,_cnt[day]);lastDay=day}
-      var apps=o.app.slice().sort(function(a,b){return ['ml','sp','tot'].indexOf(a.t)-['ml','sp','tot'].indexOf(b.t)}).map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">'+TL[x.t]+': '+esc(x.pick||'')+'</span><span>'+((S.glog[o.gid]&&S.glog[o.gid][x.t])?grPill(S.glog[o.gid][x.t])+' ':'')+rec409Badge(o.gid,x)+'</span></div>'}).join('');
-      var ex='';
-      if(o.ex){var e=o.ex,nm=function(s){return s==='a'?e.na:e.nh};
-        ex='<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">Winner: '+(e.win?esc(nm(e.win)):'no pick')+'</span>'+rsBadge(e.res&&e.res.w)+'</div>'+
-           '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px"><span class="src">Cover: '+(e.cov?esc(nm(e.cov))+' ('+esc(e.ln)+')':'split')+'</span>'+(e.cov?'<span>'+(e.eg?grPill(e.eg)+' ':'')+rsBadge(e.res&&e.res.c)+'</span>':'<span class="src">no pick</span>')+'</div>';
-      }
-      h+='<div class="card" style="padding:10px 12px;margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>'+esc(o.game)+'</b><span class="src">'+esc(lgName(o.lg))+'</span></div>'+
-        (o.score?'<div class="src" style="margin-top:2px">Final: '+esc(o.score)+'</div>':'')+
-        '<div style="margin-top:8px"><div class="src"><b>App’s picks</b></div>'+(apps||'<div class="src" style="margin-top:3px">No app pick was saved for this game.</div>')+'</div>'+
-        '<div style="margin-top:8px"><div class="src"><b>Expert picks</b></div>'+(ex||'<div class="src" style="margin-top:3px">No expert pick was saved for this game.</div>')+'</div></div>';
-    });
-    if(wait)h+='<p class="src">'+wait+' more game'+(wait===1?' is':'s are')+' waiting to finish.</p>';
-  }
-  h+='<details style="margin:14px 0"><summary><b>What kinds of picks have hit</b> (angles, bet types, by sport)</summary>'+body+'</details>';
-  return h+foot;
-};
+/* vResults step moved into the merged vResults */
 
 /* ---------- block164 (v219): letter grades from the experts and from Hitboard, with sorting and grouping ---------- */
 function expRatio(e){
@@ -13518,18 +13775,7 @@ function lrnCard(g){
 var feedSheet171=feedSheet;
 /* feedSheet step moved into the merged feedSheet */
 var vResults171=vResults;
-vResults=function(){
-  var h=vResults171.apply(this,arguments);
-  try{
-    var rows=['nfl','ncaafb'].map(function(lg){var f=lrnFit(lg),all=Object.keys(S.lrn).filter(function(k){return S.lrn[k].lg===lg}).length;
-      var nm=lg==='nfl'?'NFL':'College football';
-      if(f.n<8)return '<li><b>'+nm+':</b> '+all+' games recorded, '+f.n+' finished. Needs 8 to start fitting and 30 to show a lean.</li>';
-      return '<li><b>'+nm+':</b> '+f.n+' finished games. Winner hit rate: app numbers '+Math.round(f.acc0*100)+'%, re-weighted '+Math.round(f.acc1*100)+'% (in-sample). '+(f.ok?'Lean is shown in game windows.':'Lean shows at 30 games.')+'</li>'}).join('');
-    var other=['nba','nhl','ncaamb','mlb'].reduce(function(s,lg){return s+Object.keys(S.lrn).filter(function(k){return S.lrn[k].lg===lg}).length},0);
-    var card='<h3>Learning model</h3><div class="card" style="padding:12px"><p class="src" style="margin:0 0 6px">Before each game the app saves its margin, the market line, both teams’ injury burden and the expert lean. After the final it records the result and re-fits how much weight each one deserves.</p><ul class="pts" style="margin:0">'+rows+'<li><b>Other sports:</b> '+other+' games recorded quietly for later; not shown yet.</li></ul></div>';
-    var k=h.indexOf('<details style="margin:14px 0">');return k>=0?h.slice(0,k)+card+h.slice(k):h+card;
-  }catch(e){return h}
-};
+/* vResults step moved into the merged vResults */
 
 /* ---------- block172 (v230): reported absences for this week's games, with what each change means ---------- */
 var KEY_AT='Nov 13';
@@ -13755,14 +14001,7 @@ function calCard(sf){
   return h;
 }
 var vResults177=vResults;
-vResults=function(){
-  var h=vResults177.apply(this,arguments);
-  try{
-    var sf=S.rsl||'all',c=trkCard(sf)+calCard(sf);
-    var k=h.indexOf('<h3>Learning model</h3>');if(k<0)k=h.indexOf('<details style="margin:14px 0">');
-    return k>=0?h.slice(0,k)+c+h.slice(k):h+c;
-  }catch(e){return h}
-};
+/* vResults step moved into the merged vResults */
 /* the grade pill now carries the 0-100 score */
 function gPill(l,tag,sum){var sc=hbScore(sum);return l?'<span style="margin-right:6px">'+(tag?'<span class="src">'+esc(tag)+' </span>':'')+grPill(l,sc!=null?String(sc):'')+'</span>':''}
 
@@ -15268,7 +15507,7 @@ var vParl257=vParl;
     return h||'<div class="card empty">No player angles for '+esc(lgName(lg))+' right now. Angles need two or more reasons pointing the same way.</div>';
   };
   var vb=vBoard;
-  vBoard=function(){var h=vb.apply(this,arguments);try{h=h.replace(/(data-k="bc" data-v="parl"[^>]*>)Parlays</,'$1Angles<')}catch(e){}return h};
+  /* vBoard step moved into the merged vBoard */
 })();
 /* Parlays tab: add the player-prop parlays */
 (function(){
@@ -15946,10 +16185,7 @@ function learnCard262(){
 }
 (function(){
   var vr0=vResults;
-  vResults=function(){
-    var h=vr0.apply(this,arguments),c='';try{c=learnCard262()}catch(e){c=''}
-    var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+c+h.slice(i+5):c+h;
-  };
+  /* vResults step moved into the merged vResults */
 })();
 
 /* timers */
@@ -16574,20 +16810,7 @@ function kickTab270(){
   return h+'<h3 style="margin-top:18px">Every kicker</h3>'+k;
 }
 var vBoard270=vBoard;
-vBoard=function(){
-  var isK=S.sport==='nfl'&&S.bc==='kick',sv=S.bc;if(isK)S.bc='pass';
-  var h;try{h=vBoard270.apply(this,arguments)}finally{S.bc=sv}
-  if(S.sport!=='nfl')return h;
-  try{
-    var a=h.indexOf('aria-label="Stat">');if(a<0)return h;var end=h.indexOf('</div>',a);if(end<0)return h;
-    var grp=h.slice(a,end);if(isK)grp=grp.replace(/aria-pressed="true"/g,'aria-pressed="false"');
-    var chip='<button class="chip" data-act="set" data-k="bc" data-v="kick" aria-pressed="'+isK+'">Kickers</button>',pi=grp.indexOf('<button class="chip" data-act="set" data-k="bc" data-v="parl"');
-    grp=pi>=0?grp.slice(0,pi)+chip+grp.slice(pi):grp+chip;
-    h=h.slice(0,a)+grp+h.slice(end);
-    if(isK){var e2=h.indexOf('</div>',h.indexOf('aria-label="Stat">'))+6;h=h.slice(0,e2)+kickTab270()+foot()}
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 
 /* ---- Parlays tab: the extra parlay types and the kicker parlay ---- */
 var vPl4_270=vPl4;
@@ -16663,20 +16886,7 @@ function intTab271(){
   return h+'<p class="note" style="margin-top:12px">Sportsbook interception lines were not readable here, so compare each chance with your book’s price ("fair odds" on each card is the break-even price). Takeaways include fumble recoveries, so the opponent effect is kept modest.</p>';
 }
 var vBoard271=vBoard;
-vBoard=function(){
-  var isI=S.sport==='nfl'&&S.bc==='int',sv=S.bc;if(isI)S.bc='pass';
-  var h;try{h=vBoard271.apply(this,arguments)}finally{S.bc=sv}
-  if(S.sport!=='nfl')return h;
-  try{
-    var a=h.indexOf('aria-label="Stat">');if(a<0)return h;var end=h.indexOf('</div>',a);if(end<0)return h;
-    var grp=h.slice(a,end);if(isI)grp=grp.replace(/aria-pressed="true"/g,'aria-pressed="false"');
-    var chip='<button class="chip" data-act="set" data-k="bc" data-v="int" aria-pressed="'+isI+'">Interceptions</button>',pi=grp.indexOf('<button class="chip" data-act="set" data-k="bc" data-v="parl"');
-    grp=pi>=0?grp.slice(0,pi)+chip+grp.slice(pi):grp+chip;
-    h=h.slice(0,a)+grp+h.slice(end);
-    if(isI){var e2=h.indexOf('</div>',h.indexOf('aria-label="Stat">'))+6;h=h.slice(0,e2)+intTab271()+foot()}
-  }catch(e){}
-  return h;
-};
+/* vBoard step moved into the merged vBoard */
 /* v274: My bets → App's record opens with one screen of results: Hitboard's best bets by sport and grade, and every pick by sport and market. The learning, accuracy and data panels fold away below it. */
 
 function rgCell274(w,l,bold){
@@ -18204,27 +18414,7 @@ gradeAuto=function(){
     return M;
   };
   var vb0=vBoard;
-  vBoard=function(){
-    var h=vb0.apply(this,arguments);
-    if(S.bf!=='match')return h;
-    try{
-      h=h.replace('Players whose matchup grades B or better. The matchup grade comes from how the opponent’s defense ranks against this stat and how the player has done in past games against similar defenses.',
-        'Players whose matchup grades B or better. Each card has two grades. The big letter is Hitboard’s overall grade for the prop, with the side it favors (Over or Under) under it; it weighs the hit rate on the line, recent form, the matchup, injuries and more. The Matchup tag grades only the matchup: how the opponent’s defense ranks against this stat and how the player has done against similar defenses.');
-      var parts=h.split('<div class="card pc"');
-      for(var i=1;i<parts.length;i++){
-        var c=parts[i],re=/<b>([A-F][+-]?)<\/b> <span class="src">Matchup<\/span> <span class="hrpill[^"]*"[^>]*>([A-F][+-]?)\s*(Over|Under)?<\/span>(<small>(Over|Under)<\/small>)?/i,m=re.exec(c);
-        if(!m)continue;
-        var ov=m[5]||'',md=m[3]||'',tag='Matchup '+m[2]+(md?' · leans '+md:'')+(ov&&md&&ov.toLowerCase()!==md.toLowerCase()?' (overall grade leans '+ov+')':'');
-        c=c.replace(m[0],'<b>'+m[1]+'</b>'+(m[4]||''));
-        var t=c.indexOf('<div class="pc-tags">');
-        if(t>=0){var e=c.indexOf('</div>',t);c=c.slice(0,e)+'<span class="pc-tag">'+esc(tag)+'</span>'+c.slice(e)}
-        else{var s2=c.indexOf('<div class="pc-sub">');if(s2>=0){var e2=c.indexOf('</div>',s2)+6;c=c.slice(0,e2)+'<div class="pc-tags"><span class="pc-tag">'+esc(tag)+'</span></div>'+c.slice(e2)}}
-        parts[i]=c;
-      }
-      h=parts.join('<div class="card pc"');
-    }catch(e){}
-    return h;
-  };
+  /* vBoard step moved into the merged vBoard */
 })();
 /* v293: one grading scale and the simulation beside every pick.
    (1) Game bets are graded A+ to F everywhere, from the same score the Deep dive uses (score 50 = an even bet; B- is 58+).
@@ -18648,23 +18838,7 @@ function tidy295(h,g){
 /* ---------- Props: fewer chips ---------- */
 (function(){
   var vb0=vBoard;
-  vBoard=function(){
-    if(S.bf==='hot'||S.bf==='cold')S.bf='all';
-    var h=vb0.apply(this,arguments);
-    try{
-      h=h.replace(/<button class="chip" data-act="set" data-k="bf" data-v="(hot|cold|over)"[^>]*>[\s\S]*?<\/button>/g,'');
-      var ex=[],more=/^(parl|kick|int)$/.test(S.bc||'')||S.bmore==='1';
-      h=h.replace(/<button class="chip" data-act="set" data-k="bc" data-v="(parl|kick|int)"[^>]*>[\s\S]*?<\/button>/g,function(x){ex.push(x);return ''});
-      if(ex.length){
-        var k=h.indexOf('aria-label="Stat"'),e=k>=0?h.indexOf('</div>',k):-1;
-        if(e>0){
-          var btn='<button class="chip" data-act="set" data-k="bmore" data-v="'+(more?'':'1')+'" aria-pressed="'+more+'">More '+(more?'▴':'▾')+'</button>';
-          h=h.slice(0,e)+btn+'</div>'+(more?'<div class="chips" role="group" aria-label="More stats">'+ex.join('')+'</div>':'')+h.slice(e+6);
-        }
-      }
-    }catch(e){}
-    return h;
-  };
+  /* vBoard step moved into the merged vBoard */
 })();
 /* v298: bets tracked inside the game window, a live simulation from the current score, props added from B or better /
    Best 3 track themselves, the record of B grades next to the B or better filters, a shorter Parlays tab, no Angles,
@@ -18871,15 +19045,7 @@ function recLine298(R,what){
     return h;
   };
   var vb=vBoard;
-  vBoard=function(){
-    if(S.bc==='parl')S.bc=null;
-    var h=vb.apply(this,arguments);
-    try{
-      h=h.replace(/<button class="chip" data-act="set" data-k="bc" data-v="parl"[^>]*>[\s\S]*?<\/button>/g,'');
-      if(S.bf==='grade'){var k=h.indexOf('Every player graded B- or better');if(k>=0){var s0=h.lastIndexOf('<p',k);h=h.slice(0,s0)+recLine298(propRec298(S.sport),'Hitboard’s prop picks')+h.slice(s0)}}
-    }catch(e){}
-    return h;
-  };
+  /* vBoard step moved into the merged vBoard */
 })();
 /* ---------- Parlays: Best 3 and Top graded up front, everything else under "More parlays" ---------- */
 (function(){
@@ -19385,12 +19551,7 @@ one295=function(g){
     return h;
   };
   var vb=vBoard;
-  vBoard=function(){
-    if(S.bf==='grade')S.bf='match';
-    var h=vb.apply(this,arguments);
-    try{h=h.replace(/<button class="chip" data-act="set" data-k="bf" data-v="grade"[^>]*>[\s\S]*?<\/button>/g,'')}catch(e){}
-    return h;
-  };
+  /* vBoard step moved into the merged vBoard */
   var st=document.createElement('style');st.textContent='.sheet .shclose{cursor:pointer}header{cursor:pointer}';document.head.appendChild(st);
   var toTop=function(el){try{el.scrollTo({top:0,behavior:'smooth'})}catch(e){el.scrollTop=0}};
   document.addEventListener('click',function(e){
@@ -21533,10 +21694,7 @@ function fxCheck327(){
 }
 (function(){
   var vr=vResults;
-  vResults=function(){
-    var h=vr.apply(this,arguments);
-    try{var i=h.indexOf('<p class="foot">');var c=fxCheck327();return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(e){return h}
-  };
+  /* vResults step moved into the merged vResults */
 })();
 
 /* v333 (user): outside data from the nightly job. A job on GitHub's servers (.github/workflows/data.yml) builds small
@@ -22758,10 +22916,7 @@ function wx383Card(){
 }
 (function(){
   var vr=vResults;
-  vResults=function(){
-    var h=vr.apply(this,arguments);
-    try{var c=wx383Card()+cl383Card();var i=h.indexOf('<p class="foot">');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}catch(e){return h}
-  };
+  /* vResults step moved into the merged vResults */
 })();
 
 /* ---- line movement chip on cards ---- */
@@ -23790,7 +23945,7 @@ function ddGame370(g){
   
   
   var vb0=vBoard;
-  vBoard=function(){var h=vb0.apply(this,arguments);try{var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+ddSw370()+h.slice(i+5):h}catch(e){return h}};
+  /* vBoard step moved into the merged vBoard */
   var vbb0=vBest328;
   vBest328=function(){var h=vbb0.apply(this,arguments);try{var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+ddSw370()+h.slice(i+5):ddSw370()+h}catch(e){return h}};
 })();
@@ -23818,15 +23973,7 @@ function calibHtml373(){
 }
 (function(){
   var vr=vResults;
-  vResults=function(){
-    var h=vr.apply(this,arguments);
-    try{
-      if(h.indexOf('Do the grades work?')>=0)return h;
-      var t=calibHtml373(),i=h.indexOf('<h2>Results</h2>');
-      if(i>=0)h=h.slice(0,i+16)+t+h.slice(i+16);else h=t+h;
-    }catch(e){}
-    return h;
-  };
+  /* vResults step moved into the merged vResults */
 })();
 /* v374: lineup status on picks. NFL: once the teams post inactives (about 90 minutes before kickoff) a pick says so, and shows "Starting" when the
    player is on the posted starter list. A player listed questionable says so. Within 3 hours of an NFL kickoff with no list yet, "Inactives pending".
@@ -24109,16 +24256,7 @@ function expHtml378(){
 }
 (function(){
   var vr=vResults;
-  vResults=function(){
-    var h=vr.apply(this,arguments);
-    try{
-      if(h.indexOf('Do the experts help?')>=0)return h;
-      var t=expHtml378(),i=h.indexOf('Do the grades work?'),j=i>=0?h.indexOf('</p>',i):-1;
-      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
-      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
-    }catch(e){}
-    return h;
-  };
+  /* vResults step moved into the merged vResults */
 })();
 /* v379: how teams are moving the ball, from ESPN's play-by-play (football).
    ESPN's game summary lists every drive (drives.previous[]: team, result) and every play (type, start down and distance, statYardage, scoringPlay,
@@ -24246,16 +24384,7 @@ function mvResHtml378(){
   var f0=feedSheet;
   /* feedSheet step moved into merged block 2 */
   var vr=vResults;
-  vResults=function(){
-    var h=vr.apply(this,arguments);
-    try{
-      if(h.indexOf('Does how they move the ball help?')>=0)return h;
-      var t=mvResHtml378(),i=h.indexOf('Do the experts help?'),j=i>=0?h.indexOf('</p>',i):-1;
-      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
-      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
-    }catch(e){}
-    return h;
-  };
+  /* vResults step moved into the merged vResults */
 })();
 /* v380: season drive form goes into the predicted score (football).
    Every finished game in the game log (S.dlog, the same log as the box scores) carries each team's drive record pb from v379.
@@ -26434,7 +26563,24 @@ function noPriceH442(h){
 }
 (function(){
   var a=vBest328;vBest328=function(){return noPriceH442(a.apply(this,arguments))};
-  var b=vBoard;vBoard=function(){return noPriceH442(b.apply(this,arguments))};
+  var b=vBoard;/* merged vBoard block 2 (2.0): 1 more steps on top of the layer above */
+var vBoard__below2=vBoard;
+var vBoard__steps2=[
+  function(g){
+    return {post:function(h){
+      return noPriceH442(h);
+    }};
+  }
+];
+vBoard=function(){
+  var t=this,a=arguments,S=(vBoard__steps2||[]),P=new Array(S.length),i,j;
+  for(i=S.length-1;i>=0;i--)P[i]=S[i].apply(t,a);
+  try{
+    var h=vBoard__below2.apply(t,a);
+    for(i=0;i<S.length;i++){var f=P[i].fin;if(f){P[i].fin=null;f()}h=P[i].post(h)}
+    return h;
+  }finally{for(j=0;j<P.length;j++)if(P[j]&&P[j].fin){var f2=P[j].fin;P[j].fin=null;f2()}}
+};
 })();
 
 
@@ -26804,7 +26950,41 @@ var IN452=false;
   };
   var vb=vBest328;vBest328=function(){var h=vb.apply(this,arguments);return IN452?h:fix(h)};
   /* inside Props the Bet type row is removed later by its exact markup, so it is left alone there */
-  var vbd=vBoard;vBoard=function(){IN452=S.tab==='props';var h;try{h=vbd.apply(this,arguments)}finally{IN452=false}return S.tab==='props'?fix(h):h};
+  var vbd=vBoard;/* merged vBoard block 3 (2.0): 1 more steps on top of the layer above */
+var vBoard__below3=vBoard;
+var vBoard__steps3=[
+  /* inside Props the Bet type row is removed later by its exact markup, so it is left alone there */
+  function(g){
+    var fix=function(h){
+    try{
+      h=h.replace(/<div class="chips" role="group" aria-label="(Sport|Bet type)">([\s\S]*?)<\/div>/g,function(m,lab,inner){
+        if(lab==='Bet type'&&IN452)return m;
+        var n=(inner.match(/<button/g)||[]).length;if(n<4||n>8)return m;
+        if(lab==='Sport')inner=inner.replace('>All sports<','>All<');
+        return '<div class="chips c452" role="group" aria-label="'+lab+'" style="--n452:'+n+'">'+inner+'</div>';
+      });
+      h=h.replace(/<div class="chips" role="group"( aria-label="(Best bets view|Props view)")?>/g,function(m,a){return '<div class="chips s452" role="group"'+(a||'')+'>'});
+    }catch(e){}
+    return h;
+  };
+    IN452=S.tab==='props';
+    var h;
+    return {fin:function(){
+      IN452=false
+    },post:function(h){
+      return S.tab==='props'?fix(h):h
+    }};
+  }
+];
+vBoard=function(){
+  var t=this,a=arguments,S=(vBoard__steps3||[]),P=new Array(S.length),i,j;
+  for(i=S.length-1;i>=0;i--)P[i]=S[i].apply(t,a);
+  try{
+    var h=vBoard__below3.apply(t,a);
+    for(i=0;i<S.length;i++){var f=P[i].fin;if(f){P[i].fin=null;f()}h=P[i].post(h)}
+    return h;
+  }finally{for(j=0;j<P.length;j++)if(P[j]&&P[j].fin){var f2=P[j].fin;P[j].fin=null;f2()}}
+};
 })();
 
 

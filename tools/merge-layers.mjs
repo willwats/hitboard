@@ -124,7 +124,16 @@ nonEmpty.forEach((seg,si)=>{
 edits.sort((a,b)=>b.s-a.s);for(let k=1;k<edits.length;k++)if(edits[k].e>edits[k-1].s)throw new Error('overlapping edits');
 let out=src;for(const e of edits)out=out.slice(0,e.s)+e.r+out.slice(e.e);
 fs.writeFileSync(OUT,html.slice(0,A)+out+html.slice(B));
-if(TEST){
+if(TEST&&process.env.BLOCKTEST){
+  const hooks=[];const tb=[];let bi=0;
+  nonEmpty.forEach((seg,si)=>{const firstStmt=parent.get(seg[0].L),lastStmt=parent.get(seg[seg.length-1].L);
+    if(segs.indexOf(seg)!==0)hooks.push({at:firstStmt.start,t:'window.__blk'+si+'_before='+NAME+';'});
+    hooks.push({at:lastStmt.end,t:'window.__blk'+si+'_after='+NAME+';'});
+    const sn='__bs'+si;tb.push('var '+sn+'=[\n'+seg.map(st=>st.code).join(',\n')+'\n];\nwindow.__blk'+si+'_merged=(function(below){return '+disp(sn,'below')+'})('+(segs.indexOf(seg)===0?'__b0':'window.__blk'+si+'_before')+');');});
+  hooks.sort((a,b)=>b.at-a.at);let o2=src;for(const hk of hooks)o2=o2.slice(0,hk.at)+hk.t+o2.slice(hk.at);
+  fs.writeFileSync(TEST.replace(/\.js$/,'.orig.html'),html.slice(0,A)+o2+html.slice(B));
+  fs.writeFileSync(TEST,'(function(){\n'+tests[0].base+'\n'+tb.join('\n')+'\nwindow.__blocks='+JSON.stringify(nonEmpty.map((x,si)=>si))+';\n})();');
+}else if(TEST){
   // rebuild the whole new chain under other names inside the ORIGINAL app: blocks for merged runs, kept layers as they were
   let code='(function(){\n'+tests[0].base+'\nvar cur;\n';let si=0;
   segs.forEach((seg,k)=>{
