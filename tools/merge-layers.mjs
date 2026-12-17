@@ -1,4 +1,3 @@
-// Run from a folder where acorn and acorn-walk can be imported (node_modules). See the 2.0 changelog entry.
 // Merge the load-time layers of one function into one place.
 //   node merge.mjs <in.html> <NAME> <out.html> [test.js]
 // The function's original body becomes NAME__base. Each layer that has the usual shape
