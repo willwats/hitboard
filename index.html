@@ -1774,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v453, Dec 17';
+var BUILD='2.0, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -4211,7 +4211,407 @@ document.addEventListener('input',function(e){var t0=e.target;if(t0&&t0.id==='pl
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet){S.sheet=null;renderSheet()}else if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'&&e.target.dataset.act){e.preventDefault();e.target.click()}});
 /*B34*/
 
-function feedSheet(g){var h=feedSheetK0(g);if(kind(g)!=='up')return h;var kl=dkLine(g)+lineMoveHtml(g)+pvHtml(g)+((g.lg==='mlb'||g.lg==='ncaamb')?'':coverBreakdown(g))+(g.dk?'':kalLine(g));if(!kl)return h;var i=h.indexOf('</div></div>');var j=h.indexOf('<h3');return j>0?h.slice(0,j)+kl+h.slice(j):h+kl}
+/* merged feedSheet (2.0): the base, then 29 steps that used to be separate layers, in the order they ran.
+   Each step runs its "before" part first (outermost first, as the layers did), then its post part changes the finished page. */
+function feedSheet__base(g){var h=feedSheetK0(g);if(kind(g)!=='up')return h;var kl=dkLine(g)+lineMoveHtml(g)+pvHtml(g)+((g.lg==='mlb'||g.lg==='ncaamb')?'':coverBreakdown(g))+(g.dk?'':kalLine(g));if(!kl)return h;var i=h.indexOf('</div></div>');var j=h.indexOf('<h3');return j>0?h.slice(0,j)+kl+h.slice(j):h+kl}
+var feedSheet__steps=[
+  function(g){
+    return {post:function(h){
+      var w=S.sheet&&S.sheet.id===g.id?S.sheet.why:null;
+      if(!w)return h;
+      var blk='';
+      try{blk=whyBlock(g,w)}catch(e){}
+      var i=h.indexOf('</div></div>');
+      if(i>=0&&blk)h=h.slice(0,i+12)+blk+h.slice(i+12);
+      return h.replace('<details class="more">','<details class="more" open>');
+    }};
+  },
+  function(g){
+    var sh=S.sheet&&S.sheet.id===g.id?S.sheet:null,why=null,up=false;
+    try{up=kind(g)==='up'}catch(e){}
+    if(sh){why=sh.why||null;
+    if(!why&&up){var bs=null;try{bs=picksFor(g)}catch(e){}if(bs&&bs.length)why={t:bs[0].t}}
+    sh.why=null}
+    var h;
+    return {fin:function(){
+      if(sh)sh.why=why&&why.auto?null:why
+    },post:function(h){
+      if(!why||!up)return h;
+      var blk='';
+      try{blk=whyBlock(g,why)}catch(e){}
+      if(!blk)return h;
+      var a=h.indexOf('<h3>Prediction</h3>'),pred='';
+      if(a>=0){var e2=h.indexOf('<h3>',a+10);if(e2<0)e2=h.length;pred=h.slice(a,e2);h=h.slice(0,a)+h.slice(e2)}
+      var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);
+      if(i<0)return h;
+      i+=mk.length;
+      return h.slice(0,i)+pred+blk+h.slice(i);
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      var o='';
+      try{o=oddsDetail(g)}catch(e){o=''}
+      if(!o)return h;
+      var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);
+      return i<0?h:h.slice(0,i+mk.length)+o+h.slice(i+mk.length);
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      var blk='';
+      try{blk=pickBlock(g)}catch(e){blk=''}
+      if(!blk)return h;
+      var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);
+      if(i<0)return h;
+      i+=mk.length;
+      return h.slice(0,i)+blk+h.slice(i);
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    if(['nfl','ncaafb','nba','ncaamb','nhl','mlb'].indexOf(g.lg)<0)return h;
+    var k=kind(g);if(k!=='up')gbxEnsure(g);
+    var sec='<div class="card" style="margin:10px 0"><b>Players and props in this game</b>';
+    sec+=gbxCall(g);
+    if(k!=='up')sec+='<div style="margin:6px 0 4px" class="src"><b>Player stats</b></div>'+gbxPlayersHtml(g);
+    sec+='<div style="margin:10px 0 4px" class="src"><b>My props for this game</b></div>'+gbxProps(g)+gbxMatchup(g)+'</div>';
+    var i=h.indexOf('</button></div>');
+    return i>=0?h.slice(0,i+15)+sec+h.slice(i+15):sec+h;
+  }catch(e){return h}
+    }};
+  },
+  /* banner at the top of every game, and a short tag on game cards */
+  function(g){
+    return {post:function(h){
+      try{var b=kind(g)!=='final'?injBanner(g):'';if(b){var i=h.indexOf('</button></div>');if(i>=0)h=h.slice(0,i+15)+b+h.slice(i+15)}}catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      return lgTag177(h,g);
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var bx=S.box&&S.box[g.id];
+    if(kind(g)!=='up'&&!(bx&&bx.j)&&!S._pdTry){S._pdTry={};}
+    if(kind(g)!=='up'&&!(bx&&bx.j)&&S._pdTry&&!S._pdTry[g.id]){S._pdTry[g.id]=1;boxFetch(g).then(function(){if(S.sheet&&S.sheet.id===g.id)renderSheet()})}
+    var sec=pdHtml(g),i=h.indexOf('<h2 style="margin-top:22px">');
+    if(i<0)i=h.indexOf('<details class="more"');
+    return i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    if(kind(g)!=='up'||!DL_LG[g.lg])return h;
+    var lg=g.lg,ab=function(x){return lg==='nfl'?nt(String(x||'').toUpperCase()):dlAb(lg,x)};
+    var A=ssTeam(lg,ab(g.a)),B=ssTeam(lg,ab(g.h));
+    var sec='<h3>Season stats for the key players</h3>';
+    if(!A&&!B)sec+='<p class="src" style="margin-top:0">Season stats appear once the app has read box scores for these teams.</p>';
+    else sec+=[[g.an||g.a,A],[g.hn||g.h,B]].map(function(t){return t[1]?'<div style="margin:8px 0 2px"><b>'+esc(t[0])+'</b></div>'+t[1]:''}).join('')+'<p class="src" style="margin:6px 0 0">Built from the box scores the app has read this season. Football lines only count games where the player had a logged stat line.</p>';
+    var i=h.indexOf('<h3>Props the app predicted</h3>');
+    return i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
+  }catch(e){return h}
+    }};
+  },
+  /* opening a game reads those two teams first */
+  function(g){
+    try{
+    if(!window.claude&&DL_LG[g.lg]&&kind(g)==='up'){
+      var tk=['a','h'].map(function(s){return dlAb(g.lg,g[s])}),need=tk.some(function(k){return dtGames(g.lg,k)<5});
+      if(need&&!S.dtBusy&&!S['dtG_'+g.id]){S['dtG_'+g.id]=1;setTimeout(function(){dtRead(g.lg,[[g.a,g.an],[g.h,g.hn]])},200)}
+    }
+  }catch(e){}
+    return {post:function(h){
+      try{if(S.dtBusy&&S['dtG_'+g.id])h=h.replace('<h3>Season stats for the key players</h3>','<h3>Season stats for the key players</h3><p class="src" style="margin:0 0 6px">Reading each team’s full season now…</p>')}catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    try{if(kind(g)==='up')gpRecord(g)}catch(e){}
+    return {post:function(h){
+      try{
+    var load=S.dtBusy&&S['dtG_'+g.id];
+    if(load){var i0=h.indexOf('<h3>Props the app predicted</h3>');if(i0>=0)h=h.slice(0,i0)+h.slice(i0).replace('<h3>Props the app predicted</h3>','<h3>Props the app predicted</h3><p class="src" style="margin:0 0 6px">Still loading: reading each team’s full season. This list fills in on its own.</p>')}
+    var a=atdHtml(g);
+    if(a){var j=h.indexOf('<h3>Props the app predicted</h3>');if(j>=0){var e=h.indexOf('<h3',j+10);if(e<0)e=h.indexOf('<details class="more"',j);if(e<0)e=h.length;h=h.slice(0,e)+a+h.slice(e)}else h+=a}
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    if(kind(g)!=='up'||!DL_LG[g.lg])return h;
+    var L=bkProps(g),t='<h2 style="margin-top:22px">Full breakdown</h2>'+
+      (L.length?'<h3>Player projections</h3>'+bkTable(g,L)+'<h3>Correlated parlays</h3>'+bkParlays(g,L):'<p class="src">No graded props for this game yet.</p>');
+    var i=h.lastIndexOf('</div>');h=i>0?h.slice(0,i)+t+h.slice(i):h+t;
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    if(kind(g)!=='up'||!DL_LG[g.lg]||g.lg==='mlb')return h;
+    var head=h.slice(0,h.search(/<h3|<details|<h2 style/)),card=gmCard(g);
+    if(!card)return h;
+    var keep='';
+    ['Picks for this game','Player props for this game','Season stats for the key players','Props the app predicted'].forEach(function(t){keep+=secOf(h,t)});
+    var td='';try{td=atdHtml(g)}catch(e){}
+    var rest='';try{var L=bkProps(g);rest=(L.length?'<h3>Player projections</h3>'+bkTable(g,L)+'<h3>Correlated parlays</h3>'+bkParlays(g,L):'')}catch(e){}
+    var odds='';try{odds=dkLine(g)}catch(e){}
+    return head+card+td+keep+rest+odds+'</div>';
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{h=stripCard(h,'Players and props in this game','listed under')}catch(x){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var c=expCard(g);if(!c)return h;
+    var i=h.indexOf('<h3>Prediction</h3>'),j=i>=0?h.indexOf('<h3',i+10):-1;
+    if(j<0)j=h.search(/<h3/);
+    if(j<0)return h;
+    return h.slice(0,j)+c+h.slice(j);
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var c=seasonCard(g);if(!c)return h;
+    var i=h.indexOf('<h3>Expert locks</h3>');
+    if(i<0)i=h.indexOf('<h3>Prediction</h3>');
+    var j=i>=0?h.indexOf('<h3',i+10):-1;if(j<0)return h;
+    return h.slice(0,j)+c+h.slice(j);
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var c=pickCheck(g)+qbCard(g);if(!c)return h;
+    var i=h.indexOf('<h3>Prediction</h3>'),j=i>=0?h.indexOf('<h3',i+10):-1;
+    if(j<0)j=h.search(/<h3/);
+    if(j<0)return h;
+    return h.slice(0,j)+c+h.slice(j);
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var c=matchCard(g)+injCard(g)+lrnCard(g);if(!c)return h;
+    var i=h.indexOf('<h3>Prediction</h3>'),j=i>=0?h.indexOf('<h3',i+10):-1;
+    if(j<0)j=h.search(/<h3/);
+    if(j<0)return h;
+    return h.slice(0,j)+c+h.slice(j);
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+    var c=keyCard(g);if(!c)return h;
+    var i=h.indexOf('<h3>Who is missing</h3>');if(i<0)i=h.indexOf('<h3>Quarterback check</h3>');
+    if(i<0){var p=h.indexOf('<h3>Prediction</h3>'),j=p>=0?h.indexOf('<h3',p+10):-1;i=j>=0?j:h.search(/<h3/)}
+    if(i<0)return h;
+    return h.slice(0,i)+c+h.slice(i);
+  }catch(e){return h}
+    }};
+  },
+  /* the new layout */
+  function(g){
+    return {post:function(h){
+      try{
+    var p0=h.indexOf('<h3>');if(p0<0)return h;
+    var hd=h.indexOf('</button></div>');var head=hd>=0&&hd<p0?h.slice(0,hd+15):h.slice(0,0);
+    var body=h.slice(p0),k=kind(g);
+    var live='';
+    try{if(k!=='up'){var c=gbxCall(g)||'',pl=gbxPlayersHtml(g)||'',l7='';try{l7=live407(g)}catch(e7){}if(c||pl||l7)live='<div class="card" style="margin:10px 0">'+l7+c+(pl?'<div style="margin:10px 0 4px" class="src"><b>Player stats this game</b></div>'+pl:'')+'</div>'}}catch(e){}
+    var H=function(n,t){return '<h2 style="margin:22px 0 8px;font-size:19px">'+n+' · '+t+'</h2>'};
+    var used={},take=function(t){var s=sec185(body,t);if(s)used[t]=1;return s};
+    var pred=take('Prediction'),picks=take('Picks for this game'),hold=take('Does the pick hold up?');
+    var out=head+live;
+    out+=H(1,'Hitboard’s pick');
+    out+=pred?strip185(pred):'<div class="card" style="padding:10px 12px"><p class="src" style="margin:0">The prediction is still building for this game.</p></div>';
+    if(hold)out+=hold;
+    if(picks)out+=picks;
+    take('Expert locks');
+    out+=H(2,'Expert picks');
+    out+=expertBlock185(g,body);
+    out+=H(3,'Player props');
+    out+=props185(g);
+    var td=take('Anytime touchdown predictions');if(td)out+=td;
+    ['Player props for this game','Props the app predicted','Player projections','Season stats for the key players'].forEach(function(t){take(t)});
+    var more=['Reported absences','Trades this season','Season so far','Learning model','Correlated parlays','Props the app predicted','Player props for this game','Player projections','Season stats for the key players'];
+    var rest='';more.forEach(function(t){var s=sec185(body,t);if(s)rest+=s});
+    /* any other section not placed above */
+    body.split(/(?=<h3)/).forEach(function(s){var m=s.match(/^<h3>([\s\S]*?)<\/h3>/);if(!m)return;var t=m[1].replace(/<[^>]+>/g,'').trim();if(used[t]||more.some(function(x){return t.indexOf(x)===0}))return;rest+=bal185(s)});
+    if(rest)out+=H(4,'More on this game')+'<details data-m185=""'+(S.m185?' open':'')+' class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>Injuries, trades, season results, parlays and the app’s prop record</b></summary>'+rest+'</details>';
+    return out;
+  }catch(e){return h}
+    }};
+  },
+  function(g){
+    try{if(kind(g)==='up'){dkLoad186(g);if(g.lg==='nfl'&&Date.now()-S.depAt>60*60000)loadDepth(true)}}catch(e){}
+    return {post:function(h){
+      try{
+    if(g.lg==='nfl'){
+      var msg=S.depMsg?esc(S.depMsg)+'. Players ruled out are skipped, so the next man up counts as the starter.':'';
+      h=h.replace('Depth chart could not be loaded, so starters come from rosters and the injury report only.',S.depMsg&&/updated/.test(S.depMsg)?msg:'Depth chart could not be loaded yet, so starters come from rosters and the injury report only.');
+    }
+    var has=S.dk186[g.lg+'|'+g.sid];
+    var note=has?'Prop lines are DraftKings’ (the same lines ESPN shows), read '+new Date(has.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. Players without a DraftKings line use their season average.':'DraftKings prop lines are not posted for this game yet, so each line is the player’s season average.';
+    h=h.replace('The line is each player’s season average, fixed for this game.',esc(note));
+  }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    try{if(g.lg==='nfl')inactLoad187(g)}catch(e){}
+    return {post:function(h){
+      try{var rep=report187(g);if(rep){var mk2='<h2 style="margin:22px 0 8px;font-size:19px">2 · Expert picks</h2>';var i=h.indexOf(mk2);h=i>=0?h.slice(0,i)+rep+h.slice(i):h}}catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(kind(g)!=='up')return h;
+      var dd=ddHtml(g);if(!dd)return h;
+      var i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
+      if(i<0)i=h.indexOf('<h3');
+      return i>=0?h.slice(0,i)+dd+h.slice(i):h+dd;
+    }catch(e){return h}
+    }};
+  },
+  function(g){
+    var H=function(n,t){return '<h2 style="margin:22px 0 8px;font-size:19px">'+n+' · '+t+'</h2>'};
+    return {post:function(h){
+      try{
+      if(kind(g)!=='up')return h;
+      var mDD='<h2 style="margin:18px 0 8px;font-size:19px">Deep dive</h2>',m1='<h2 style="margin:22px 0 8px;font-size:19px">1 · ',m2='<h2 style="margin:22px 0 8px;font-size:19px">2 · ',m3='<h2 style="margin:22px 0 8px;font-size:19px">3 · ',m4='<h2 style="margin:22px 0 8px;font-size:19px">4 · ';
+      var iD=h.indexOf(mDD),i1=h.indexOf(m1),i2=h.indexOf(m2),i3=h.indexOf(m3),i4=h.indexOf(m4);
+      if(iD<0||i1<iD||i2<i1||i3<i2)return h;
+      var head=h.slice(0,iD),dd=h.slice(iD+mDD.length,i1),s1=h.slice(i1,i2),s3=h.slice(i3,i4>i3?i4:h.length),s4=i4>0?h.slice(i4):'';
+      var picks=sec185(s1,'Picks for this game'),lineup=sec185(s1,'Lineup report and tendencies');
+      /* props: drop players ruled out */
+      var props=s3.replace(/^<h2[^>]*>[\s\S]*?<\/h2>/,''),out=outNames257(g);
+      props=props.replace(/<details\b[\s\S]*?<\/details>/g,function(blk){var sm=blk.match(/<summary[^>]*>([\s\S]*?)<\/summary>/);if(!sm)return blk;var t=normName(sm[1].replace(/<[^>]+>/g,' '));for(var n in out){if(n&&t.indexOf(n)===0)return ''}return blk});
+      /* everything folded under "More": sort it */
+      var rest='',inj='',keepMore='';
+      var ds=s4.indexOf('</summary>'),de=s4.lastIndexOf('</details>');
+      if(ds>0&&de>ds)rest=s4.slice(ds+10,de);
+      var drop=['Props the app predicted','Player props for this game','Player projections','Odds by DraftKings','Game Preview','Odds detail'];
+      var injT=['Reported absences','Who is missing','Key players out','Injuries'];
+      rest.split(/(?=<h3)/).forEach(function(sec){
+        var m=sec.match(/^<h3[^>]*>([\s\S]*?)<\/h3>/);if(!m){if(sec.replace(/<[^>]+>/g,'').trim())keepMore+=bal185(sec);return}
+        var t=m[1].replace(/<[^>]+>/g,'').trim();
+        if(drop.some(function(x){return t.indexOf(x)===0}))return;
+        if(injT.some(function(x){return t.indexOf(x)===0})){inj+=bal185(sec);return}
+        keepMore+=bal185(sec);
+      });
+      var o=head;
+      o+=H(1,'Deep dive')+dd;
+      if(picks)o+='<div class="dd-sec"><div class="dd-h">Every bet for this game</div>'+strip185(picks)+'</div>';
+      o+=H(2,'Player props')+(props.replace(/<[^>]+>/g,'').trim()?props:'<div class="card empty">No player props for this game yet.</div>');
+      var ij=(lineup?strip185(lineup):'')+inj;
+      o+=H(3,'Injuries and lineups')+(ij||'<div class="card empty">No notable injuries reported for this game.</div>');
+      if(keepMore)o+=H(4,'More on this game')+'<details data-m185=""'+(S.m185?' open':'')+' class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>Trades, season results, the learning model and parlays</b></summary>'+keepMore+'</details>';
+      return o;
+    }catch(e){return h}
+    }};
+  },
+  /* a shorter "More": season stats and the season so far only */
+  function(g){
+    return {post:function(h){
+      try{
+      if(kind(g)!=='up')return h;
+      var m4='<h2 style="margin:22px 0 8px;font-size:19px">4 · More on this game</h2>',i=h.indexOf(m4);if(i<0)return h;
+      var body=h.slice(i+m4.length),ds=body.indexOf('</summary>'),de=body.lastIndexOf('</details>');if(ds<0||de<ds)return h;
+      var keep=['Season stats for the key players','Season so far'],out='';
+      body.slice(ds+10,de).split(/(?=<h3)/).forEach(function(sec){var m=sec.match(/^<h3[^>]*>([\s\S]*?)<\/h3>/);if(!m)return;var t=m[1].replace(/<[^>]+>/g,'').trim();if(keep.some(function(k){return t.indexOf(k)===0}))out+=bal185(sec)});
+      if(!out)return h.slice(0,i);
+      return h.slice(0,i)+m4+'<details data-m185=""'+(S.m185?' open':'')+' class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>Season stats and results</b></summary>'+out+'</details>';
+    }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(kind(g)!=='up')return h;
+      var sm=simHtml276(g);if(!sm)return h;
+      var i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
+      if(i<0)i=h.indexOf('<h3');
+      return i>=0?h.slice(0,i)+sm+h.slice(i):h+sm;
+    }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(kind(g)!=='up')return h;
+      var m=mu280Html(g);if(!m)return h;
+      var i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
+      return i>=0?h.slice(0,i)+m+h.slice(i):h+m;
+    }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(kind(g)!=='up')return h;
+      var p=pred282Html(g);if(!p)return h;
+      var i=h.indexOf('<h2 style="margin:18px 0 8px;font-size:19px">Simulation</h2>');
+      if(i<0)i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
+      return i>=0?h.slice(0,i)+p+h.slice(i):h+p;
+    }catch(e){return h}
+    }};
+  },
+  /* ---------- the window ---------- */
+  function(g){
+    return {post:function(h){
+      if(kind(g)!=='up')return h;
+      try{
+      var mk=function(t){return h.indexOf(t)},cut=[mk('<h2 style="margin:18px 0 8px;font-size:19px">Hitboard’s prediction</h2>'),mk('<h2 style="margin:18px 0 8px;font-size:19px">Simulation</h2>'),mk('<h2 style="margin:18px 0 8px;font-size:19px">Player matchups</h2>'),mk('<h2 style="margin:22px 0 8px;font-size:19px">1 · ')].filter(function(i){return i>=0});
+      if(!cut.length)return h;
+      var head=h.slice(0,Math.min.apply(null,cut));
+      var m3='<h2 style="margin:22px 0 8px;font-size:19px">3 · ',m4='<h2 style="margin:22px 0 8px;font-size:19px">4 · ',i3=h.indexOf(m3),i4=h.indexOf(m4);
+      var inj=i3>=0?h.slice(i3,i4>i3?i4:h.length).replace(/^<h2[^>]*>[\s\S]*?<\/h2>/,''):'',more=i4>=0?h.slice(i4).replace(/^<h2[^>]*>[\s\S]*?<\/h2>/,''):'';
+      var d=null,X=null,e=null;try{d=ddFor(g)}catch(x){}try{X=simRun276(g)}catch(x){}try{e=expFor(g)}catch(x){}
+      var pl='';try{pl=players284(g,X)}catch(x){}
+      var bt='';try{bt=bets284(g,X)}catch(x){}
+      var S1=[['pick','The pick'],['why','Why'],['lineups','Lineups and news']];if(pl)S1.push(['players','Players']);if(bt)S1.push(['bets','More ways to bet']);S1.push(['sim','Simulation']);S1.push(['more','Tracked props and more']);
+      var nav='<div class="chips" role="navigation" aria-label="Sections" style="padding:6px 0;margin:6px 0 0">'+S1.map(function(s){return '<button class="chip" data-act="hbjump" data-t="'+s[0]+'">'+s[1]+'</button>'}).join('')+'</div>';
+      var o=head+nav,n=0,body={pick:function(){return pick284(g,d,X,e)},why:function(){return why284(g,d,X,e)},lineups:function(){return lineup284(g,e,inj)},players:function(){return pl},bets:function(){return bt},sim:function(){return simCard284(g,X)},more:function(){var t='';try{t=tracked285(g)}catch(x){}return t+(more.replace(/<[^>]+>/g,'').trim()?more:'')}};
+      S1.forEach(function(s){var c='';try{c=body[s[0]]()}catch(x){c='<div class="card empty">This section could not be built.</div>'}o+=H284(s[0],++n,s[1])+c});
+      return tidy295(o,g).replace(/<li>[^<]*(?:break even|price needs|\bodds\b)[^<]*<\/li>/g,'');
+    }catch(err){return h}
+    }};
+  }
+];
+function feedSheet(){
+  var t=this,a=arguments,S=(feedSheet__steps||[]),P=new Array(S.length),i,j;
+  for(i=S.length-1;i>=0;i--)P[i]=S[i].apply(t,a);
+  try{
+    var h=feedSheet__base.apply(t,a);
+    for(i=0;i<S.length;i++){var f=P[i].fin;if(f){P[i].fin=null;f()}h=P[i].post(h)}
+    return h;
+  }finally{for(j=0;j<P.length;j++)if(P[j]&&P[j].fin){var f2=P[j].fin;P[j].fin=null;f2()}}
+}
 
 /* ---------- block34: fetch timeout, lazy weather, live Kalshi lines ---------- */
 function fetchT(url,ms){
@@ -5753,13 +6153,7 @@ function teamOfName(lg,name){
 }
 var whyBlock;
 var feedSheet1=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet1(g),w=S.sheet&&S.sheet.id===g.id?S.sheet.why:null;
-  if(!w)return h;
-  var blk='';try{blk=whyBlock(g,w)}catch(e){}
-  var i=h.indexOf('</div></div>');if(i>=0&&blk)h=h.slice(0,i+12)+blk+h.slice(i+12);
-  return h.replace('<details class="more">','<details class="more" open>');
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* ---------- block66: Game Preview write-up and a fuller "Why this pick" ---------- */
 
@@ -5880,24 +6274,7 @@ function outFor(g){
 /* ---------- block68: prediction and detailed case at the top of every game; ESPN data list removed ---------- */
 function pvHtml(g){return ''}
 var feedSheet2=feedSheet;
-feedSheet=function(g){
-  var sh=S.sheet&&S.sheet.id===g.id?S.sheet:null,why=null,up=false;
-  try{up=kind(g)==='up'}catch(e){}
-  if(sh){why=sh.why||null;
-    if(!why&&up){var bs=null;try{bs=picksFor(g)}catch(e){}if(bs&&bs.length)why={t:bs[0].t}}
-    sh.why=null}
-  var h;
-  try{h=feedSheet2(g)}finally{if(sh)sh.why=why&&why.auto?null:why}
-  if(!why||!up)return h;
-  var blk='';try{blk=whyBlock(g,why)}catch(e){}
-  if(!blk)return h;
-  var a=h.indexOf('<h3>Prediction</h3>'),pred='';
-  if(a>=0){var e2=h.indexOf('<h3>',a+10);if(e2<0)e2=h.length;pred=h.slice(a,e2);h=h.slice(0,a)+h.slice(e2)}
-  var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);
-  if(i<0)return h;
-  i+=mk.length;
-  return h.slice(0,i)+pred+blk+h.slice(i);
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* ---------- block69: writers-agree badge (logged and tested in Results); NBA team ratings from this season only ---------- */
 var NBA_THIS=false,NBAT_LAST=null;
@@ -6062,13 +6439,7 @@ function oddsDetail(g){
   return h+'<p class="src" style="margin-bottom:0">Compare these prices with your own book before betting. A model edge is an estimate, not a guarantee.</p></div>';
 }
 var feedSheet5=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet5(g),o='';
-  try{o=oddsDetail(g)}catch(e){o=''}
-  if(!o)return h;
-  var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);
-  return i<0?h:h.slice(0,i+mk.length)+o+h.slice(i+mk.length);
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* ---------- block72: search for a team and its upcoming matchups ---------- */
 S.gq='';
@@ -6775,14 +7146,7 @@ whyBlock=function(g,why){var up=false;try{up=kind(g)==='up'}catch(e){}if(up&&(g.
 var coverBreakdown3=coverBreakdown;
 coverBreakdown=function(g){var up=false;try{up=kind(g)==='up'}catch(e){}if(up&&(g.lg==='ncaafb'||g.lg==='nfl'||g.lg==='nba'||g.lg==='nhl'))return '';return coverBreakdown3(g)};
 var feedSheet3=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet3(g),blk='';
-  try{blk=pickBlock(g)}catch(e){blk=''}
-  if(!blk)return h;
-  var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);
-  if(i<0)return h;i+=mk.length;
-  return h.slice(0,i)+blk+h.slice(i);
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* v119: outside-analyst read, folded into the write-up and the confidence word. Source is never named. */
 
@@ -8850,19 +9214,7 @@ function gbxMatchup(g){
   return rows.length?'<details style="margin-top:8px"><summary class="src" style="cursor:pointer">What each defense gives up by position</summary>'+rows.join('')+'</details>':'';
 }
 var feedSheet105=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet105(g);
-  try{
-    if(['nfl','ncaafb','nba','ncaamb','nhl','mlb'].indexOf(g.lg)<0)return h;
-    var k=kind(g);if(k!=='up')gbxEnsure(g);
-    var sec='<div class="card" style="margin:10px 0"><b>Players and props in this game</b>';
-    sec+=gbxCall(g);
-    if(k!=='up')sec+='<div style="margin:6px 0 4px" class="src"><b>Player stats</b></div>'+gbxPlayersHtml(g);
-    sec+='<div style="margin:10px 0 4px" class="src"><b>My props for this game</b></div>'+gbxProps(g)+gbxMatchup(g)+'</div>';
-    var i=h.indexOf('</button></div>');
-    return i>=0?h.slice(0,i+15)+sec+h.slice(i+15):sec+h;
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* v149: props use recent form (last games from box scores) and the last meeting with this opponent, on top of the matchup */
 var _tix={},_tixK='';
@@ -9766,11 +10118,7 @@ pickModel=function(g){
 
 /* banner at the top of every game, and a short tag on game cards */
 var feedSheet111=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet111(g);
-  try{var b=kind(g)!=='final'?injBanner(g):'';if(b){var i=h.indexOf('</button></div>');if(i>=0)h=h.slice(0,i+15)+b+h.slice(i+15)}}catch(e){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 
 
 /* injury tracker: switch, plus the raw report so nothing is hidden from you */
@@ -10817,7 +11165,7 @@ function lgTag177(h,g){
   try{var n=lgName(g.lg);if(!n||h.indexOf('class="label">'+n+' · ')>=0)return h;return h.replace('class="label">','class="label">'+esc(n)+' · ')}catch(e){return h}
 }
 
-var feedSheet177=feedSheet;feedSheet=function(g){return lgTag177(feedSheet177.apply(this,arguments),g)};
+var feedSheet177=feedSheet;/* feedSheet step moved into the merged feedSheet */
 try{render()}catch(e){}
 
 /* v178: each game window shows the props the app predicted for it and tracks them against the box score */
@@ -10859,17 +11207,7 @@ function pdHtml(g){
   h+=R.map(function(r){return '<div class="card" style="padding:10px 12px;margin:0 0 6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span><b>'+esc(r.n)+'</b> <span class="src">'+esc(r.t||'')+'</span><br><span class="src">'+esc(r.txt)+(r.v!=null?' · so far '+fmt106(r.v):'')+'</span></span><span class="tag '+r.tone+'">'+esc(r.st)+'</span></div></div>'}).join('');
   return h+'<p class="src">The line is the one the app shows, not your sportsbook’s. Results are saved to the Results tab.</p>';
 }
-var feedSheet178=feedSheet;feedSheet=function(g){
-  var h=feedSheet178.apply(this,arguments);
-  try{
-    var bx=S.box&&S.box[g.id];
-    if(kind(g)!=='up'&&!(bx&&bx.j)&&!S._pdTry){S._pdTry={};}
-    if(kind(g)!=='up'&&!(bx&&bx.j)&&S._pdTry&&!S._pdTry[g.id]){S._pdTry[g.id]=1;boxFetch(g).then(function(){if(S.sheet&&S.sheet.id===g.id)renderSheet()})}
-    var sec=pdHtml(g),i=h.indexOf('<h2 style="margin-top:22px">');
-    if(i<0)i=h.indexOf('<details class="more"');
-    return i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
-  }catch(e){return h}
-};
+var feedSheet178=feedSheet;/* feedSheet step moved into the merged feedSheet */
 try{render()}catch(e){}
 
 /* v178: college basketball props. Players and projections come from the game logs, since there is no other player feed. */
@@ -11413,19 +11751,7 @@ function ssTeam(lg,team,tm){
   return L.slice(0,6).map(function(x){var n=pfPretty(x.k);return '<div style="padding:5px 0;border-top:1px solid var(--line)"><b>'+esc(n)+'</b>'+ssLine(lg,n)+'</div>'}).join('');
 }
 var feedSheet143=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet143.apply(this,arguments);
-  try{
-    if(kind(g)!=='up'||!DL_LG[g.lg])return h;
-    var lg=g.lg,ab=function(x){return lg==='nfl'?nt(String(x||'').toUpperCase()):dlAb(lg,x)};
-    var A=ssTeam(lg,ab(g.a)),B=ssTeam(lg,ab(g.h));
-    var sec='<h3>Season stats for the key players</h3>';
-    if(!A&&!B)sec+='<p class="src" style="margin-top:0">Season stats appear once the app has read box scores for these teams.</p>';
-    else sec+=[[g.an||g.a,A],[g.hn||g.h,B]].map(function(t){return t[1]?'<div style="margin:8px 0 2px"><b>'+esc(t[0])+'</b></div>'+t[1]:''}).join('')+'<p class="src" style="margin:6px 0 0">Built from the box scores the app has read this season. Football lines only count games where the player had a logged stat line.</p>';
-    var i=h.indexOf('<h3>Props the app predicted</h3>');
-    return i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 try{render()}catch(e){}
 
 /* v189: every upcoming game in the list shows who covers and a predicted score */
@@ -11513,17 +11839,7 @@ function dtAll(){
 if(!window.claude){setTimeout(dtAll,20000);setInterval(function(){S.dtTried={};dtAll()},3*3600*1000)}
 /* opening a game reads those two teams first */
 var feedSheet145=feedSheet;
-feedSheet=function(g){
-  try{
-    if(!window.claude&&DL_LG[g.lg]&&kind(g)==='up'){
-      var tk=['a','h'].map(function(s){return dlAb(g.lg,g[s])}),need=tk.some(function(k){return dtGames(g.lg,k)<5});
-      if(need&&!S.dtBusy&&!S['dtG_'+g.id]){S['dtG_'+g.id]=1;setTimeout(function(){dtRead(g.lg,[[g.a,g.an],[g.h,g.hn]])},200)}
-    }
-  }catch(e){}
-  var h=feedSheet145.apply(this,arguments);
-  try{if(S.dtBusy&&S['dtG_'+g.id])h=h.replace('<h3>Season stats for the key players</h3>','<h3>Season stats for the key players</h3><p class="src" style="margin:0 0 6px">Reading each team’s full season now…</p>')}catch(e){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 /* show progress on the board */
 var vBoard145=vBoard;
 vBoard=function(){
@@ -11631,17 +11947,7 @@ function gpRecord(g){
   }catch(e){}
 }
 var feedSheet146=feedSheet;
-feedSheet=function(g){
-  try{if(kind(g)==='up')gpRecord(g)}catch(e){}
-  var h=feedSheet146.apply(this,arguments);
-  try{
-    var load=S.dtBusy&&S['dtG_'+g.id];
-    if(load){var i0=h.indexOf('<h3>Props the app predicted</h3>');if(i0>=0)h=h.slice(0,i0)+h.slice(i0).replace('<h3>Props the app predicted</h3>','<h3>Props the app predicted</h3><p class="src" style="margin:0 0 6px">Still loading: reading each team’s full season. This list fills in on its own.</p>')}
-    var a=atdHtml(g);
-    if(a){var j=h.indexOf('<h3>Props the app predicted</h3>');if(j>=0){var e=h.indexOf('<h3',j+10);if(e<0)e=h.indexOf('<details class="more"',j);if(e<0)e=h.length;h=h.slice(0,e)+a+h.slice(e)}else h+=a}
-  }catch(e){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 /* the older "My props" box now points at the list */
 var gbxProps146=gbxProps;
 gbxProps=function(g){
@@ -11932,16 +12238,7 @@ function bkParlays(g,L){
 }
 
 var feedSheet149=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet149.apply(this,arguments);
-  try{
-    if(kind(g)!=='up'||!DL_LG[g.lg])return h;
-    var L=bkProps(g),t='<h2 style="margin-top:22px">Full breakdown</h2>'+
-      (L.length?'<h3>Player projections</h3>'+bkTable(g,L)+'<h3>Correlated parlays</h3>'+bkParlays(g,L):'<p class="src">No graded props for this game yet.</p>');
-    var i=h.lastIndexOf('</div>');h=i>0?h.slice(0,i)+t+h.slice(i):h+t;
-  }catch(e){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 try{render()}catch(e){}
 
 /* v195: matchup wording in angle cards and anytime-TD reasons */
@@ -12021,20 +12318,7 @@ function gmCard(g){
     '<p class="src" style="margin:8px 0 0">Built from this season’s team and player box scores, how each side matches up with the other, injuries and weather. Small samples early in the season can mislead.</p></div>';
 }
 var feedSheet151=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet151.apply(this,arguments);
-  try{
-    if(kind(g)!=='up'||!DL_LG[g.lg]||g.lg==='mlb')return h;
-    var head=h.slice(0,h.search(/<h3|<details|<h2 style/)),card=gmCard(g);
-    if(!card)return h;
-    var keep='';
-    ['Picks for this game','Player props for this game','Season stats for the key players','Props the app predicted'].forEach(function(t){keep+=secOf(h,t)});
-    var td='';try{td=atdHtml(g)}catch(e){}
-    var rest='';try{var L=bkProps(g);rest=(L.length?'<h3>Player projections</h3>'+bkTable(g,L)+'<h3>Correlated parlays</h3>'+bkParlays(g,L):'')}catch(e){}
-    var odds='';try{odds=dkLine(g)}catch(e){}
-    return head+card+td+keep+rest+odds+'</div>';
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 /* player window: one prediction card replaces the separate matchup and report card sections */
 var pbSheet151=pbSheet;
 pbSheet=function(s){
@@ -12367,11 +12651,7 @@ function stripCard(h,phrase,must){
   return h.slice(0,s)+h.slice(end);
 }
 var feedSheet157=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet157.apply(this,arguments);
-  try{h=stripCard(h,'Players and props in this game','listed under')}catch(x){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 try{render()}catch(e){}
 
 /* ---------- block158 (v213): depth charts for starters, and a plain-language game script ---------- */
@@ -12527,16 +12807,7 @@ function expCard(g){
     '<p class="src" style="margin:8px 0 0">Entered by hand from expert picks and injury reports as of '+EXP_AT+'. It does not update live, and injury statuses can change before kickoff. Experts mostly follow the betting line, so agreement is not an edge by itself.</p></div>';
 }
 var feedSheet158=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet158.apply(this,arguments);
-  try{
-    var c=expCard(g);if(!c)return h;
-    var i=h.indexOf('<h3>Prediction</h3>'),j=i>=0?h.indexOf('<h3',i+10):-1;
-    if(j<0)j=h.search(/<h3/);
-    if(j<0)return h;
-    return h.slice(0,j)+c+h.slice(j);
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 var schRow158=schRow;
 schRow=function(g){
   var h=schRow158.apply(this,arguments);
@@ -12630,16 +12901,7 @@ function seasonBlock(nm,L){
     '<div class="src">'+(pf/n).toFixed(1)+' points for, '+(pa/n).toFixed(1)+' against per game (margin '+((pf-pa)/n>=0?'+':'')+((pf-pa)/n).toFixed(1)+') over '+n+' games</div><div>'+last+'</div>';
 }
 var feedSheet160=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet160.apply(this,arguments);
-  try{
-    var c=seasonCard(g);if(!c)return h;
-    var i=h.indexOf('<h3>Expert locks</h3>');
-    if(i<0)i=h.indexOf('<h3>Prediction</h3>');
-    var j=i>=0?h.indexOf('<h3',i+10):-1;if(j<0)return h;
-    return h.slice(0,j)+c+h.slice(j);
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 /* picks tab: all upcoming games for the sport, those without an expert pick listed underneath */
 
 /* ---------- block162 (v217): tolerant season-schedule reader with visible diagnostics, Pitt-FSU expert entry ---------- */
@@ -13135,16 +13397,7 @@ function pickCheck(g){
   return '<h3>Does the pick hold up?</h3><div class="card" style="padding:12px;border-left:5px solid '+v[1]+'"><div style="font-weight:700;margin-bottom:4px">'+v[0]+'</div><ul class="pts" style="margin:0">'+items.map(function(i){return '<li>'+(i[0]==='+'?'✓ ':'⚠ ')+esc(i[1])+'</li>'}).join('')+'</ul><p class="src" style="margin:8px 0 0">A checklist, not a probability. Experts mostly follow the betting line, so agreement is not an edge by itself.</p></div>';
 }
 var feedSheet170=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet170.apply(this,arguments);
-  try{
-    var c=pickCheck(g)+qbCard(g);if(!c)return h;
-    var i=h.indexOf('<h3>Prediction</h3>'),j=i>=0?h.indexOf('<h3',i+10):-1;
-    if(j<0)j=h.search(/<h3/);
-    if(j<0)return h;
-    return h.slice(0,j)+c+h.slice(j);
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 /* the grade also counts a doubtful or questionable starting quarterback (smaller weight than out) */
 var grOutW170=grOutW;
 grOutW=function(lg,key){
@@ -13263,16 +13516,7 @@ function lrnCard(g){
   return '<h3>Learning model</h3><div class="card" style="padding:12px"><p style="margin:0"><b>'+esc(shortNm(g,s))+'</b> '+Math.round(pp*100)+'%</p><p class="src" style="margin:4px 0 0">Re-weighted from '+L.n+' finished games using the app’s margin, injury burden and expert lean. It is trained on the same games it is scored on, so expect it to look better than it will be going forward.</p></div>';
 }
 var feedSheet171=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet171.apply(this,arguments);
-  try{
-    var c=matchCard(g)+injCard(g)+lrnCard(g);if(!c)return h;
-    var i=h.indexOf('<h3>Prediction</h3>'),j=i>=0?h.indexOf('<h3',i+10):-1;
-    if(j<0)j=h.search(/<h3/);
-    if(j<0)return h;
-    return h.slice(0,j)+c+h.slice(j);
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 var vResults171=vResults;
 vResults=function(){
   var h=vResults171.apply(this,arguments);
@@ -13366,16 +13610,7 @@ grOutW=function(lg,key){
   return r;
 };
 var feedSheet172=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet172.apply(this,arguments);
-  try{
-    var c=keyCard(g);if(!c)return h;
-    var i=h.indexOf('<h3>Who is missing</h3>');if(i<0)i=h.indexOf('<h3>Quarterback check</h3>');
-    if(i<0){var p=h.indexOf('<h3>Prediction</h3>'),j=p>=0?h.indexOf('<h3',p+10):-1;i=j>=0?j:h.search(/<h3/)}
-    if(i<0)return h;
-    return h.slice(0,i)+c+h.slice(i);
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* ---------- block173 (v231): the open game window never jumps or restarts while you read it ---------- */
 var _rsT=null,renderSheet173=renderSheet;
@@ -14136,37 +14371,7 @@ document.addEventListener('click',function(e){
 
 /* the new layout */
 var feedSheet185=feedSheet;
-feedSheet=function(g){
-  var h=feedSheet185.apply(this,arguments);
-  try{
-    var p0=h.indexOf('<h3>');if(p0<0)return h;
-    var hd=h.indexOf('</button></div>');var head=hd>=0&&hd<p0?h.slice(0,hd+15):h.slice(0,0);
-    var body=h.slice(p0),k=kind(g);
-    var live='';
-    try{if(k!=='up'){var c=gbxCall(g)||'',pl=gbxPlayersHtml(g)||'',l7='';try{l7=live407(g)}catch(e7){}if(c||pl||l7)live='<div class="card" style="margin:10px 0">'+l7+c+(pl?'<div style="margin:10px 0 4px" class="src"><b>Player stats this game</b></div>'+pl:'')+'</div>'}}catch(e){}
-    var H=function(n,t){return '<h2 style="margin:22px 0 8px;font-size:19px">'+n+' · '+t+'</h2>'};
-    var used={},take=function(t){var s=sec185(body,t);if(s)used[t]=1;return s};
-    var pred=take('Prediction'),picks=take('Picks for this game'),hold=take('Does the pick hold up?');
-    var out=head+live;
-    out+=H(1,'Hitboard’s pick');
-    out+=pred?strip185(pred):'<div class="card" style="padding:10px 12px"><p class="src" style="margin:0">The prediction is still building for this game.</p></div>';
-    if(hold)out+=hold;
-    if(picks)out+=picks;
-    take('Expert locks');
-    out+=H(2,'Expert picks');
-    out+=expertBlock185(g,body);
-    out+=H(3,'Player props');
-    out+=props185(g);
-    var td=take('Anytime touchdown predictions');if(td)out+=td;
-    ['Player props for this game','Props the app predicted','Player projections','Season stats for the key players'].forEach(function(t){take(t)});
-    var more=['Reported absences','Trades this season','Season so far','Learning model','Correlated parlays','Props the app predicted','Player props for this game','Player projections','Season stats for the key players'];
-    var rest='';more.forEach(function(t){var s=sec185(body,t);if(s)rest+=s});
-    /* any other section not placed above */
-    body.split(/(?=<h3)/).forEach(function(s){var m=s.match(/^<h3>([\s\S]*?)<\/h3>/);if(!m)return;var t=m[1].replace(/<[^>]+>/g,'').trim();if(used[t]||more.some(function(x){return t.indexOf(x)===0}))return;rest+=bal185(s)});
-    if(rest)out+=H(4,'More on this game')+'<details data-m185=""'+(S.m185?' open':'')+' class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>Injuries, trades, season results, parlays and the app’s prop record</b></summary>'+rest+'</details>';
-    return out;
-  }catch(e){return h}
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* v245: DraftKings player-prop lines (the same lines ESPN shows) and a fresher depth chart that skips injured players */
 function https186(u){return String(u||'').replace(/^http:\/\//,'https://')}
@@ -14243,20 +14448,7 @@ function dkSweep186(){
 setTimeout(function(){try{dkSweep186()}catch(e){}},9000);
 setInterval(function(){try{dkSweep186()}catch(e){}},30*60000);
 var feedSheet186=feedSheet;
-feedSheet=function(g){
-  try{if(kind(g)==='up'){dkLoad186(g);if(g.lg==='nfl'&&Date.now()-S.depAt>60*60000)loadDepth(true)}}catch(e){}
-  var h=feedSheet186.apply(this,arguments);
-  try{
-    if(g.lg==='nfl'){
-      var msg=S.depMsg?esc(S.depMsg)+'. Players ruled out are skipped, so the next man up counts as the starter.':'';
-      h=h.replace('Depth chart could not be loaded, so starters come from rosters and the injury report only.',S.depMsg&&/updated/.test(S.depMsg)?msg:'Depth chart could not be loaded yet, so starters come from rosters and the injury report only.');
-    }
-    var has=S.dk186[g.lg+'|'+g.sid];
-    var note=has?'Prop lines are DraftKings’ (the same lines ESPN shows), read '+new Date(has.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'. Players without a DraftKings line use their season average.':'DraftKings prop lines are not posted for this game yet, so each line is the player’s season average.';
-    h=h.replace('The line is each player’s season average, fixed for this game.',esc(note));
-  }catch(e){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 /* the line: DraftKings when posted, otherwise the season-average line */
 var pbLine186=pbLine;
 pbLine=function(lg,cat,n,proj){
@@ -14507,12 +14699,7 @@ function report187(g){
   return '<h3>Lineup report and tendencies</h3><div class="card" style="padding:10px 12px"><ul class="pts" style="margin:0">'+rows.join('')+'</ul></div>';
 }
 var feedSheet187=feedSheet;
-feedSheet=function(g){
-  try{if(g.lg==='nfl')inactLoad187(g)}catch(e){}
-  var h=feedSheet187.apply(this,arguments);
-  try{var rep=report187(g);if(rep){var mk2='<h2 style="margin:22px 0 8px;font-size:19px">2 · Expert picks</h2>';var i=h.indexOf(mk2);h=i>=0?h.slice(0,i)+rep+h.slice(i):h}}catch(e){}
-  return h;
-};
+/* feedSheet step moved into the merged feedSheet */
 
 /* v247: college football Week 12 expert picks (entered Nov 20), with the matchup breakdowns behind them */
 (function(){
@@ -14960,16 +15147,7 @@ var MKN256={sp:'Spread',ml:'Winner',tot:'Total'};
 
 (function(){
   var fs0=feedSheet;
-  feedSheet=function(g){
-    var h=fs0.apply(this,arguments);
-    try{
-      if(kind(g)!=='up')return h;
-      var dd=ddHtml(g);if(!dd)return h;
-      var i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
-      if(i<0)i=h.indexOf('<h3');
-      return i>=0?h.slice(0,i)+dd+h.slice(i):h+dd;
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 
 /* ---------- the Games tab: sport → day → kickoff time ---------- */
@@ -15177,41 +15355,7 @@ function ddForm(g,s){
 (function(){
   var fs0=feedSheet;
   var H=function(n,t){return '<h2 style="margin:22px 0 8px;font-size:19px">'+n+' · '+t+'</h2>'};
-  feedSheet=function(g){
-    var h=fs0.apply(this,arguments);
-    try{
-      if(kind(g)!=='up')return h;
-      var mDD='<h2 style="margin:18px 0 8px;font-size:19px">Deep dive</h2>',m1='<h2 style="margin:22px 0 8px;font-size:19px">1 · ',m2='<h2 style="margin:22px 0 8px;font-size:19px">2 · ',m3='<h2 style="margin:22px 0 8px;font-size:19px">3 · ',m4='<h2 style="margin:22px 0 8px;font-size:19px">4 · ';
-      var iD=h.indexOf(mDD),i1=h.indexOf(m1),i2=h.indexOf(m2),i3=h.indexOf(m3),i4=h.indexOf(m4);
-      if(iD<0||i1<iD||i2<i1||i3<i2)return h;
-      var head=h.slice(0,iD),dd=h.slice(iD+mDD.length,i1),s1=h.slice(i1,i2),s3=h.slice(i3,i4>i3?i4:h.length),s4=i4>0?h.slice(i4):'';
-      var picks=sec185(s1,'Picks for this game'),lineup=sec185(s1,'Lineup report and tendencies');
-      /* props: drop players ruled out */
-      var props=s3.replace(/^<h2[^>]*>[\s\S]*?<\/h2>/,''),out=outNames257(g);
-      props=props.replace(/<details\b[\s\S]*?<\/details>/g,function(blk){var sm=blk.match(/<summary[^>]*>([\s\S]*?)<\/summary>/);if(!sm)return blk;var t=normName(sm[1].replace(/<[^>]+>/g,' '));for(var n in out){if(n&&t.indexOf(n)===0)return ''}return blk});
-      /* everything folded under "More": sort it */
-      var rest='',inj='',keepMore='';
-      var ds=s4.indexOf('</summary>'),de=s4.lastIndexOf('</details>');
-      if(ds>0&&de>ds)rest=s4.slice(ds+10,de);
-      var drop=['Props the app predicted','Player props for this game','Player projections','Odds by DraftKings','Game Preview','Odds detail'];
-      var injT=['Reported absences','Who is missing','Key players out','Injuries'];
-      rest.split(/(?=<h3)/).forEach(function(sec){
-        var m=sec.match(/^<h3[^>]*>([\s\S]*?)<\/h3>/);if(!m){if(sec.replace(/<[^>]+>/g,'').trim())keepMore+=bal185(sec);return}
-        var t=m[1].replace(/<[^>]+>/g,'').trim();
-        if(drop.some(function(x){return t.indexOf(x)===0}))return;
-        if(injT.some(function(x){return t.indexOf(x)===0})){inj+=bal185(sec);return}
-        keepMore+=bal185(sec);
-      });
-      var o=head;
-      o+=H(1,'Deep dive')+dd;
-      if(picks)o+='<div class="dd-sec"><div class="dd-h">Every bet for this game</div>'+strip185(picks)+'</div>';
-      o+=H(2,'Player props')+(props.replace(/<[^>]+>/g,'').trim()?props:'<div class="card empty">No player props for this game yet.</div>');
-      var ij=(lineup?strip185(lineup):'')+inj;
-      o+=H(3,'Injuries and lineups')+(ij||'<div class="card empty">No notable injuries reported for this game.</div>');
-      if(keepMore)o+=H(4,'More on this game')+'<details data-m185=""'+(S.m185?' open':'')+' class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>Trades, season results, the learning model and parlays</b></summary>'+keepMore+'</details>';
-      return o;
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 (function(){
   try{var st=document.createElement('style');st.textContent=
@@ -15333,18 +15477,7 @@ function ddHtml(g){
 /* a shorter "More": season stats and the season so far only */
 (function(){
   var fs0=feedSheet;
-  feedSheet=function(g){
-    var h=fs0.apply(this,arguments);
-    try{
-      if(kind(g)!=='up')return h;
-      var m4='<h2 style="margin:22px 0 8px;font-size:19px">4 · More on this game</h2>',i=h.indexOf(m4);if(i<0)return h;
-      var body=h.slice(i+m4.length),ds=body.indexOf('</summary>'),de=body.lastIndexOf('</details>');if(ds<0||de<ds)return h;
-      var keep=['Season stats for the key players','Season so far'],out='';
-      body.slice(ds+10,de).split(/(?=<h3)/).forEach(function(sec){var m=sec.match(/^<h3[^>]*>([\s\S]*?)<\/h3>/);if(!m)return;var t=m[1].replace(/<[^>]+>/g,'').trim();if(keep.some(function(k){return t.indexOf(k)===0}))out+=bal185(sec)});
-      if(!out)return h.slice(0,i);
-      return h.slice(0,i)+m4+'<details data-m185=""'+(S.m185?' open':'')+' class="card" style="padding:8px 12px"><summary style="cursor:pointer"><b>Season stats and results</b></summary>'+out+'</details>';
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 (function(){
   try{var st=document.createElement('style');st.textContent=
@@ -17141,16 +17274,7 @@ function simHtml276(g){
 }
 (function(){
   var fs276=feedSheet;
-  feedSheet=function(g){
-    var h=fs276.apply(this,arguments);
-    try{
-      if(kind(g)!=='up')return h;
-      var sm=simHtml276(g);if(!sm)return h;
-      var i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
-      if(i<0)i=h.indexOf('<h3');
-      return i>=0?h.slice(0,i)+sm+h.slice(i):h+sm;
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 /* ---------- props tab: simulation chance on every prop card ---------- */
 function simPropLine276(lg,r,cat,line,dir){
@@ -17345,15 +17469,7 @@ function mu280Html(g){
 }
 (function(){
   var fs280=feedSheet;
-  feedSheet=function(g){
-    var h=fs280.apply(this,arguments);
-    try{
-      if(kind(g)!=='up')return h;
-      var m=mu280Html(g);if(!m)return h;
-      var i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
-      return i>=0?h.slice(0,i)+m+h.slice(i):h+m;
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 /* v281: Packers at Rams (Wed Nov 25) expert picks, absences and expert props */
 EXPERTS=EXPERTS.filter(function(x){return !(x.lg==='nfl'&&((x.a==='GB'&&x.h==='LAR')||(x.a==='LAR'&&x.h==='GB')))}).concat([{"lg": "nfl", "a": "GB", "h": "LAR", "win": "h", "cov": "a", "tot": "u", "ln": "Rams -2.5 (-3 at some books), total 43.5 to 44.5", "ag": "About two-thirds of the experts take Green Bay with the points even though slightly more pick the Rams to win; the Under is the clear lean, with one simulation model the main voice for the Over", "why": ["Green Bay runs for a league-low 67 yards a game at about 3.2 yards per carry, and with Josh Jacobs expected to sit, Jordan Love has to carry the offense.", "Love has thrown a league-high 63 passes of 20-plus air yards, but the Rams have allowed only 8 completions on 30 deep throws and about 188 passing yards a game (3rd fewest).", "Green Bay is 4-1 against the spread as an underdog and 4-0 straight up after a loss; Matt LaFleur is 5-0 against Sean McVay.", "Green Bay has forced 20 turnovers (2nd) with a league-high 14 interceptions, and Micah Parsons returns on a limited snap count.", "The total has fallen from as high as 49.5 to 43.5, and Packers games are 7-3 to the Under."], "watch": ["Green Bay’s line has the league’s worst pass-block win rate (31 percent), Love was sacked eight times in the 30-10 loss to Minnesota, and Myles Garrett is coming off three sacks.", "The Rams have won four straight, outrushed opponents 653-175 in that run, and scored 34 on Arizona without Puka Nacua, Davante Adams and Terrance Ferguson.", "Green Bay’s rookie kicker has missed nine kicks in 10 games, a real risk in a close game; one model projects 47 points."], "preview": ["The decisive mismatch is the Rams’ run game against Green Bay’s line problems: Los Angeles averages 4.8 yards per carry with a 52 percent rush success rate, while Green Bay manages 3.2 and 37 percent, and Kyren Williams and Blake Corum have out-rushed the entire Packers offense (1,163 yards to 670).", "Christian Watson and Matthew Golden have combined for a league-best 32 catches of 20-plus yards, and they face backup corners Josh Wallace and Emmanuel Forbes with Jaylen Watson hurt.", "Without Nacua and Adams, Tyler Higbee is Matthew Stafford’s top target and rookie CJ Daniels has a bigger role; Stafford has 10 interceptions in 10 games against a defense with 14.", "Both interior lines are patched: the Rams start a backup center and left guard, and Green Bay has three interior linemen listed questionable."], "form": ["The Rams started 2-4, then won four straight, three on the road, and have held opponents to about 13 points a game over their last five.", "Green Bay is 6-4 but lost 30-10 at home to Minnesota on Nov 15 with eight sacks allowed; Love is at 20 touchdowns and 7 interceptions for the season.", "Both teams come off a bye at 6-4, and the winner takes the head-to-head tiebreaker in the NFC."], "sub": [{"out": "Josh Jacobs", "next": "Kaleb Johnson", "note": "Jacobs is listed questionable but his coach said he is unlikely to play; Johnson has led the team in carries since the injury, with 24 runs for 110 yards over the last two games"}, {"out": "Puka Nacua", "next": "Tyler Higbee", "note": "Higbee is now the top target with 31 catches for 304 yards, and rookie CJ Daniels takes on more snaps"}, {"out": "Davante Adams", "next": "CJ Daniels", "note": "the replacement group produced 436 yards and 34 points against Arizona in Week 10"}]}]);
@@ -17513,16 +17629,7 @@ function pred282Html(g){
 }
 (function(){
   var fs282=feedSheet;
-  feedSheet=function(g){
-    var h=fs282.apply(this,arguments);
-    try{
-      if(kind(g)!=='up')return h;
-      var p=pred282Html(g);if(!p)return h;
-      var i=h.indexOf('<h2 style="margin:18px 0 8px;font-size:19px">Simulation</h2>');
-      if(i<0)i=h.indexOf('<h2 style="margin:22px 0 8px;font-size:19px">1 · ');
-      return i>=0?h.slice(0,i)+p+h.slice(i):h+p;
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 /* tonight's goalies (Nov 25, 2026; most confirmed after morning skates) */
 gkSet282('2026-11-25',[
@@ -17740,25 +17847,7 @@ var bets284;
 /* ---------- the window ---------- */
 (function(){
   var fs284=feedSheet;
-  feedSheet=function(g){
-    var h=fs284.apply(this,arguments);
-    if(kind(g)!=='up')return h;
-    try{
-      var mk=function(t){return h.indexOf(t)},cut=[mk('<h2 style="margin:18px 0 8px;font-size:19px">Hitboard’s prediction</h2>'),mk('<h2 style="margin:18px 0 8px;font-size:19px">Simulation</h2>'),mk('<h2 style="margin:18px 0 8px;font-size:19px">Player matchups</h2>'),mk('<h2 style="margin:22px 0 8px;font-size:19px">1 · ')].filter(function(i){return i>=0});
-      if(!cut.length)return h;
-      var head=h.slice(0,Math.min.apply(null,cut));
-      var m3='<h2 style="margin:22px 0 8px;font-size:19px">3 · ',m4='<h2 style="margin:22px 0 8px;font-size:19px">4 · ',i3=h.indexOf(m3),i4=h.indexOf(m4);
-      var inj=i3>=0?h.slice(i3,i4>i3?i4:h.length).replace(/^<h2[^>]*>[\s\S]*?<\/h2>/,''):'',more=i4>=0?h.slice(i4).replace(/^<h2[^>]*>[\s\S]*?<\/h2>/,''):'';
-      var d=null,X=null,e=null;try{d=ddFor(g)}catch(x){}try{X=simRun276(g)}catch(x){}try{e=expFor(g)}catch(x){}
-      var pl='';try{pl=players284(g,X)}catch(x){}
-      var bt='';try{bt=bets284(g,X)}catch(x){}
-      var S1=[['pick','The pick'],['why','Why'],['lineups','Lineups and news']];if(pl)S1.push(['players','Players']);if(bt)S1.push(['bets','More ways to bet']);S1.push(['sim','Simulation']);S1.push(['more','Tracked props and more']);
-      var nav='<div class="chips" role="navigation" aria-label="Sections" style="padding:6px 0;margin:6px 0 0">'+S1.map(function(s){return '<button class="chip" data-act="hbjump" data-t="'+s[0]+'">'+s[1]+'</button>'}).join('')+'</div>';
-      var o=head+nav,n=0,body={pick:function(){return pick284(g,d,X,e)},why:function(){return why284(g,d,X,e)},lineups:function(){return lineup284(g,e,inj)},players:function(){return pl},bets:function(){return bt},sim:function(){return simCard284(g,X)},more:function(){var t='';try{t=tracked285(g)}catch(x){}return t+(more.replace(/<[^>]+>/g,'').trim()?more:'')}};
-      S1.forEach(function(s){var c='';try{c=body[s[0]]()}catch(x){c='<div class="card empty">This section could not be built.</div>'}o+=H284(s[0],++n,s[1])+c});
-      return tidy295(o,g).replace(/<li>[^<]*(?:break even|price needs|\bodds\b)[^<]*<\/li>/g,'');
-    }catch(err){return h}
-  };
+  /* feedSheet step moved into the merged feedSheet */
 })();
 /* ---------- v285: "More" in the game window opens with the props being tracked for this game:
    yours (Track button), Hitboard's own recorded prop picks, and expert prop picks, then every prop pick with a Track button ---------- */
@@ -18638,9 +18727,12 @@ function myBets298(g){
 }
 (function(){
   var fsX=feedSheet;
-  feedSheet=function(g){
-    var h=fsX.apply(this,arguments);
-    try{
+  /* merged feedSheet block 2 (2.0): 7 more steps on top of the layer above */
+var feedSheet__below2=feedSheet;
+var feedSheet__steps2=[
+  function(g){
+    return {post:function(h){
+      try{
       var add=myBets298(g); /* v299: no live simulation during games (user) */
       if(!add)return h;
       var i=h.indexOf('<div class="chips" role="navigation" aria-label="Sections"');
@@ -18648,7 +18740,74 @@ function myBets298(g){
       if(i<0){var j=h.indexOf('<h3');i=j}
       return i>=0?h.slice(0,i)+add+h.slice(i):h+add;
     }catch(e){return h}
-  };
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{var x=ask383Html(g);if(x)h+=x}catch(e){}
+      return h
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      /* the v383 wrapper appended Ask Claude at the end; take it out and place it after the pick */
+      var ai=h.lastIndexOf('<div class="ask383">');if(ai>=0)h=h.slice(0,ai);
+      var blk=chg385(g)+ask383Html(g);
+      var i=h.indexOf('<h2 id="hb-why"');
+      h=i>=0?h.slice(0,i)+blk+h.slice(i):h+blk;
+    }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      var m=mvHtml378(g);
+      if(m&&h.indexOf('How they are moving the ball')<0){
+        var i=h.indexOf('<h3>Expert locks</h3>');if(i<0)i=h.indexOf('<h3>Players and props');
+        var blk='<h3>How they are moving the ball</h3><div class="card" style="padding:12px">'+m.replace(/^<div class="dd370-h">[\s\S]*?<\/div>/,'')+'</div>';
+        h=i>=0?h.slice(0,i)+blk+h.slice(i):h+blk;
+      }
+    }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(!g||g.lg!=='nfl'||!REV406.o)return h;
+      var k=kind(g),add='',re;
+      if(k==='final'){var R=rev406For(g);if(R)add=rev406Final(g,R);re=/<h2[^>]*>\s*1 · /}
+      else if(k==='up'){add=rev406Form(g);re=/<h2[^>]*>\s*2 · /}
+      if(!add)return h;
+      var m=re.exec(h);
+      return m?h.slice(0,m.index)+add+h.slice(m.index):h+add;
+    }catch(e){return h}
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{h=th407(g,h)}catch(e){}
+      return h
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{var c=corr422Card(g);if(c){var i=h.indexOf('2 · ');var j=i>=0?h.lastIndexOf('<h2',i):-1;if(j>=0)h=h.slice(0,j)+c+h.slice(j)}}catch(e){}
+      return h;
+    }};
+  }
+];
+feedSheet=function(){
+  var t=this,a=arguments,S=(feedSheet__steps2||[]),P=new Array(S.length),i,j;
+  for(i=S.length-1;i>=0;i--)P[i]=S[i].apply(t,a);
+  try{
+    var h=feedSheet__below2.apply(t,a);
+    for(i=0;i<S.length;i++){var f=P[i].fin;if(f){P[i].fin=null;f()}h=P[i].post(h)}
+    return h;
+  }finally{for(j=0;j<P.length;j++)if(P[j]&&P[j].fin){var f2=P[j].fin;P[j].fin=null;f2()}}
+};
 })();
 /* ---------- props added from B or better / Best 3 track themselves ---------- */
 function trkFromProp298(x){
@@ -22672,7 +22831,7 @@ document.addEventListener('click',function(ev){
 },true);
 (function(){
   var fs=feedSheet;
-  feedSheet=function(g){var h=fs.apply(this,arguments);try{var x=ask383Html(g);if(x)h+=x}catch(e){}return h};
+  /* feedSheet step moved into merged block 2 */
 })();
 /* v385 (user, with a phone screenshot of a long game window: "Let's do the layout changes and I'm considering a better layout
    card. Right now it does seem like a lot of information and some that can be tied together. I also don't see the what
@@ -22867,17 +23026,7 @@ function chg385(g){
     
   };
   var fs=feedSheet;
-  feedSheet=function(g){
-    var h=fs.apply(this,arguments);
-    try{
-      /* the v383 wrapper appended Ask Claude at the end; take it out and place it after the pick */
-      var ai=h.lastIndexOf('<div class="ask383">');if(ai>=0)h=h.slice(0,ai);
-      var blk=chg385(g)+ask383Html(g);
-      var i=h.indexOf('<h2 id="hb-why"');
-      h=i>=0?h.slice(0,i)+blk+h.slice(i):h+blk;
-    }catch(e){}
-    return h;
-  };
+  /* feedSheet step moved into merged block 2 */
 })();
 /* v385: floating Top button for long game windows (shown after scrolling down) */
 (function(){
@@ -24095,18 +24244,7 @@ function mvResHtml378(){
     return h;
   };
   var f0=feedSheet;
-  feedSheet=function(g){
-    var h=f0.apply(this,arguments);
-    try{
-      var m=mvHtml378(g);
-      if(m&&h.indexOf('How they are moving the ball')<0){
-        var i=h.indexOf('<h3>Expert locks</h3>');if(i<0)i=h.indexOf('<h3>Players and props');
-        var blk='<h3>How they are moving the ball</h3><div class="card" style="padding:12px">'+m.replace(/^<div class="dd370-h">[\s\S]*?<\/div>/,'')+'</div>';
-        h=i>=0?h.slice(0,i)+blk+h.slice(i):h+blk;
-      }
-    }catch(e){}
-    return h;
-  };
+  /* feedSheet step moved into merged block 2 */
   var vr=vResults;
   vResults=function(){
     var h=vr.apply(this,arguments);
@@ -24194,7 +24332,7 @@ var CHG357N={372:'Quick and Deep: a switch on Games, Props and Best bets. Quick 
 var CHG357={d:null};
 function chgLoad357(){if(CHG357.d)return CHG357.d;try{CHG357.d=JSON.parse(localStorage.getItem('hb.chg357')||'{}')}catch(e){CHG357.d={}}if(!CHG357.d||typeof CHG357.d!=='object')CHG357.d={};return CHG357.d}
 function chgSave357(){try{var D=CHG357.d,now=Date.now();Object.keys(D).forEach(function(k){var L=D[k];if(!L||!L.length||L[L.length-1].st<now-3*864e5)delete D[k]});localStorage.setItem('hb.chg357',JSON.stringify(D))}catch(e){}}
-function chgBuild357(){var m=/^v(\d+)/.exec(String(BUILD));return m?+m[1]:0}
+function chgBuild357(){var b=String(BUILD),m=/^v(\d+)/.exec(b);if(m)return +m[1];m=/^(\d+)\.(\d+)/.exec(b);return m?(+m[1])*1000+(+m[2]):0}/* 2.0 numbering (Dec 17): 2.0 reads as 2000, 2.1 as 2001, so builds still sort after v453 */
 function chgSnap357(g,pa,ph){
   var C=null;try{C=feedCalc(g)}catch(e){}if(!C||!C.parts309)return null;
   var P=C.parts309,pr=function(o){return o&&isFinite(o.a)&&isFinite(o.h)?{a:+o.a.toFixed(2),h:+o.h.toFixed(2)}:null};
@@ -24409,18 +24547,7 @@ function rev406Form(g){
 }
 (function(){
   var fs0=feedSheet;
-  feedSheet=function(g){
-    var h=fs0.apply(this,arguments);
-    try{
-      if(!g||g.lg!=='nfl'||!REV406.o)return h;
-      var k=kind(g),add='',re;
-      if(k==='final'){var R=rev406For(g);if(R)add=rev406Final(g,R);re=/<h2[^>]*>\s*1 · /}
-      else if(k==='up'){add=rev406Form(g);re=/<h2[^>]*>\s*2 · /}
-      if(!add)return h;
-      var m=re.exec(h);
-      return m?h.slice(0,m.index)+add+h.slice(m.index):h+add;
-    }catch(e){return h}
-  };
+  /* feedSheet step moved into merged block 2 */
   /* the nudge from recent games: earned margin against Hitboard's pre-game margin (falls back to the old rule) */
   var la=lessAvg;
   lessAvg=function(lg,ab){
@@ -24471,7 +24598,7 @@ function th407(g,h){
   });
   return h;
 }
-(function(){var fs0=feedSheet;feedSheet=function(g){var h=fs0.apply(this,arguments);try{h=th407(g,h)}catch(e){}return h}})();
+(function(){var fs0=feedSheet;/* feedSheet step moved into merged block 2 */})();
 
 /* this game's stats at the top of a live or finished game */
 var LIVE407={
@@ -25263,11 +25390,7 @@ function corr422Card(g){
 }
 (function(){
   var fs0=feedSheet;
-  feedSheet=function(g){
-    var h=fs0.apply(this,arguments);
-    try{var c=corr422Card(g);if(c){var i=h.indexOf('2 · ');var j=i>=0?h.lastIndexOf('<h2',i):-1;if(j>=0)h=h.slice(0,j)+c+h.slice(j)}}catch(e){}
-    return h;
-  };
+  /* feedSheet step moved into merged block 2 */
   var gl=glance274;
   glance274=function(){
     var h=gl.apply(this,arguments);
