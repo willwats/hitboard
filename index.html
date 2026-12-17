@@ -1929,7 +1929,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v445, Dec 16';
+var BUILD='v446, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27967,6 +27967,99 @@ function calOff444(x){
     try{var k=h.indexOf('<h3 style="margin-top:6px">Record</h3>');if(k>=0)return h.slice(0,k)+cal444Html()+h.slice(k)}catch(e){}
     return h;
   };
+})();
+
+
+/* v446 (refresh items 4, 5, 6):
+   5. Slip cards: once a slip's legs are tracked live (the rows with bars), the plain bullet list of the same legs above them is
+      dropped; "no model chance" is dropped from the line under the title; the My bets stats strip is hidden while nothing has been
+      graded (it read "Record 0-0 · Hit — · Model said —"), and any stat with no number yet is left out.
+   6. Games screen: Earlier scores and Standings move up beside the GAMES title as two small links; the day switch is slimmer; every
+      sport fits on one row (still all visible at once, no sliding).
+   4. Loading: while picks are still being worked out, placeholder cards (grey shapes in the card's layout, softly shimmering) stand
+      in for them on Best bets and Props, and game cards show a placeholder line instead of "Building Hitboard's pick…". Switching tabs
+      fades the new screen in. */
+(function(){
+  try{var st=document.createElement('style');st.textContent=[
+    /* 4 */
+    '.sk446{background:linear-gradient(90deg,var(--surface2) 0%,var(--line) 45%,var(--surface2) 90%);background-size:220% 100%;border-radius:6px;animation:sh446 1.3s linear infinite}',
+    '@keyframes sh446{from{background-position:120% 0}to{background-position:-120% 0}}',
+    '.sk446c{pointer-events:none}',
+    '@keyframes fd446{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:none}}',
+    '#view.fd446{animation:fd446 .22s ease-out}',
+    '@media (prefers-reduced-motion:reduce){.sk446{animation:none}#view.fd446{animation:none}}',
+    /* 6 */
+    '.hd446{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.hd446 h2{margin-bottom:0}',
+    '.lk446{display:flex;gap:4px}.lk446 .chip{border:0;background:transparent;min-height:32px;padding:4px 8px;font-size:13px;font-weight:600;color:var(--muted);border-radius:9px}',
+    '.lk446 .chip:active{background:var(--surface2)}',
+    '.fil391.c446{gap:6px;margin:6px 0 10px}',
+    '.fil391.c446 .chip.sg391{min-height:34px;padding:4px}',
+    '.fil391.c446 .sp391{gap:4px}',
+    '.fil391.c446 .chip.sp391b{min-height:36px;padding:4px 0;font-size:12.5px;letter-spacing:0;border-radius:10px;min-width:0}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+
+  var skCard=function(){return '<div class="card sk446c" aria-hidden="true" style="padding:14px 16px;margin:0 0 10px"><div class="sk446" style="width:38%;height:10px"></div>'+
+    '<div style="display:flex;gap:12px;margin-top:12px;align-items:center"><div style="flex:1"><div class="sk446" style="width:78%;height:18px"></div><div class="sk446" style="width:52%;height:10px;margin-top:9px"></div></div><div class="sk446" style="width:52px;height:52px;border-radius:14px"></div></div>'+
+    '<div class="sk446" style="width:100%;height:8px;margin-top:14px;border-radius:99px"></div></div>'};
+  window.sk446=function(n){var h='';for(var i=0;i<n;i++)h+=skCard();return h};
+  var cards=function(h){return (h.match(/class="gc256/g)||[]).length};
+
+  /* 4: Best bets */
+  var vb=vBest328;
+  vBest328=function(){
+    var h=vb.apply(this,arguments);
+    try{h=h.replace(/<p class="src" style="margin:4px 0 8px">Grading ([^<]*)…<\/p>/,function(m,t){var n=parseInt(t,10);var k=cards(h)<3?3:Math.min(2,isFinite(n)?n:1);return '<p class="src" style="margin:4px 0 8px">Grading '+t+'…</p>'+sk446(k)})}catch(e){}
+    return h;
+  };
+  /* 4: Props (Best props / All props) */
+  var vbd=vBoard;
+  vBoard=function(){
+    var h=vbd.apply(this,arguments);
+    try{h=h.split(' The price is shown but not used.').join('')}catch(e){}
+    try{if(S.tab==='props'&&cards(h)<2){var m=/<div class="src" style="margin:0 0 8px"><b>(Loading prop lines…|Building prop projections…)<\/b><\/div>/.exec(h);if(m)h=h.replace(m[0],m[0]+sk446(3))}}catch(e){}
+    return h;
+  };
+  /* 4 + 6: Games */
+  var vg=vGames;
+  vGames=function(){
+    var h=vg.apply(this,arguments);
+    try{
+      h=h.split('<div class="src" style="margin-top:8px">Building Hitboard’s pick…</div>').join('<div aria-label="Working out Hitboard’s pick" style="margin-top:10px"><div class="sk446" style="width:58%;height:12px"></div></div>');
+      var lk=/<div class="lk391">([\s\S]*?)<\/div><\/div>/.exec(h);
+      if(lk&&h.indexOf('<h2>Games</h2>')>=0){
+        h=h.replace(lk[0],'</div>');
+        h=h.replace('<h2>Games</h2>','<div class="hd446"><h2>Games</h2><div class="lk446" role="group" aria-label="More"><button class="chip" data-act="tab" data-t="scores">Scores</button><button class="chip" data-act="tab" data-t="div">Standings</button></div></div>');
+        h=h.replace('<div class="fil391" role="group" aria-label="Filters">','<div class="fil391 c446" role="group" aria-label="Filters">');
+        var n=(h.match(/class="chip sp391b"/g)||[]).length;
+        if(n)h=h.replace('<div class="sp391" role="group" aria-label="Sport">','<div class="sp391" role="group" aria-label="Sport" style="grid-template-columns:repeat('+n+',minmax(0,1fr))">');
+      }
+    }catch(e){}
+    return h;
+  };
+  /* 5: My bets */
+  var vp=vPicks;
+  vPicks=function(){
+    var h=vp.apply(this,arguments);
+    if(S.mbv==='rec')return h;
+    try{
+      h=h.replace(/<div class="facts"><span>Record <b>(\d+)-(\d+)<\/b><\/span>([\s\S]*?)<\/div>/g,function(m,w,l,rest){
+        if(+w+(+l)===0)return '';
+        return '<div class="facts"><span>Record <b>'+w+'-'+l+'</b></span>'+rest.replace(/<span>[^<]*<b>—<\/b><\/span>/g,'')+'</div>';
+      });
+      h=h.split('<div class="card bcard">').map(function(part,i){
+        if(i===0)return part;
+        if(part.indexOf('class="sum443"')>=0)part=part.replace(/^(<div class="teams">[\s\S]*?<\/div>)<ul class="pts" style="margin:4px 0">[\s\S]*?<\/ul>/,'$1');
+        part=part.replace(/<details class="why"[^>]*><summary><b>Why it may hit or miss<\/b> · No model number[\s\S]*?<\/details>/,'');
+        return part.replace(' · no model chance</div>','</div>');
+      }).join('<div class="card bcard">');
+    }catch(e){}
+    return h;
+  };
+  /* 4: fade between tabs */
+  document.addEventListener('click',function(e){
+    var t=e.target&&e.target.closest?e.target.closest('[data-act="tab"]'):null;if(!t)return;
+    setTimeout(function(){var v=document.getElementById('view');if(!v)return;v.classList.remove('fd446');void v.offsetWidth;v.classList.add('fd446')},0);
+  },true);
 })();
 
 })();
