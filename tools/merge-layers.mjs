@@ -61,7 +61,7 @@ for(let i=0;i<layers.length;i++){
     });
     if(left.length)why.push('uses its block\'s own '+left.join(', '));
   }else if(blockLocal.length)why.push('uses its block\'s own '+blockLocal.join(', '));
-  if(fn.params.length>1||fn.params.some(p=>p.type!=='Identifier'))why.push('unusual parameters');
+  if(fn.params.some(p=>p.type!=='Identifier'))why.push('unusual parameters');
   let pre=[],post=[],hv='h',form='',fin=null;
   if(!why.length){
     const body=fn.body.body,call=calls[0].x;
@@ -90,7 +90,7 @@ for(let i=0;i<layers.length;i++){
   if(!why.length&&prevName){const re=new RegExp('(^|[^A-Za-z0-9_$.])'+prevName.replace(/\$/g,'\\$')+'(?![A-Za-z0-9_$])','g');const scope=encl?T(encl):src;const n=(scope.match(re)||[]).length;if(n!==2)why.push(prevName+' is used '+n+' times');}
   if(why.length){report.push('layer '+(i+1)+' (line '+html.slice(0,A+L.start).split('\n').length+') kept as it is: '+why.join('; '));segs.push([]);steps=segs[segs.length-1];continue}
   const preT=pre.map(T).join('\n    '),postT=post.map(p=>p.text||T(p.node)).join('\n      ');
-  const pname=fn.params[0]?fn.params[0].name:'g';
+  const pname=fn.params.map(p=>p.name).join(',')||'g';
   const cm=commentBefore(parent.get(L).start);
   const finT=fin?fin.map(T).join('\n      '):'';
   steps.push({L,prevName,code:(cm?'  '+cm.replace(/\n/g,'\n  ')+'\n':'')+'  function('+pname+'){'+(carry.length?'\n    '+carry.join('\n    '):'')+(preT?'\n    '+preT:'')+(fin?'\n    var '+hv+';':'')+'\n    return {'+(fin?'fin:function(){\n      '+finT+'\n    },':'')+'post:function('+hv+'){\n      '+postT+'\n    }};\n  }'});
@@ -100,7 +100,9 @@ console.log(NAME+': '+layers.length+' layers, '+merged+' merged into '+nonEmpty.
 if(!merged)process.exit(0);
 // every place that takes NAME's value at load time must be a merged layer's link (no one else may keep an in-between version)
 const mergedLinks=new Set(nonEmpty.flat().map(st=>st.prevName));
-const captures=[];walk.full(ast,x=>{if(x.type==='VariableDeclarator'&&x.init&&x.init.type==='Identifier'&&x.init.name===NAME)captures.push({n:x.id.name,pos:x.start});if(x.type==='AssignmentExpression'&&x.right.type==='Identifier'&&x.right.name===NAME&&x.left.type==='Identifier')captures.push({n:x.left.name,pos:x.start})});
+// only copies made while the app starts matter: a copy made inside a function that runs later gets the finished version
+const loadTime=x=>{let f=fnAnc(x);while(f&&f!==main){const p=parent.get(f);if(!(p&&p.type==='CallExpression'&&p.callee===f))return false;f=fnAnc(f)}return true};
+const captures=[];walk.full(ast,x=>{if(x.type==='VariableDeclarator'&&x.init&&x.init.type==='Identifier'&&x.init.name===NAME&&loadTime(x))captures.push({n:x.id.name,pos:x.start});if(x.type==='AssignmentExpression'&&x.right.type==='Identifier'&&x.right.name===NAME&&x.left.type==='Identifier'&&loadTime(x))captures.push({n:x.left.name,pos:x.start})});
 const allLinks=new Set(layers.map(L=>{const f=[...freeIds(L.right)];return f.find(n=>new RegExp('(var |,)'+n.replace(/\$/g,'\\$')+'='+NAME+'[;,]').test(src))}));
 const strangers=captures.filter(c=>!allLinks.has(c.n));
 if(strangers.length){console.log('stopped: other code keeps a copy of '+NAME+': '+strangers.map(c=>c.n).join(', '));process.exit(2)}
@@ -119,7 +121,7 @@ nonEmpty.forEach((seg,si)=>{
     edits.push({s:stmt.start,e:stmt.end,r:'/* merged '+NAME+' block '+(si+1)+' (2.0): '+seg.length+' more steps on top of the layer above */\nvar '+bn+'='+NAME+';\n'+list+NAME+'='+disp(sn,bn)+';'});
     seg.slice(1).forEach(st=>{const p2=parent.get(st.L);edits.push({s:p2.start,e:p2.end,r:'/* '+NAME+' step moved into merged block '+(si+1)+' */'})});
   }
-  if(si===0)seg.forEach(st=>{const p2=parent.get(st.L);if(p2.type!=='ExpressionStatement')throw new Error('layer is not a statement');edits.push({s:p2.start,e:p2.end,r:'/* '+NAME+' step moved into the merged '+NAME+' */'})});
+  if(segs.indexOf(seg)===0)seg.forEach(st=>{const p2=parent.get(st.L);if(p2.type!=='ExpressionStatement')throw new Error('layer is not a statement');edits.push({s:p2.start,e:p2.end,r:'/* '+NAME+' step moved into the merged '+NAME+' */'})});
 });
 edits.sort((a,b)=>b.s-a.s);for(let k=1;k<edits.length;k++)if(edits[k].e>edits[k-1].s)throw new Error('overlapping edits');
 let out=src;for(const e of edits)out=out.slice(0,e.s)+e.r+out.slice(e.e);
@@ -130,9 +132,10 @@ if(TEST&&process.env.BLOCKTEST){
     if(segs.indexOf(seg)!==0)hooks.push({at:firstStmt.start,t:'window.__blk'+si+'_before='+NAME+';'});
     hooks.push({at:lastStmt.end,t:'window.__blk'+si+'_after='+NAME+';'});
     const sn='__bs'+si;tb.push('var '+sn+'=[\n'+seg.map(st=>st.code).join(',\n')+'\n];\nwindow.__blk'+si+'_merged=(function(below){return '+disp(sn,'below')+'})('+(segs.indexOf(seg)===0?'__b0':'window.__blk'+si+'_before')+');');});
+  hooks.push({at:main.body.end-1,t:'\n;(function(){var f='+NAME+';window.__args=[];'+NAME+'=function(){try{if(window.__args.length<400)window.__args.push(Array.prototype.slice.call(arguments))}catch(e){}return f.apply(this,arguments)}})();\n'});
   hooks.sort((a,b)=>b.at-a.at);let o2=src;for(const hk of hooks)o2=o2.slice(0,hk.at)+hk.t+o2.slice(hk.at);
   fs.writeFileSync(TEST.replace(/\.js$/,'.orig.html'),html.slice(0,A)+o2+html.slice(B));
-  fs.writeFileSync(TEST,'(function(){\n'+tests[0].base+'\n'+tb.join('\n')+'\nwindow.__blocks='+JSON.stringify(nonEmpty.map((x,si)=>si))+';\n})();');
+  fs.writeFileSync(TEST,'(function(){\n'+(tests[0]?tests[0].base:'')+'\n'+tb.join('\n')+'\nwindow.__blocks='+JSON.stringify(nonEmpty.map((x,si)=>si))+';\n})();');
 }else if(TEST){
   // rebuild the whole new chain under other names inside the ORIGINAL app: blocks for merged runs, kept layers as they were
   let code='(function(){\n'+tests[0].base+'\nvar cur;\n';let si=0;
