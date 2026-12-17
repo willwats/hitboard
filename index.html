@@ -1774,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v451, Dec 17';
+var BUILD='v452, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26682,6 +26682,74 @@ var IN452=false;
   var vb=vBest328;vBest328=function(){var h=vb.apply(this,arguments);return IN452?h:fix(h)};
   /* inside Props the Bet type row is removed later by its exact markup, so it is left alone there */
   var vbd=vBoard;vBoard=function(){IN452=S.tab==='props';var h;try{h=vbd.apply(this,arguments)}finally{IN452=false}return S.tab==='props'?fix(h):h};
+})();
+
+
+/* v452 (item 7, alerts): while the app is open, a banner drops in when a tracked prop or a leg of a slip hits or misses, and when a
+   slip is dead or every leg has hit. Opening the app after legs were settled shows them once ("While you were away"). Tap it for My bets.
+   Alerts with the app closed would need a push service (a small always-on server holding your phone's notification address); GitHub's
+   hourly runs are too slow for that, so they are not part of this. */
+var AL452={K:'hb.al452',seen:null,q:[],tm:0,first:true};
+(function(){
+  try{AL452.seen=JSON.parse(localStorage.getItem(AL452.K)||'null')}catch(e){AL452.seen=null}
+  try{var st=document.createElement('style');st.textContent=[
+    '#al452{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:95;max-width:620px;margin:0 auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:12px 14px;transform:translateY(-140%);transition:transform .32s cubic-bezier(.2,.8,.2,1);cursor:pointer}',
+    '#al452.on{transform:none}#al452 .h{font:700 12px var(--font-data);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}',
+    '#al452 .r{display:flex;gap:8px;align-items:baseline;font-size:14px;padding:3px 0}#al452 .i{flex:none;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;align-self:center}',
+    '#al452 .i.hit{background:var(--hit);color:var(--surface)}#al452 .i.miss{background:var(--miss);color:var(--surface)}#al452 .i.info{background:var(--surface2);color:var(--ink)}',
+    '@media (prefers-reduced-motion:reduce){#al452{transition:none}}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+  var save=function(){try{localStorage.setItem(AL452.K,JSON.stringify(AL452.seen))}catch(e){}};
+  var show=function(head,rows){
+    var el=document.getElementById('al452');
+    if(!el){el=document.createElement('div');el.id='al452';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el);
+      el.addEventListener('click',function(){el.classList.remove('on');try{var b=document.querySelector('[data-act="tab"][data-t="picks"]');if(b)b.click()}catch(e){}})}
+    el.innerHTML='<div class="h">'+esc(head)+'</div>'+rows.slice(0,5).map(function(r){return '<div class="r"><span class="i '+r.k+'">'+(r.k==='hit'?'✓':r.k==='miss'?'✕':'•')+'</span><span>'+esc(r.t)+'</span></div>'}).join('')+(rows.length>5?'<div class="r"><span class="i info">+</span><span>'+(rows.length-5)+' more in My bets</span></div>':'');
+    clearTimeout(AL452.tm);requestAnimationFrame(function(){el.classList.add('on')});
+    AL452.tm=setTimeout(function(){el.classList.remove('on')},rows.length>2?9000:6500);
+  };
+  /* current state of everything tracked: key -> 'live' | 'hit' | 'miss' | 'wait' */
+  var states=function(){
+    var out={},now=Date.now(),label={};
+    var pk={};Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t&&t.pk)pk[t.pk]=1});
+    Object.keys(TRK185).forEach(function(k){
+      var t=TRK185[k];if(!t||!t.gid||(t.start&&now-t.start>2*864e5))return;
+      var g=find(t.gid),st='wait',v=null;
+      if(t.res==='hit'||t.res==='miss')st=t.res;
+      else if(g&&kind(g)!=='up'){v=trkVal185(g,t);if(v!=null&&v!=='void'){var ok=t.dir==='Over'?v>t.ln:v<t.ln;st=kind(g)==='final'?(ok?'hit':'miss'):(t.dir==='Over'&&ok?'hit':(t.dir==='Under'&&!ok?'miss':'live'))}}
+      out['p|'+k]=st;label['p|'+k]=(t.n||'')+' '+t.dir+' '+t.ln+(t.cat?' '+(PCN445[t.cat]||''):'')+(v!=null&&v!=='void'?' ('+fmt106(v)+')':'');
+    });
+    (S.mine||[]).forEach(function(x){
+      if(!x||x.res||!x.at||now-x.at>3*864e5||x.type!=='parlay')return;
+      var L=[];try{L=bStates(x)||[]}catch(e){L=[]}if(!L.length)return;
+      var nh=L.filter(function(v){return v.st==='hit'}).length,nm=L.filter(function(v){return v.st==='miss'||v.st==='dnp'}).length;
+      var id=String(x.id||x.at);out['s|'+id]=nm?'dead':nh===L.length?'all':'open';label['s|'+id]=(x.pick||'Slip');
+      L.forEach(function(v,i){if(pk[v.t])return;var kk='l|'+id+'|'+i;out[kk]=v.st==='hit'?'hit':(v.st==='miss'||v.st==='dnp')?'miss':v.st==='live'?'live':'wait';label[kk]=v.t});
+    });
+    return {s:out,l:label};
+  };
+  var tick=function(){
+    try{
+      if(window.claude||BOOT447)return;
+      var c=states(),prev=AL452.seen,rows=[];
+      if(prev){
+        Object.keys(c.s).forEach(function(k){
+          var a=prev[k],b=c.s[k];if(a===b||a===undefined)return;
+          if((a==='hit'||a==='miss'||a==='dead'||a==='all')&&!(a==='hit'&&b==='miss'))return;
+          if(k.charAt(0)==='s'){if(b==='dead')rows.push({k:'miss',t:c.l[k]+': slip is dead'});else if(b==='all')rows.push({k:'hit',t:c.l[k]+': every leg hit'});return}
+          if((b==='hit'||b==='miss')&&a!=='hit'&&a!=='miss')rows.push({k:b,t:c.l[k]+(b==='hit'?' hit':' missed')});
+        });
+      }
+      /* a settled state never goes back (box scores can take a moment to load after the app opens) */
+      if(prev)Object.keys(c.s).forEach(function(k){var a=prev[k];if((a==='hit'||a==='miss'||a==='dead'||a==='all')&&c.s[k]!==a&&!(a==='hit'&&c.s[k]==='miss'))c.s[k]=a});
+      AL452.seen=c.s;save();
+      if(rows.length)show(AL452.first?'While you were away':(rows.length===1?'Bet update':rows.length+' bet updates'),rows);
+      AL452.first=false;
+    }catch(e){}
+  };
+  setTimeout(tick,9000);setInterval(tick,30000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){AL452.first=true;setTimeout(tick,6000)}});
+  window.al452Test=function(){show('Bet update',[{k:'hit',t:'Stephon Castle Over 1.5 threes hit (3)'},{k:'miss',t:'Deni Avdija Over 7.5 rebounds missed (3)'},{k:'miss',t:'3-leg parlay: slip is dead'}])};
 })();
 
 })();
