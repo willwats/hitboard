@@ -230,7 +230,8 @@ details.more{margin-top:16px;border-top:1px solid rgba(128,128,128,.3)}details.m
   L.hide=function(){if(!L.on)return;L.on=false;var el=$('ld426');if(!el)return;el.classList.add('out');setTimeout(function(){if(!L.on)el.hidden=true},380)};
   var upd=false;try{upd=sessionStorage.getItem('hb.upd426')==='1';sessionStorage.removeItem('hb.upd426')}catch(e){}
   var g=Date.now()-last();
-  if(upd)L.show('upd',0);else if(!last()||g>GAP)L.show('cold',last()?g:0);
+  /* v449: every launch shows it (the app was closed and opened again); "last opened" is said only after 5+ minutes */
+  if(upd)L.show('upd',0);else L.show('cold',last()&&g>GAP?g:0);
   seen();
   setInterval(function(){if(document.visibilityState==='visible')seen()},30000);
   document.addEventListener('visibilitychange',function(){
@@ -1773,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v448, Dec 17';
+var BUILD='v449, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
