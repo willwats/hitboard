@@ -1774,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v450, Dec 17';
+var BUILD='v451, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26619,6 +26619,69 @@ function padj450(lg,cat,dir,p){
       return h.replace('</div>'+'<p class="src" style="margin:8px 0 0">',line+'</div><p class="src" style="margin:8px 0 0">');
     }catch(e){return h}
   };
+})();
+
+
+/* v451 (item 3, closing lines): did the market move toward Hitboard's side after it picked?
+   GitHub keeps the line each pick had when Hitboard first took it and the line at kickoff (calibration.json clv, picks at 55%+).
+   - How the app is doing: "Did the line move toward Hitboard?" for spreads and totals (moneyline prices are not used, as asked).
+   - Best bets cards (spreads and totals): once the line has moved half a point or more since the pick, a chip says which way. */
+(function(){
+  try{var st=document.createElement('style');st.textContent='.clv451{display:inline-block;margin:8px 6px 0 0;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600}.clv451.up{background:var(--hit-bg);color:var(--hit)}.clv451.dn{background:var(--amber-bg);color:var(--amber)}';document.head.appendChild(st)}catch(e){}
+  var fmtN=function(t,v){return t==='tot'?String(v):(v>0?'+':v<0?'−':'')+String(Math.abs(v))};
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      if(!it||it.type!=='game'||!it.g||!it.b||(it.b.t!=='sp'&&it.b.t!=='tot'))return h;
+      var x=(S.log||[]).filter(function(y){return y&&y.gid===it.g.id&&y.t===it.b.t&&!y.res})[0];if(!x)return h;
+      var c=clvOf262(x);if(!c||c.pts==null||Math.abs(c.pts)<.5)return h;
+      var up=c.pts>0,chip='<span class="clv451 '+(up?'up':'dn')+'">Line moved '+(up?'toward':'away from')+' this pick: '+fmtN(x.t,x.num)+' → '+fmtN(x.t,x.cl)+'</span>';
+      var k=h.indexOf('<div class="r441');if(k<0)k=h.lastIndexOf('<div style="display:flex;flex-wrap:wrap;justify-content:flex-end');
+      return k>=0?h.slice(0,k)+'<div>'+chip+'</div>'+h.slice(k):h;
+    }catch(e){return h}
+  };
+  var c0=window.cal444Html;
+  if(c0)window.cal444Html=function(){
+    var h=c0.apply(this,arguments);
+    try{
+      var C=CAL444.o&&CAL444.o.clv;if(!C)return h;
+      var row=function(nm,o,u){if(!o||!o.n)return '<tr><td>'+nm+'</td><td colspan="3" class="th">Fills in as today’s games close</td></tr>';
+        return '<tr><td>'+nm+'</td><td>'+o.n+'</td><td><b>'+Math.round(100*o.toward/o.n)+'%</b> <span class="th">toward · '+Math.round(100*o.away/o.n)+'% away</span></td><td>'+(o.avg>0?'+':'')+o.avg+' '+u+'</td></tr>'};
+      var sec='<h3 style="margin:14px 0 4px;font-size:14px">Did the line move toward Hitboard?</h3><p class="src" style="margin:0 0 6px">From the line when Hitboard first picked it to the line at kickoff, picks at 55%+. Lines that keep moving toward its side are the earliest sign of a real edge, long before the record is big enough to judge.</p>'+
+        '<div class="tblwrap"><table><thead><tr><th>Bet</th><th>Picks</th><th>Moved</th><th>Average</th></tr></thead><tbody>'+row('Spreads',C.sp,'pts')+row('Totals',C.tot,'pts')+'</tbody></table></div>';
+      var k=h.lastIndexOf('<p class="src" style="margin:8px 0 0">');
+      return k>=0?h.slice(0,k)+sec+h.slice(k):h;
+    }catch(e){return h}
+  };
+})();
+
+
+var IN452=false;
+/* v452 (item 4): Best bets and Props get the Games screen's compact filters: every sport on one row (still all visible, no sliding),
+   slimmer switches, and the bet-type row (All / Spread / Moneyline / Total) on one row. */
+(function(){
+  try{var st=document.createElement('style');st.textContent=[
+    '#view .chips.c452{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important;gap:4px!important;margin:6px 0!important}',
+    '#view .chips.c452 .chip{min-height:36px!important;padding:4px 0!important;font-size:12.5px!important;letter-spacing:0;border-radius:10px!important;min-width:0}',
+    '#view .chips.s452 .chip{min-height:34px!important;padding:4px!important}',
+    '#view .chips.s452{margin:6px 0!important}'
+  ].join('');document.head.appendChild(st)}catch(e){}
+  var fix=function(h){
+    try{
+      h=h.replace(/<div class="chips" role="group" aria-label="(Sport|Bet type)">([\s\S]*?)<\/div>/g,function(m,lab,inner){
+        if(lab==='Bet type'&&IN452)return m;
+        var n=(inner.match(/<button/g)||[]).length;if(n<4||n>8)return m;
+        if(lab==='Sport')inner=inner.replace('>All sports<','>All<');
+        return '<div class="chips c452" role="group" aria-label="'+lab+'" style="--n452:'+n+'">'+inner+'</div>';
+      });
+      h=h.replace(/<div class="chips" role="group"( aria-label="(Best bets view|Props view)")?>/g,function(m,a){return '<div class="chips s452" role="group"'+(a||'')+'>'});
+    }catch(e){}
+    return h;
+  };
+  var vb=vBest328;vBest328=function(){var h=vb.apply(this,arguments);return IN452?h:fix(h)};
+  /* inside Props the Bet type row is removed later by its exact markup, so it is left alone there */
+  var vbd=vBoard;vBoard=function(){IN452=S.tab==='props';var h;try{h=vbd.apply(this,arguments)}finally{IN452=false}return S.tab==='props'?fix(h):h};
 })();
 
 })();

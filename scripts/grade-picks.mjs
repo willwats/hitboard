@@ -50,7 +50,8 @@ Object.keys(pl.picks || {}).forEach(k => {
   else if (x.t === 'tot' && x.num != null && x.over != null) { const t = sa + sh; res = t === x.num ? 'P' : ((t > x.num) === !!x.over ? 'W' : 'L'); }
   if (!res) return;
   out[k] = { lg: x.lg, t: x.t, pick: x.pick, game: x.game || (x.a + ' @ ' + x.h), a: x.a, h: x.h, st: x.st, gid: x.gid,
-    p: x.p == null ? null : Math.round(x.p * 1000) / 1000, res, sa, sh, card: onCard[x.gid + '|' + x.t] ? 1 : 0 };
+    p: x.p == null ? null : Math.round(x.p * 1000) / 1000, res, sa, sh, card: onCard[x.gid + '|' + x.t] ? 1 : 0,
+    side: x.side, over: x.over, num: x.num, num0: x.num0, cl: x.cl, op: x.op, cp: x.cp };
   added++;
 });
 

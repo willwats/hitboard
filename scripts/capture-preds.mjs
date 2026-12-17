@@ -254,7 +254,17 @@ log('capture: saved', Object.keys(got).length, 'upcoming games,', Object.keys(ga
 // picks: entries for games that started in the last 10 days stay as they were before kickoff; upcoming ones are replaced
 const allPicks = {};
 Object.keys(prevPicks).forEach(k => { const p = prevPicks[k]; if (p && p.st && p.st <= now && now - p.st < 10 * 864e5) allPicks[k] = p; });
-Object.keys(res.picks).forEach(k => { allPicks[k] = res.picks[k]; });
+// v450: closing lines. Each run logs upcoming picks from scratch, so the first line seen for a pick (num0, op for winners, at0)
+// is carried over from the previous run while the pick stays on the same side; at kickoff the entry freezes with the closing line (cl, cp).
+Object.keys(res.picks).forEach(k => {
+  const x = res.picks[k], o = prevPicks[k];
+  if (o && x && o.side === x.side && o.over === x.over && !(o.st && o.st <= now)) {
+    if (o.num0 != null) x.num0 = o.num0; else if (o.num != null) x.num0 = o.num;
+    if (o.op != null) x.op = o.op;
+    x.at0 = o.at0 || o.at || x.at;
+  } else if (x) { if (x.num0 == null && x.num != null) x.num0 = x.num; x.at0 = x.at; }
+  allPicks[k] = x;
+});
 fs.writeFileSync(path.join(OUT, 'picks_log.json'), JSON.stringify({ at: new Date().toISOString(), picks: allPicks }));
 log('capture: saved', Object.keys(res.picks).length, 'upcoming picks,', Object.keys(allPicks).length, 'in all');
 

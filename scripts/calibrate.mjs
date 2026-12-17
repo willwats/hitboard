@@ -60,6 +60,19 @@ else Object.values(rec.bets || {}).forEach(b => {
   if (!b || b.type !== 'prop' || b.p == null || (b.res !== 'W' && b.res !== 'L')) return;
   const l = letter(b.p); if (l) add(P, l, b);
 });
+// v450: closing-line value for the picks at 55%+. Spreads and totals: points between the line when Hitboard first picked it (num0)
+// and the closing line (cl), positive when the close moved toward Hitboard's side. Winners: the change in the moneyline's
+// win chance from first seen (op) to close (cp), in percentage points.
+const impl = a => a == null ? null : a < 0 ? -a / (-a + 100) : 100 / (a + 100);
+const CLV = { sp: [], tot: [], ml: [] };
+Object.values(pg.picks || {}).forEach(x => {
+  if (!x || x.p == null || x.p < .55) return;
+  if (x.t === 'sp' && x.num0 != null && x.cl != null) CLV.sp.push(x.num0 - x.cl);
+  else if (x.t === 'tot' && x.num0 != null && x.cl != null) CLV.tot.push(x.over ? x.cl - x.num0 : x.num0 - x.cl);
+  else if (x.t === 'ml' && x.op != null && x.cp != null) CLV.ml.push(100 * (impl(x.cp) - impl(x.op)));
+});
+const clvSum = L => L.length ? { n: L.length, toward: L.filter(v => v > 0).length, away: L.filter(v => v < 0).length, avg: Math.round(100 * L.reduce((a, v) => a + v, 0) / L.length) / 100 } : { n: 0 };
+const clv = { sp: clvSum(CLV.sp), tot: clvSum(CLV.tot), ml: clvSum(CLV.ml) };
 const out = {
   at: new Date().toISOString(),
   rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It comes back once it recovers.',
@@ -69,6 +82,7 @@ const out = {
   propMarkets: Object.fromEntries(Object.keys(PM).sort().map(k => [k, fin(PM[k])])),
   propsFrom,
   propAdj,
+  clv,
   off: { bands: G.filter(g => off(B[g])), markets: Object.keys(M).filter(k => off(M[k])),
          props: propsFrom === 'all' ? G.filter(g => off(P[g])) : [], propMarkets: Object.keys(PM).filter(k => off(PM[k])) }
 };
