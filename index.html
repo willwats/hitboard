@@ -1798,7 +1798,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.2, Dec 17';
+var BUILD='2.3, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -25869,7 +25869,7 @@ var PV425={inner:0};
   };
   var vp=vBoard;
   vBoard=function(){
-    var v=S.pv425||'board',sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays'],['board','All props']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+    var v=S.pv425||'best',sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(v==='board'){var h=vp.apply(this,arguments);var i=h.indexOf('</h2>');return i>=0?h.slice(0,i+5)+sw+h.slice(i+5):sw+h}
     var k=S.bbk,pk=S.plk;S.bbk=v==='best'?'prop':'parl';S.plk='props';PV425.inner=1;var b='';
     try{b=vBest328()}finally{S.bbk=k;S.plk=pk;PV425.inner=0}
@@ -26092,7 +26092,7 @@ var BT428={on:0};
   var vp=vBoard;
   vBoard=function(){
     if(S.pv425!=='best')return vp.apply(this,arguments);
-    var sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays'],['board','All props']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(x[0]==='best')+'">'+x[1]+'</button>'}).join('')+'</div>';
+    var sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(x[0]==='best')+'">'+x[1]+'</button>'}).join('')+'</div>';
     return '<h2>Props</h2>'+sw+vBprops428();
   };
   try{renderNav()}catch(e){}
@@ -26631,7 +26631,7 @@ S.pgs='all';
   var vb=vBoard;
   vBoard=function(){
     if(!S.pv425)S.pv425='best';
-    if(S.pv425==='board')return vb.apply(this,arguments);
+    if(S.pv425==='board')S.pv425='best'; /* 2.3: All props tab removed (user: "We can remove the all props tab at the top since under best props include all for the sports. We can keep it at 2 how we have for the Best bets") */
     var g0=S.gs,s0=S.sport,k0=S.pks,h;S.gs=S.pgs||'all';
     try{h=vb.apply(this,arguments)}finally{S.gs=g0;S.sport=s0;S.pks=k0}
     try{
