@@ -144,7 +144,7 @@ try {
     const items = L.filter(x => x && x.gid && x.o && x.o.ln && x.o.ln.base === 'dk' && keep(x)).map(x => {
       const o = x.o, r = o.r || {}, ln = o.ln;
       const leg = cp(x.leg); if (leg) { if (leg.pro) leg.pro = leg.pro.slice(0, 1); if (leg.con) leg.con = leg.con.slice(0, 1); if (leg.p != null) leg.p = rnd(leg.p, 1000); }
-      return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn,
+      return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn,
         o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
              r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt } : null } },
         leg };
@@ -164,7 +164,7 @@ let propsLog = null;
 try {
   let prevLog = {};
   if (PREV) { try { prevLog = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'props_log.json'), 'utf8')).props || {}; } catch (e) { log('capture: no previous props log'); } }
-  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55).map(x => ({ lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, l: x.l, pn: x.pn }));
+  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55).map(x => ({ lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn }));
   propsLog = await page.evaluate(async ({ prevLog, items }) => {
     const E = __hbEval, find = E('find'), kind = E('kind'), now = Date.now(), L = {};
     const norm = E('normName');
@@ -175,7 +175,7 @@ try {
       const k = x.gid + '|' + x.cat + '|' + norm(x.n) + '|' + x.dir;
       if (L[k] && L[k].res) return;
       if (!L[k]) added++;
-      L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, l: x.l, st: g.start };
+      L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, pr: x.pr != null ? x.pr : x.p, l: x.l, st: g.start };
     });
     // grade: one box score per finished game
     const ESPN = E('ESPN'), want = {};

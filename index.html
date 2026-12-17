@@ -1774,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v449, Dec 17';
+var BUILD='v450, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26573,6 +26573,52 @@ function calOff444(x){
     var t=e.target&&e.target.closest?e.target.closest('[data-act="tab"]'):null;if(!t)return;
     setTimeout(function(){var v=document.getElementById('view');if(!v)return;v.classList.remove('fd446');void v.offsetWidth;v.classList.add('fd446')},0);
   },true);
+})();
+
+
+/* v450 (user: "make all the changes" — item 1, correct Hitboard's prop chances): GitHub fits, from every graded prop, how far Hitboard's
+   stated chance should be pulled toward 50% (calibration.json propAdj: one number overall and one per sport, stat and side, each held
+   back until there are enough results). The app applies it to every prop on Best props and in prop parlays:
+   corrected = 50% + k × (stated − 50%). Grades follow the corrected chance, so a prop needs a corrected 55% to make the card.
+   The stated chance is kept as pr, so the fit is always made on what the model said before any correction. */
+function padj450(lg,cat,dir,p){
+  try{var A=CAL444.o&&CAL444.o.propAdj;if(!A||p==null)return p;var k=A.groups&&A.groups[lg+'|'+cat+'|'+dir];if(k==null)k=A.all;if(k==null)return p;
+    return Math.max(.01,Math.min(.99,.5+k*(p-.5)))}catch(e){return p}
+}
+(function(){
+  var pb=propBets293;
+  propBets293=function(T){
+    var L=pb.apply(this,arguments);
+    try{
+      var ver=CAL444.o&&CAL444.o.propAdj?CAL444.o.at:'none';
+      (L||[]).forEach(function(x){
+        if(!x||x.p==null||x.pk450===ver)return;
+        if(x.pr==null)x.pr=x.p;
+        var p=padj450(x.lg,x.cat,x.dir,x.pr);x.p=p;x.pk450=ver;
+        try{x.l=byP432(p)}catch(e){}
+        if(x.leg){x.leg.p=p;x.leg.mk='Grade '+x.l}
+      });
+      if(L&&L.sort)L.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
+    }catch(e){}
+    return L;
+  };
+})();
+
+
+/* v450: the panel says how prop chances are being corrected */
+(function(){
+  var c0=window.cal444Html;if(!c0)return;
+  window.cal444Html=function(){
+    var h=c0.apply(this,arguments);
+    try{
+      var A=CAL444.o&&CAL444.o.propAdj;if(!A)return h;
+      var ex=Math.round(100*(.5+A.all*(.85-.5)));
+      var line='<p class="src" style="margin:6px 0 0"><b>Prop chances are corrected from results.</b> Before correction, '+A.n+' graded props hit '+Math.round(100*A.before.w/A.n)+'% when Hitboard said '+Math.round(100*A.before.said)+'% on average, so each prop’s chance is now pulled toward 50% (a stated 85% now reads about '+ex+'%), separately for each sport, stat and side. The pull is held back until there are many nights of results ('+A.days+' so far), and it is refitted every hour.</p>';
+      var k=h.indexOf('Player props, every prop at 55%+</h3>');
+      if(k>=0){var e=h.indexOf('</table></div>',k);if(e>=0){e+=14;return h.slice(0,e)+line+h.slice(e)}}
+      return h.replace('</div>'+'<p class="src" style="margin:8px 0 0">',line+'</div><p class="src" style="margin:8px 0 0">');
+    }catch(e){return h}
+  };
 })();
 
 })();
