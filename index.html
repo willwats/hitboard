@@ -1774,7 +1774,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='v452, Dec 17';
+var BUILD='v453, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26751,6 +26751,17 @@ var AL452={K:'hb.al452',seen:null,q:[],tm:0,first:true};
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){AL452.first=true;setTimeout(tick,6000)}});
   window.al452Test=function(){show('Bet update',[{k:'hit',t:'Stephon Castle Over 1.5 threes hit (3)'},{k:'miss',t:'Deni Avdija Over 7.5 rebounds missed (3)'},{k:'miss',t:'3-leg parlay: slip is dead'}])};
 })();
+
+
+/* v453: the first-run tour shows today's four tabs (it still pointed at the retired Home, Picks and Hitboard screens and talked about
+   prices) and ends on Games. */
+TOUR=[
+ {tab:'games',hl:'games',t:'Games',x:'Every game with live scores and Hitboard’s own predicted score. Tap a game for the full breakdown, props and each team’s recent games.'},
+ {tab:'best',hl:'best',t:'Best bets',x:'Spreads, moneylines and totals Hitboard gives a 55% or better chance, graded A+ to C+ by that chance. Tap Why on any card for the reasons.'},
+ {tab:'props',hl:'props',t:'Props',x:'Player props on DraftKings lines, graded the same way: the best props, ready-made parlays, or every prop.'},
+ {tab:'picks',hl:'picks',t:'My bets',x:'Scan a slip or track a pick and each leg is followed live. How the app is doing shows whether the grades hold up.'}
+];
+tourEnd=function(){var el=document.getElementById('tour');if(el)el.remove();tourHl(null);try{localStorage.setItem('hitboard.tour.v1','1')}catch(e){}S.tab='games';try{render()}catch(e){}};
 
 })();
 
