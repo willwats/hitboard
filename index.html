@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.7, Dec 17';
+var BUILD='2.8, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27193,6 +27193,8 @@ function ml24Fix(g,out){
   var f0=ddFor;ddFor=function(g){return ml24Fix(g,f0.apply(this,arguments))};
 })();
 
+/* 2.8: when barttorvik.com refuses GitHub's servers (403), the GitHub job writes ESPN's BPI into trank.json instead (src 'bpi');
+   the reasons then name ESPN's BPI. */
 /* 2.5 (user: "Is there other information to add to help you make an educated guess?" then "Yes let's build"): three new inputs.
    1. College basketball: Bart Torvik's T-Rank ratings (barttorvik.com), read by the GitHub job into trank.json and matched to
       ESPN's team ids. College basketball picks and scores come from Hitboard's learned ratings (hblPredict); T-Rank is blended
@@ -27247,8 +27249,8 @@ function tr25W(){
     try{
       if(out&&g&&g.lg==='ncaamb'){var P=hblPredict(g),t=P&&P.tr25;
         if(t){var w=t.M>=0?(g.hn||g.h):(g.an||g.a),f=function(v){return String(Math.round(v))};
-          var txt='Bart Torvik’s T-Rank ratings (#'+t.rka+' vs #'+t.rkh+') have '+ddNick(w)+' by '+Math.abs(t.M).toFixed(1)+', total '+f(t.T)+'; they make up '+Math.round(t.wm*100)+'% of Hitboard’s score.';
-          out.why=(out.why||[]).filter(function(s){return String(s).indexOf('T-Rank')<0}).concat([txt]);out.tr25=t}}
+          var src=TR25.o&&TR25.o.src==='bpi'?'ESPN’s BPI ratings':'Bart Torvik’s T-Rank ratings',txt=src+' (#'+t.rka+' vs #'+t.rkh+') have '+ddNick(w)+' by '+Math.abs(t.M).toFixed(1)+', total '+f(t.T)+'; they make up '+Math.round(t.wm*100)+'% of Hitboard’s score.';
+          out.why=(out.why||[]).filter(function(s){return !/T-Rank ratings|BPI ratings/.test(String(s))}).concat([txt]);out.tr25=t}}
     }catch(e){}
     return out;
   };
@@ -27353,10 +27355,10 @@ function qr27Rows(lg,id){
 function qr27Ranks(lg){
   var key;
   if(lg==='ncaamb'){var O=TR25.o;if(!O||!O.teams)return null;key='tr|'+O.at;if(QR27.rk[lg]&&QR27.rk[lg].k===key)return QR27.rk[lg].v;
-    var T=Object.keys(O.teams).map(function(id){return Object.assign({id:id},O.teams[id])}),R={o:{},d:{},t:{},n:T.length,src:'T-Rank'};
+    var T=Object.keys(O.teams).map(function(id){return Object.assign({id:id},O.teams[id])}),R={o:{},d:{},t:{},n:T.length,src:O.src==='bpi'?'ESPN BPI':'T-Rank'};
     T.slice().sort(function(a,b){return b.o-a.o}).forEach(function(x,i){R.o[x.id]=i+1});
     T.slice().sort(function(a,b){return a.d-b.d}).forEach(function(x,i){R.d[x.id]=i+1});
-    T.slice().sort(function(a,b){return b.t-a.t}).forEach(function(x,i){R.t[x.id]=i+1});
+    if(O.src!=='bpi'||T.some(function(x){return x.tt}))T.filter(function(x){return O.src!=='bpi'||x.tt}).sort(function(a,b){return b.t-a.t}).forEach(function(x,i){R.t[x.id]=i+1});else R.t=null;
     QR27.rk[lg]={k:key,v:R};return R}
   var M=null;try{M=hblModel(lg)}catch(e){}if(!M||!M.off)return null;var C=HBL_CFG[lg]||{min:3};
   key='hbl|'+Object.keys(hblStore(lg).g).length+'|'+Math.floor(Date.now()/36e5);if(QR27.rk[lg]&&QR27.rk[lg].k===key)return QR27.rk[lg].v;
