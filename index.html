@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.6, Dec 17';
+var BUILD='2.7, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27332,6 +27332,100 @@ function bo25(g,side,mn){
       h=h.replace(/Still building today’s prop projections[^<]*/,msg).replace(/Nothing on the card:[^<]*/,msg);
     }catch(e){}
     return h;
+  };
+})();
+
+/* 2.7 (user, on a Best bets card: "For the Why can you add things about what the team has been doing well? Or something about the
+   matchup that's a quick read regarding the game. Right now it seems dry"): every game pick gets up to three quick-read lines,
+   built from this season's finished games (the same game list the learned ratings use) and the team ratings:
+   - Form: each team's last 5 (or a streak of 3+), how much it has won or lost by, and its home or road record in this game's spot.
+   - Matchup: the side of the ball that favors the pick, by rank (college basketball: T-Rank's adjusted offense and defense, and
+     tempo for totals; other sports: Hitboard's learned offense and defense ratings).
+   - Trend: record against the spread (spread picks) or overs and unders (total picks) this season, when each team has 5+ games
+     with a line. These describe the matchup only; they do not change the pick, its chance or its grade. Shown on the Best bets
+     card (Why) and in the game window's reasons. */
+var QR27={rk:{}};
+function qr27Rows(lg,id){
+  var s=hblStore(lg),out=[];
+  Object.keys(s.g).forEach(function(k){var r=s.g[k];if(r[1]===id)out.push({t:r[0],home:1,pf:r[3],pa:r[4],sp:r[7]!=null?r[7]:null,tt:r[8]});else if(r[2]===id)out.push({t:r[0],home:0,pf:r[4],pa:r[3],sp:r[7]!=null?-r[7]:null,tt:r[8]})});
+  return out.sort(function(a,b){return b.t-a.t});
+}
+function qr27Ranks(lg){
+  var key;
+  if(lg==='ncaamb'){var O=TR25.o;if(!O||!O.teams)return null;key='tr|'+O.at;if(QR27.rk[lg]&&QR27.rk[lg].k===key)return QR27.rk[lg].v;
+    var T=Object.keys(O.teams).map(function(id){return Object.assign({id:id},O.teams[id])}),R={o:{},d:{},t:{},n:T.length,src:'T-Rank'};
+    T.slice().sort(function(a,b){return b.o-a.o}).forEach(function(x,i){R.o[x.id]=i+1});
+    T.slice().sort(function(a,b){return a.d-b.d}).forEach(function(x,i){R.d[x.id]=i+1});
+    T.slice().sort(function(a,b){return b.t-a.t}).forEach(function(x,i){R.t[x.id]=i+1});
+    QR27.rk[lg]={k:key,v:R};return R}
+  var M=null;try{M=hblModel(lg)}catch(e){}if(!M||!M.off)return null;var C=HBL_CFG[lg]||{min:3};
+  key='hbl|'+Object.keys(hblStore(lg).g).length+'|'+Math.floor(Date.now()/36e5);if(QR27.rk[lg]&&QR27.rk[lg].k===key)return QR27.rk[lg].v;
+  var ids=Object.keys(M.off).filter(function(id){return (M.cnt[id]||0)>=C.min}),R2={o:{},d:{},t:null,n:ids.length,src:'Hitboard’s ratings'};
+  ids.slice().sort(function(a,b){return M.off[b]-M.off[a]}).forEach(function(id,i){R2.o[id]=i+1});
+  ids.slice().sort(function(a,b){return M.def[b]-M.def[a]}).forEach(function(id,i){R2.d[id]=i+1});
+  QR27.rk[lg]={k:key,v:R2};return R2;
+}
+function qr27Ord(n){var s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
+function qr27(g,b){
+  var out=[],cap=function(x){return x?x.charAt(0).toUpperCase()+x.slice(1):x};
+  try{
+    if(!g||!b||HBL_LGS.indexOf(g.lg)<0)return out;
+    var lg=g.lg,ids={a:hblTeam(lg,g,'a'),h:hblTeam(lg,g,'h')};if(!ids.a||!ids.h)return out;
+    var pro=lg==='nfl'||lg==='nba'||lg==='nhl',nm0=function(s){var dn=s==='a'?g.an:g.hn,t=S.tmNm&&S.tmNm[dn];if(pro)return 'the '+(t&&t.n?t.n:ddNick(dn||(s==='a'?g.a:g.h)));return t&&t.l?t.l:ddNick(dn||(s==='a'?g.a:g.h))};
+    var nm={a:nm0('a'),h:nm0('h')},Nm=function(s){var x=nm[s];return x.charAt(0).toUpperCase()+x.slice(1)},hv=pro?'have':'has',is=pro?'are':'is',pos=function(s){return nm[s]+(/s$/.test(nm[s])?'’':'’s')},f0=function(v){return String(Math.round(Math.abs(v)))};
+    var rows={a:qr27Rows(lg,ids.a),h:qr27Rows(lg,ids.h)};
+    var side=b.t==='tot'?null:b.side;
+    /* form */
+    var form=function(s){
+      var L=rows[s];if(L.length<3)return '';
+      var l5=L.slice(0,5),w=l5.filter(function(x){return x.pf>x.pa}).length,lo=l5.filter(function(x){return x.pf<x.pa}).length,mg=l5.reduce(function(a,x){return a+x.pf-x.pa},0)/l5.length;
+      var st=0,sw=L[0].pf>L[0].pa;for(var i=0;i<L.length;i++){if((L[i].pf>L[i].pa)===sw&&L[i].pf!==L[i].pa)st++;else break}
+      var t=st>=3?hv+(sw?' won ':' lost ')+st+' straight':is+' '+w+'-'+lo+' in '+(pro?'their':'its')+' last '+l5.length;
+      if(Math.abs(mg)>=3)t+=' ('+(mg>0?'winning':'losing')+' by '+f0(mg)+' a game)';
+      var home=s==='h'&&!g.neutral,spot=L.filter(function(x){return g.neutral?false:x.home===(home?1:0)});
+      if(spot.length>=4){var sw2=spot.filter(function(x){return x.pf>x.pa}).length;t+=', '+sw2+'-'+(spot.length-sw2)+(home?' at home':' on the road')}
+      return nm[s]+' '+t;
+    };
+    var fa=form(side||'a'),fb=form(side?(side==='a'?'h':'a'):'h');
+    if(fa||fb)out.push('Form: '+[cap(fa),fa?fb:cap(fb)].filter(Boolean).join('; ')+'.');
+    /* matchup */
+    var R=qr27Ranks(lg),rid=function(s){return lg==='ncaamb'?(s==='a'?g.aid:g.hid)||(TR25.o&&TR25.o.byAb&&TR25.o.byAb[s==='a'?g.a:g.h]):ids[s]};
+    if(R){var A=rid('a'),H=rid('h'),r={a:{o:R.o[A],d:R.d[A],t:R.t&&R.t[A]},h:{o:R.o[H],d:R.d[H],t:R.t&&R.t[H]}},of=' of '+R.n;
+      if(r.a.o&&r.h.o&&r.a.d&&r.h.d){
+        if(side){var op=side==='a'?'h':'a',e1=r[op].d-r[side].o,e2=r[op].o-r[side].d; /* positive: the pick's side is better */
+          if(Math.max(e1,e2)>=R.n*.15){
+            out.push(e1>=e2?'Matchup: '+cap(pos(side))+' offense ('+qr27Ord(r[side].o)+of+', '+R.src+') against '+pos(op)+' defense ('+qr27Ord(r[op].d)+').'
+                           :'Matchup: '+cap(pos(side))+' defense ('+qr27Ord(r[side].d)+of+', '+R.src+') against '+pos(op)+' offense ('+qr27Ord(r[op].o)+').');
+          }
+        }else{
+          var ov=b.over||/^Over/i.test(b.pick||''),half=R.n/2,offs=(r.a.o+r.h.o)/2,defs=(r.a.d+r.h.d)/2;
+          var tp=r.a.t&&r.h.t?' Tempo: '+qr27Ord(r.a.t)+' and '+qr27Ord(r.h.t)+(r.a.t<half&&r.h.t<half?', both on the fast side.':r.a.t>half&&r.h.t>half?', both on the slow side.':'.'):'';
+          var sup=ov?(half-offs)+(defs-half):(offs-half)+(half-defs);if(sup>=R.n*.2)out.push('Matchup: offenses rank '+qr27Ord(r.a.o)+' and '+qr27Ord(r.h.o)+', defenses '+qr27Ord(r.a.d)+' and '+qr27Ord(r.h.d)+of+' ('+R.src+').'+tp);
+          else if(tp)out.push(tp.trim());
+        }
+      }
+    }
+    /* trend */
+    var ats=function(s){var L=rows[s].filter(function(x){return x.sp!=null}),w=0,l=0;L.forEach(function(x){var c=x.pf-x.pa+x.sp;if(c>0)w++;else if(c<0)l++});return {w:w,l:l,n:w+l}};
+    var ou=function(s){var L=rows[s].filter(function(x){return x.tt!=null}),o=0,u=0;L.forEach(function(x){var t=x.pf+x.pa;if(t>x.tt)o++;else if(t<x.tt)u++});return {o:o,u:u,n:o+u}};
+    if(b.t==='sp'&&side){var op2=side==='a'?'h':'a',x1=ats(side),x2=ats(op2);if(x1.n>=5&&x2.n>=5)out.push('Against the spread this season: '+nm[side]+' '+x1.w+'-'+x1.l+', '+nm[op2]+' '+x2.w+'-'+x2.l+'.')}
+    if(b.t==='tot'){var y1=ou('a'),y2=ou('h');if(y1.n>=5&&y2.n>=5)out.push('Overs and unders this season: '+nm.a+' games '+y1.o+'-'+y1.u+', '+nm.h+' games '+y2.o+'-'+y2.u+' (over-under).')}
+  }catch(e){}
+  return out;
+}
+(function(){
+  var bg=bbGame328;
+  bbGame328=function(g,d,b){
+    var it=bg.apply(this,arguments);
+    try{var q=qr27(g,b);if(q.length&&it){var w=(it.why||[]).slice(0,2);q.forEach(function(s){if(w.indexOf(s)<0)w.push(s)});
+      (it.why||[]).slice(2).forEach(function(s){if(w.length<5&&w.indexOf(s)<0)w.push(s)});it.why=w.slice(0,5)}}catch(e){}
+    return it;
+  };
+  var b0=ddBuild;
+  ddBuild=function(g){
+    var out=b0.apply(this,arguments);
+    try{if(out&&out.best&&g&&kind(g)==='up'){var q=qr27(g,out.best);if(q.length)out.why=q.concat((out.why||[]).filter(function(s){return q.indexOf(s)<0&&!/^(Form|Matchup|Against the spread|Overs and unders|Tempo)/.test(String(s))}))}}catch(e){}
+    return out;
   };
 })();
 
