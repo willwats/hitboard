@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.10, Dec 18';
+var BUILD='2.11, Dec 18';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24462,10 +24462,23 @@ function outN210(g,s){
   }catch(e){}
   return n;
 }
+/* bowl and playoff games: a college football game titled as a bowl, the College Football Playoff or the national championship, or any FBS game from Dec 13 through Jan 25 (the regular season and conference title games are over by then) */
+function bowl210(g,st){
+  try{if(g&&/\bbowl\b|college football playoff|\bcfp\b|national championship/i.test(g.title||''))return true}catch(e){}
+  var d=new Date(st||0),m=d.getUTCMonth(),dd=d.getUTCDate();
+  return (m===11&&dd>=13)||(m===0&&dd<=25);
+}
 function stampSit210(){
   var ch=false,now=Date.now();
   try{
     var ix=gapIdx210(),need={},rows=[];
+    var bwSet=function(x){
+      if(!x||x.bw!==undefined||x.lg!=='ncaafb')return;
+      var g=null;try{g=find(x.gid)}catch(e){}
+      var st=(g&&g.start)||x.st||0;if(!st)return;
+      x.bw=bowl210(g,st)?1:0;ch=true;
+    };
+    (S.log||[]).forEach(bwSet);(S.auto||[]).forEach(bwSet);
     (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml')&&x.side&&x.a&&x.h)rows.push({x:x,pr:0})});
     (S.auto||[]).forEach(function(x){if(x&&x.team&&x.opp&&x.lg)rows.push({x:x,pr:1})});
     rows.forEach(function(r){
@@ -24505,6 +24518,11 @@ function sitResHtml210(){
       k:function(x){var s=x.sm;if(!s)return null;return s[0]==='L'&&s[1]==='S'?'more':s[0]==='S'&&s[1]==='L'?'less':'same'},
       yes:'Picks on the side with more at stake hit more often, so motivation is worth building into the score.',
       no:'Picks on the side with more at stake did not hit more often, so motivation is not helping yet.'},
+    {id:'bw',t:'College football',hi:'reg',lo:'bowl',props:1,
+      rows:[['reg','Regular-season games'],['bowl','Bowl and playoff games']],
+      k:function(x){return x.lg!=='ncaafb'||x.bw===undefined?null:(x.bw?'bowl':'reg')},
+      yes:'Bowl and playoff picks hit less often than regular-season picks, so they should get lower grades or stay off Best bets.',
+      no:'Bowl and playoff picks hit about as often as regular-season ones, so no extra caution is needed yet.'},
     {id:'lt',t:'Late news',hi:'none',lo:'against',props:0,
       rows:[['against','Picked side lost a key player after the pick'],['for','Other side lost a key player after the pick'],['both','Both sides lost one'],['none','No change']],
       k:function(x){var a=x.o0,b=x.o1;if(!a||!b)return null;var dp=b[0]-a[0],dq=b[1]-a[1];return dp>=1&&dq>=1?'both':dp>=1?'against':dq>=1?'for':'none'},
@@ -24521,7 +24539,7 @@ function sitResHtml210(){
       T[k].n++;if(x.res==='W')T[k].w++;
       if(d.id==='sr'&&x.srb)bf++;
     };
-    (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml'))add(x,G)});
+    (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml'||(d.id==='bw'&&x.t==='tot')))add(x,G)});
     if(d.props)(S.auto||[]).forEach(function(x){if(x)add(x,P)});
     tagged.push(d.t.toLowerCase()+' '+tg);
     var a=G[d.hi],b=G[d.lo],v;
@@ -24530,7 +24548,7 @@ function sitResHtml210(){
     else v='Not enough yet. This needs about '+MIN+' graded game picks in both “'+nm(d.hi)+'” and “'+nm(d.lo)+'”.';
     out+='<div class="tblwrap"><table><thead><tr><th>'+d.t+'</th><th>Game picks</th><th>Props</th></tr></thead><tbody>'+d.rows.map(function(r){return '<tr><td>'+r[1]+'</td><td>'+cell(G[r[0]])+'</td><td>'+(d.props?cell(P[r[0]]):'—')+'</td></tr>'}).join('')+'</tbody></table></div><p class="src" style="margin:6px 0 10px">'+v+'</p>';
   });
-  return '<h3>Do situational spots matter?</h3>'+out+'<p class="src" style="margin:6px 0 10px">Tracking only: none of this changes a score, pick or grade. Picks tagged so far: '+tagged.join(', ')+'. Each cell is graded picks · hit rate. Rest is whole days since each side’s last game'+(bf?' ('+bf+' older pick'+(bf>1?'s were':' was')+' tagged after the fact from games before kickoff)':'')+'. Stakes counts eliminated teams and clinched top seeds as having nothing left to play for (NFL, NBA, NHL; tagged only before kickoff). Late news counts key players out for each side as the app saw them while it was open, so it misses news that broke while the app was closed.</p>';
+  return '<h3>Do situational spots matter?</h3>'+out+'<p class="src" style="margin:6px 0 10px">Tracking only: none of this changes a score, pick or grade. Picks tagged so far: '+tagged.join(', ')+'. Each cell is graded picks · hit rate. Rest is whole days since each side’s last game'+(bf?' ('+bf+' older pick'+(bf>1?'s were':' was')+' tagged after the fact from games before kickoff)':'')+'. Stakes counts eliminated teams and clinched top seeds as having nothing left to play for (NFL, NBA, NHL; tagged only before kickoff). College football compares bowl and playoff games (any FBS game from Dec 13 on) with the regular season, spread, winner and total picks together. Late news counts key players out for each side as the app saw them while it was open, so it misses news that broke while the app was closed.</p>';
 }
 (function(){
   setTimeout(function(){try{stampSit210()}catch(e){}},15000);
@@ -27451,6 +27469,19 @@ function bo25(g,side,mn){
    ['wyoming cowboys',[['EDGE','Esaia Bogar']]]
   ].forEach(function(t){t[1].forEach(function(p){add(t[0],p[0],p[1])})});
 })();
+/* BOWLOUT:BEGIN (the daily bowl-absences task rewrites everything between these two markers; see 2.11 in the changelog)
+   OUT rows are [team keywords (lowercase words from the ESPN team name), position, player as the report spells him, 'Out' | 'Doubtful' | 'Questionable' | 'Back'].
+   Opt-outs, transfer-portal exits, injuries and suspensions all go in OUT. CLEAR lists players who are no longer out (cleared, returned, or listed by mistake).
+   A player named in OUT or CLEAR first loses any older entry, so the newest status wins. */
+(function(){
+  var OUT=[];
+  var CLEAR=[];
+  var nm=function(n){return String(n||'').toLowerCase()},drop={};
+  OUT.forEach(function(o){drop[nm(o[2])]=1});CLEAR.forEach(function(n){drop[nm(n)]=1});
+  CFBOUT=CFBOUT.filter(function(o){return !drop[nm(o.n)]});
+  OUT.forEach(function(o){CFBOUT.push({kw:[nm(o[0])],pos:o[1],n:o[2],st:o[3]||'Out'})});
+})();
+/* BOWLOUT:END */
 
 /* 2.6 (user, Dec 17: Props › Tomorrow stayed on "Building prop projections…"): when the day's games are loaded but DraftKings has
    not posted player props for any of them yet, the card says so instead of spinning (no skeleton cards, no "nothing clears the bar"). */
