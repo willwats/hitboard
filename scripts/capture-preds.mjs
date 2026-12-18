@@ -114,15 +114,17 @@ const res = await page.evaluate(() => {
   const picks = {};
   (S.log || []).forEach(x => { if (x && x.k && x.st > now && x.res == null) picks[x.k] = x; });
   // every sport: Hitboard's pre-game score for games in the next 2 days (the self-correction compares these with the finals)
-  const all = {};
+  const all = {}, trl = {};
   Object.keys(S.feed || {}).forEach(lg => (S.feed[lg] || []).forEach(g => {
     if (kind(g) !== 'up' || g.start < now || g.start > now + 2 * 864e5) return;
     try { dd(g); } catch (e) {}   // the score needs the game's breakdown worked out first (it was cached only for games on the card)
     let o = null; try { o = one(g); } catch (e) {}
     let sc = null; try { const C = __hbEval('feedCalc')(g); sc = C && C.parts309 && C.parts309.sc; } catch (e) {}
+    // 2.5: college basketball, the learned score and T-Rank's score before they are blended (the GitHub job fits T-Rank's share)
+    if (lg === 'ncaamb') { try { const P = __hbEval('hblPredict')(g), t = P && P.tr25; if (t) trl[g.id] = { st: g.start, a: g.a, h: g.h, sid: g.sid || null, bM: +t.bM.toFixed(2), bT: +t.bT.toFixed(2), tM: +t.M.toFixed(2), tT: +t.T.toFixed(2), wm: t.wm, wt: t.wt, at: now }; } catch (e) {} }
     if (o && isFinite(o.a) && isFinite(o.h)) all[g.id] = { lg: g.lg, sid: g.sid || null, a: g.a, h: g.h, pa: Math.round(o.a * 10) / 10, ph: Math.round(o.h * 10) / 10, sca: sc ? Math.round(sc.a * 100) / 100 : 0, sch: sc ? Math.round(sc.h * 100) / 100 : 0, st: g.start, at: now };
   }));
-  return { out, picks, all };
+  return { out, picks, all, trl };
 });
 // v436: the graded props list (every sport, the next 8 days) and the DraftKings prop lines, so the phone can show Best props at once
 // instead of building every player's projection first (up to a minute on a fresh start)
@@ -146,7 +148,7 @@ try {
       const leg = cp(x.leg); if (leg) { if (leg.pro) leg.pro = leg.pro.slice(0, 1); if (leg.con) leg.con = leg.con.slice(0, 1); if (leg.p != null) leg.p = rnd(leg.p, 1000); }
       return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn,
         o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
-             r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt } : null } },
+             r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt } : null, bo25: r.bo25 != null ? rnd(r.bo25, 1000) : undefined, bo25r: r.bo25r != null ? rnd(r.bo25r, 1000) : undefined } },
         leg };
     });
     const dk = {};
@@ -164,7 +166,8 @@ let propsLog = null;
 try {
   let prevLog = {};
   if (PREV) { try { prevLog = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'props_log.json'), 'utf8')).props || {}; } catch (e) { log('capture: no previous props log'); } }
-  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55).map(x => ({ lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn }));
+  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55).map(x => ({ lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn,
+    pj: x.o && x.o.r && typeof x.o.r.proj === 'number' ? Math.round(x.o.r.proj * 100) / 100 : null, bo: x.o && x.o.r && x.o.r.bo25 != null ? Math.round(x.o.r.bo25 * 1000) / 1000 : null, bor: x.o && x.o.r && x.o.r.bo25r != null ? Math.round(x.o.r.bo25r * 1000) / 1000 : null }));
   propsLog = await page.evaluate(async ({ prevLog, items }) => {
     const E = __hbEval, find = E('find'), kind = E('kind'), now = Date.now(), L = {};
     const norm = E('normName');
@@ -176,6 +179,7 @@ try {
       if (L[k] && L[k].res) return;
       if (!L[k]) added++;
       L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, pr: x.pr != null ? x.pr : x.p, l: x.l, st: g.start };
+      if (x.pj != null) L[k].pj = x.pj; if (x.bo != null) L[k].bo = x.bo; if (x.bor != null) L[k].bor = x.bor;
     });
     // grade: one box score per finished game
     const ESPN = E('ESPN'), want = {};
@@ -283,4 +287,14 @@ const allG = {};
 Object.keys(prevAll).forEach(k => { const x = prevAll[k]; if (x && (x.st > now || now - x.st < 120 * 864e5)) allG[k] = x; });
 Object.keys(res.all || {}).forEach(k => { allG[k] = res.all[k]; });
 fs.writeFileSync(path.join(OUT, 'pred_all.json'), JSON.stringify({ at: new Date().toISOString(), games: allG }));
+// 2.5: T-Rank log (college basketball): the last pre-game read of each game is kept 120 days; graded in scripts/calibrate.mjs
+{
+  let prevT = {};
+  if (PREV) { try { prevT = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'trank_log.json'), 'utf8')).games || {}; } catch (e) { log('capture: no previous T-Rank log'); } }
+  const T = {}, now = Date.now();
+  Object.keys(prevT).forEach(k => { const x = prevT[k]; if (x && x.st && now - x.st < 120 * 864e5) T[k] = x; });
+  Object.keys(res.trl || {}).forEach(k => { const x = res.trl[k]; if (x.st > now) T[k] = x; });
+  fs.writeFileSync(path.join(OUT, 'trank_log.json'), JSON.stringify({ at: new Date().toISOString(), games: T }));
+  log('capture: T-Rank log', Object.keys(res.trl || {}).length, 'upcoming college basketball games,', Object.keys(T).length, 'kept');
+}
 log('capture: pre-game scores', Object.keys(res.all || {}).length, 'upcoming,', Object.keys(allG).length, 'kept');

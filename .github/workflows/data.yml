@@ -44,6 +44,11 @@ jobs:
           git show origin/data:props.json > "$RUNNER_TEMP/prev/props.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props.json"
           git show origin/data:props_log.json > "$RUNNER_TEMP/prev/props_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props_log.json"
           git show origin/data:games.json > "$RUNNER_TEMP/prev/games.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/games.json"
+          git show origin/data:trank_log.json > "$RUNNER_TEMP/prev/trank_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/trank_log.json"
+      # 2.5: college basketball ratings from Bart Torvik's T-Rank (barttorvik.com), matched to ESPN's team ids
+      - name: T-Rank ratings
+        continue-on-error: true
+        run: node scripts/trank.mjs "$RUNNER_TEMP/out"
       - name: Install headless browser
         continue-on-error: true
         run: |
@@ -62,6 +67,7 @@ jobs:
           [ -f "$RUNNER_TEMP/out/record.json" ] || cp "$RUNNER_TEMP/prev/record.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
           [ -f "$RUNNER_TEMP/out/props.json" ] || cp "$RUNNER_TEMP/prev/props.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
           [ -f "$RUNNER_TEMP/out/games.json" ] || cp "$RUNNER_TEMP/prev/games.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
+          [ -f "$RUNNER_TEMP/out/trank_log.json" ] || cp "$RUNNER_TEMP/prev/trank_log.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
       # Grades the Best bets record (only bets that were on the Best bets card) once their games are final; kept forever
       # Touchdown usage for the Anytime TD groups (red-zone chances, touchdowns, giveaways and takeaways)
       - name: Build touchdown usage

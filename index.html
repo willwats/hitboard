@@ -1798,7 +1798,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.4, Dec 17';
+var BUILD='2.5, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -19347,10 +19347,13 @@ function hblPredict(g){
     if(football){try{var w=grWind(lg,g.h);if(w&&w.wavg!=null){wind=w.wavg;wt=wind>=20?MW.wB:wind>=15?MW.wA:0}}catch(e){}}
     var neutral=!!g.neutral;
     var b0h=M.mu+(neutral?0:M.hfa)+M.off[hh]-M.def[ha]+wt,b0a=M.mu+M.off[ha]-M.def[hh]+wt;
+    /* 2.5: college basketball blends in Bart Torvik's T-Rank score (share fitted on graded games, starting at 25%) */
+    var tr25=null;if(lg==='ncaamb'){try{var R25=tr25Pred(g);if(R25){var W25=tr25W(),bM=b0h-b0a,bT=b0h+b0a,nM=(1-W25.m)*bM+W25.m*R25.M,nT=(1-W25.t)*bT+W25.t*R25.T;
+      tr25={a:R25.a,h:R25.h,M:R25.M,T:R25.T,wm:W25.m,wt:W25.t,bM:bM,bT:bT,rka:R25.A.rk,rkh:R25.H.rk};b0h=(nT+nM)/2;b0a=(nT-nM)/2}}catch(e){tr25=null}}
     var st=null;try{st=statAdj295(g,b0a,b0h)}catch(e){}
     var pa=st?st.sa:b0a,ph=st?st.sh:b0h,lo=lg==='nhl'?.5:0;pa=Math.max(lo,pa);ph=Math.max(lo,ph);
     var mg=ph-pa,tot=ph+pa,ln=null;try{ln=lineFor(g)}catch(e){}
-    var o={a:pa,h:ph,base:{a:b0a,h:b0h},mg:mg,tot:tot,sdM:M.sdM,sdT:M.sdT,wind:wind,wt:wt,M:M,ia:ha,ih:hh,notes:st?st.notes:[]};
+    var o={a:pa,h:ph,base:{a:b0a,h:b0h},mg:mg,tot:tot,sdM:M.sdM,sdT:M.sdT,wind:wind,wt:wt,M:M,ia:ha,ih:hh,notes:st?st.notes:[],tr25:tr25};
     o.winH=Phi(mg/M.sdM);o.winA=1-o.winH;
     var cal=null;try{cal=hblCal(lg)}catch(e){}o.cal=cal;
     if(ln&&ln.pts!=null){var hl=ln.fav==='h'?-ln.pts:ln.pts;o.hl=hl;o.covH0=Phi((mg+hl)/M.sdM);o.covH=cal?.5+cal.sp.k*(o.covH0-.5):o.covH0;o.covA=1-o.covH}
@@ -27149,6 +27152,127 @@ function ml24Fix(g,out){
   /* breakdowns kept on the phone or made earlier on GitHub get the same rule */
   var c0=ddCached;ddCached=function(g){var v=c0.apply(this,arguments);return v===undefined?v:ml24Fix(g,v)};
   var f0=ddFor;ddFor=function(g){return ml24Fix(g,f0.apply(this,arguments))};
+})();
+
+/* 2.5 (user: "Is there other information to add to help you make an educated guess?" then "Yes let's build"): three new inputs.
+   1. College basketball: Bart Torvik's T-Rank ratings (barttorvik.com), read by the GitHub job into trank.json and matched to
+      ESPN's team ids. College basketball picks and scores come from Hitboard's learned ratings (hblPredict); T-Rank is blended
+      in there, before players out are taken off. Each team's adjusted offense and defense (points per 100 possessions against an average team) and tempo
+      give a T-Rank score: possessions = tempo A x tempo B / average tempo; points = offense x opposing defense / average x
+      possessions / 100; home side +2.1%, visitor -2.1% (none at neutral sites). Hitboard's NCAAB score (margin and total) becomes
+      a blend: T-Rank starts at 25% and its share is then fitted on graded games by the GitHub job (calibration.json "trank",
+      0 to 80%, with 30 games' worth of pull toward 25%). Its share and its number are listed in the game's reasons.
+   2. NBA blowout risk on player props: starters (24+ minutes) play less in lopsided games and more in close ones. With Hitboard's
+      own predicted margin (never the betting line) and a spread of 12 points around it, the share of minutes a starter keeps is
+      worked out (losing up to 25% at 36 minutes once a game is decided by 25+, starting at 10) and compared with an average game,
+      so a projection only moves when this game is expected to be more or less lopsided than usual (cut at most 20%, raised at most
+      5%). The strength starts at 1 and is fitted on graded props by the GitHub job (calibration.json "bo").
+   3. College football: bowl opt-outs and injuries confirmed by Dec 17 are added to the hand-entered absences (CFBOUT), which the
+      score already uses (QB 6 points, receivers 1.3, and so on, scaled down for players who already missed games). */
+var TR25={o:null,busy:0};
+try{var t25=localStorage.getItem('hb.tr25');if(t25)TR25.o=JSON.parse(t25)}catch(e){}
+function tr25Load(){
+  if(TR25.busy||typeof fetch!=='function'||window.claude)return;TR25.busy=1;
+  fetch(HBD_URL333+'trank.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    TR25.busy=0;if(!o||!o.teams)return;var ch=!TR25.o||TR25.o.at!==o.at;TR25.o=o;try{localStorage.setItem('hb.tr25',JSON.stringify(o))}catch(e){}
+    if(ch&&!S.sheet)try{softRender()}catch(e){}
+  }).catch(function(){TR25.busy=0});
+}
+setTimeout(tr25Load,2500);setInterval(tr25Load,60*60000);
+function tr25Team(g,s){
+  var O=TR25.o;if(!O||!O.teams)return null;
+  var id=s==='a'?g.aid:g.hid,ab=s==='a'?g.a:g.h;
+  return (id!=null&&O.teams[id])||(O.byAb&&O.byAb[ab]!=null&&O.teams[O.byAb[ab]])||null;
+}
+function tr25Pred(g){
+  try{
+    if(!g||g.lg!=='ncaamb')return null;var O=TR25.o;if(!O||!O.teams||!(O.avgO>0)||!(O.avgT>0))return null;
+    if(Date.now()-Date.parse(O.at)>4*864e5)return null; /* ratings more than 4 days old are not used */
+    var A=tr25Team(g,'a'),H=tr25Team(g,'h');if(!A||!H)return null;
+    var poss=A.t*H.t/O.avgT,hf=g.neutral?0:(O.hca||.021);
+    var a=A.o*H.d/O.avgO*poss/100*(1-hf),h=H.o*A.d/O.avgO*poss/100*(1+hf);
+    if(!isFinite(a)||!isFinite(h))return null;
+    return {a:a,h:h,M:h-a,T:a+h,A:A,H:H};
+  }catch(e){return null}
+}
+function tr25W(){
+  var c=null;try{c=CAL444.o&&CAL444.o.trank}catch(e){}
+  var f=function(v){return v!=null&&isFinite(v)?Math.max(0,Math.min(.8,+v)):.25};
+  return {m:f(c&&c.wm),t:f(c&&c.wt),n:c&&c.n||0};
+}
+(function(){
+  /* the game's reasons say what T-Rank has and how much of the score it is */
+  var b0=ddBuild;
+  ddBuild=function(g){
+    var out=b0.apply(this,arguments);
+    try{
+      if(out&&g&&g.lg==='ncaamb'){var P=hblPredict(g),t=P&&P.tr25;
+        if(t){var w=t.M>=0?(g.hn||g.h):(g.an||g.a),f=function(v){return String(Math.round(v))};
+          var txt='Bart Torvik’s T-Rank ratings (#'+t.rka+' vs #'+t.rkh+') have '+ddNick(w)+' by '+Math.abs(t.M).toFixed(1)+', total '+f(t.T)+'; they make up '+Math.round(t.wm*100)+'% of Hitboard’s score.';
+          out.why=(out.why||[]).filter(function(s){return String(s).indexOf('T-Rank')<0}).concat([txt]);out.tr25=t}}
+    }catch(e){}
+    return out;
+  };
+  var s0=gSig319;gSig319=function(g){var k=s0(g);try{if(g&&g.lg==='ncaamb'){var R=tr25Pred(g);k+='|tr25:'+(R?Math.round(R.M*10)+','+Math.round(R.T)+','+tr25W().m:'-')}}catch(e){}return k};
+})();
+/* 2. NBA blowout risk */
+var BO25={sd:12,lo:.8,hi:1.05};
+function bo25Keep(Ms,mn){
+  var c=Math.min(.3,.25*(mn-20)/16),E=0,W=0;
+  for(var z=-3;z<=3.0001;z+=.125){var w=Math.exp(-z*z/2),x=Math.abs(Ms+z*BO25.sd);E+=w*(1-c*Math.max(0,Math.min(1,(x-10)/15)));W+=w}
+  return E/W;
+}
+/* the raw ratio: minutes a starter keeps in this game over an average game */
+function bo25r(g,side,mn){
+  if(!g||g.lg!=='nba'||!(mn>=24))return 1;
+  var o=null;try{o=one295(g)}catch(e){}if(!o||!isFinite(o.M))return 1;
+  var Ms=side==='h'?o.M:-o.M;return bo25Keep(Ms,mn)/bo25Keep(0,mn);
+}
+function bo25(g,side,mn){
+  var r=bo25r(g,side,mn);if(r===1)return 1;
+  var k=1;try{var c=CAL444.o&&CAL444.o.bo;if(c&&isFinite(c.k))k=Math.max(0,Math.min(2,+c.k))}catch(e){}
+  return Math.max(BO25.lo,Math.min(BO25.hi,1+k*(r-1)));
+}
+(function(){
+  var sr=spRows;
+  spRows=function(lg,cat){
+    var rows=sr.apply(this,arguments);
+    if(lg!=='nba')return rows;
+    try{(rows||[]).forEach(function(r){
+      if(r._bo25||typeof r.proj!=='number')return;r._bo25=1;
+      var G=gameOf336('nba',r.t);if(!G)return;
+      var T=plTeam336(G[0],G[1]),me=T&&plFind336(T,r.n);if(!me||!(me.mn>=24))return;
+      var b=bo25(G[0],G[1],me.mn);r.bo25=b;r.bo25r=bo25r(G[0],G[1],me.mn);if(Math.abs(b-1)<.01)return;
+      r.proj=r.proj*b;r.projTxt=r.proj>=20?String(Math.round(r.proj)):r.proj.toFixed(1);
+      var o=one295(G[0]),Ms=G[1]==='h'?o.M:-o.M,tm=ddNick(G[1]==='h'?(G[0].hn||G[0].h):(G[0].an||G[0].a));
+      var t=b<1?'Blowout risk: Hitboard has the '+tm+' '+(Ms>=0?'winning':'losing')+' by '+Math.round(Math.abs(Ms))+', so starters may sit late; projection '+Math.round((1-b)*100)+'% lower.':'Close game expected (Hitboard has it within '+Math.max(1,Math.round(Math.abs(Ms)))+'), so starters should play full minutes; projection '+Math.round((b-1)*100)+'% higher.';
+      r.tend=r.tend||{pct:0,txt:[]};r.tend.txt=(r.tend.txt||[]).concat([{s:b<1?-1:1,t:t}]);
+    })}catch(e){}
+    return rows;
+  };
+})();
+/* 3. bowl opt-outs and injuries confirmed by Dec 17 (Pro Football Network and Top Tier State trackers) */
+(function(){
+  var add=function(kw,pos,n,st){CFBOUT=CFBOUT.filter(function(o){return o.n!==n});CFBOUT.push({kw:[kw],pos:pos,n:n,st:st||'Out'})};
+  [['south carolina gamecocks',[['EDGE','Dylan Stewart'],['CB','Vicari Swain'],['LB','Fred Johnson'],['OT','Jacarrius Peak'],['WR','Nyck Harbor']]],
+   ['missouri tigers',[['QB','Austin Simmons']]],
+   ['lsu tigers',[['LB','Whit Weeks'],['CB','Aidan Anding'],['LB','Charles Ross'],['WR','Phillip Wright III']]],
+   ['alabama crimson tide',[['WR','Ryan Coleman-Williams'],['CB','Zabien Brown']]],
+   ['ole miss rebels',[['WR','Traylon Ray'],['RB','Makhi Frazier']]],
+   ['penn state nittany lions',[['TE','Andrew Rappleyea'],['LB','Tony Rojas'],['CB','Audavion Collins'],['C','Brock Riker'],['G','Cooper Cousins']]],
+   ['illinois fighting illini',[['DB','Matthew Bailey'],['DB','Xavier Scott'],['QB','Katin Houser']]],
+   ['louisville cardinals',[['QB','Lincoln Kienholz'],['RB','Isaac Brown'],['WR','Tre Richardson'],['TE','Jaleel Skinner'],['DL','Clev Lubin'],['G','Eryx Daugherty'],['CB','Tayon Holloway'],['LB','Ben Perry']]],
+   ['clemson tigers',[['CB','Ashton Hampton'],['EDGE','Will Heldt'],['G','Ronan O\'Connell'],['OT','Brayden Jacobs'],['RB','Jarvis Green'],['WR','Tristan Smith']]],
+   ['virginia tech hokies',[['DT','Kemari Copeland'],['WR','Ayden Greene'],['RB','Tyler Mason'],['DE','Javion Hilson'],['OL','Logan Howland']]],
+   ['baylor bears',[['QB','DJ Lagway']]],
+   ['oklahoma state cowboys',[['QB','Drew Mestemaker']]],
+   ['arizona state sun devils',[['WR','Omarion Miller']]],
+   ['unlv rebels',[['LB','Elias Rudolph']]],
+   ['san diego state aztecs',[['WR','Jaylon Hawkins']]],
+   ['middle tennessee blue raiders',[['QB','Roman Gagliano']]],
+   ['minnesota golden gophers',[['QB','Drake Lindsey']]],
+   ['wyoming cowboys',[['EDGE','Esaia Bogar']]]
+  ].forEach(function(t){t[1].forEach(function(p){add(t[0],p[0],p[1])})});
 })();
 
 })();

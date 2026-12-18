@@ -73,6 +73,34 @@ Object.values(pg.picks || {}).forEach(x => {
 });
 const clvSum = L => L.length ? { n: L.length, toward: L.filter(v => v > 0).length, away: L.filter(v => v < 0).length, avg: Math.round(100 * L.reduce((a, v) => a + v, 0) / L.length) / 100 } : { n: 0 };
 const clv = { sp: clvSum(CLV.sp), tot: clvSum(CLV.tot), ml: clvSum(CLV.ml) };
+// 2.5: T-Rank's share of the college basketball score. Each game's learned score (b) and T-Rank's score (t) are logged before
+// tip-off (trank_log.json); with the final (y), the share that would have missed least is w = sum((y-b)(t-b)) / sum((t-b)^2),
+// fitted for the margin and the total, pulled toward the 25% start with 30 games' weight, kept between 0 and 80%.
+const tlog = pick(path.join(OUT, 'trank_log.json'), PREV && path.join(PREV, 'trank_log.json')) || { games: {} };
+const finals = {};
+Object.values(pg.picks || {}).forEach(x => { if (x && x.gid && x.sa != null && x.sh != null) finals[x.gid] = { a: +x.sa, h: +x.sh }; });
+let trank = null;
+{
+  const L = Object.keys(tlog.games || {}).map(k => ({ x: tlog.games[k], f: finals[k] })).filter(o => o.f && isFinite(o.x.bM) && isFinite(o.x.tM));
+  const W0 = .25, N0 = 30, cl = w => Math.max(0, Math.min(.8, w));
+  const fitW = (b, t, y) => { let a = 0, c = 0; L.forEach(o => { const B = b(o), T = t(o), Y = y(o); a += (Y - B) * (T - B); c += (T - B) * (T - B); }); return c > 0 ? a / c : W0; };
+  const mae = f => L.length ? Math.round(100 * L.reduce((s, o) => s + Math.abs(f(o)), 0) / L.length) / 100 : null;
+  const n = L.length, wmR = fitW(o => o.x.bM, o => o.x.tM, o => o.f.h - o.f.a), wtR = fitW(o => o.x.bT, o => o.x.tT, o => o.f.h + o.f.a);
+  const wm = cl((n * wmR + N0 * W0) / (n + N0)), wt = cl((n * wtR + N0 * W0) / (n + N0));
+  trank = { wm: Math.round(1000 * wm) / 1000, wt: Math.round(1000 * wt) / 1000, n, raw: { wm: Math.round(1000 * wmR) / 1000, wt: Math.round(1000 * wtR) / 1000 },
+    miss: { margin: { learned: mae(o => (o.f.h - o.f.a) - o.x.bM), trank: mae(o => (o.f.h - o.f.a) - o.x.tM), blend: mae(o => (o.f.h - o.f.a) - ((1 - wm) * o.x.bM + wm * o.x.tM)) },
+            total: { learned: mae(o => (o.f.h + o.f.a) - o.x.bT), trank: mae(o => (o.f.h + o.f.a) - o.x.tT), blend: mae(o => (o.f.h + o.f.a) - ((1 - wt) * o.x.bT + wt * o.x.tT)) } } };
+}
+// 2.5: strength of the NBA blowout adjustment. For graded NBA props logged with their projection (pj) and the minutes ratio (bor),
+// the projection before the adjustment is pj / bo; the strength k that best explains the result is
+// k = sum((pj0 - act) * d) / sum(d^2) with d = pj0 * (1 - bor), pulled toward 1 with the weight of 50 props, kept between 0 and 2.
+let bo = null;
+{
+  const L = Object.values(plog.props || {}).filter(x => x && x.lg === 'nba' && x.act != null && isFinite(x.act) && x.pj > 0 && x.bor != null && Math.abs(1 - x.bor) >= .01 && (x.res === 'W' || x.res === 'L' || x.res === 'P'));
+  let a = 0, c = 0; L.forEach(x => { const pj0 = x.pj / (x.bo || 1), d = pj0 * (1 - x.bor); a += (pj0 - x.act) * d; c += d * d; });
+  const kR = c > 0 ? a / c : 1, n = L.length, k = Math.max(0, Math.min(2, (n * kR + 50) / (n + 50)));
+  bo = { k: Math.round(1000 * k) / 1000, n, raw: Math.round(1000 * kR) / 1000 };
+}
 const out = {
   at: new Date().toISOString(),
   rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It comes back once it recovers.',
@@ -83,9 +111,11 @@ const out = {
   propsFrom,
   propAdj,
   clv,
+  trank,
+  bo,
   off: { bands: G.filter(g => off(B[g])), markets: Object.keys(M).filter(k => off(M[k])),
          props: propsFrom === 'all' ? G.filter(g => off(P[g])) : [], propMarkets: Object.keys(PM).filter(k => off(PM[k])) }
 };
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
-  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off));
+  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo));
