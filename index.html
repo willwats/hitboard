@@ -245,6 +245,45 @@ details.more{margin-top:16px;border-top:1px solid rgba(128,128,128,.3)}details.m
 <script>
 (function(){
 "use strict";
+/* 2.6: ESPN stopped answering scoreboard requests for a range of dates (site.api.espn.com ...scoreboard?dates=A-B returns HTTP
+   400 for every sport; seen on every GitHub run since at least Dec 15). The feed then fell back to today's scoreboard only, so
+   tomorrow's NBA, NHL and college basketball games (and their props and picks) never loaded, and season loaders lost recent
+   weeks. Every such request now falls back by itself: month requests (dates=YYYYMM, up to 1000 games) for the pro leagues and
+   college football, day-by-day requests for college basketball (a month of it is more than 1000 games) and for short ranges,
+   merged into one reply in the same shape, so nothing else changes. Replies for days before today are kept 6 hours, later ones
+   10 minutes, and anything that includes today 20 seconds (live scores). */
+(function(){
+  if(typeof window==='undefined'||typeof window.fetch!=='function'||typeof Response!=='function')return;
+  var f0=window.fetch.bind(window),RE=/^(https:\/\/site\.api\.espn\.com\/apis\/site\/v2\/sports\/[^?]+\/scoreboard)\?(.*)$/,C={};
+  var ymd=function(s){return Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8))};
+  var fmt=function(t){return new Date(t).toISOString().slice(0,10).replace(/-/g,'')};
+  var today=function(){var d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
+  var getJ=function(u,lo,hi){
+    var c=C[u],T=today(),ttl=hi<T?6*36e5:lo>T?10*60000:20000;
+    if(c&&Date.now()-c.at<ttl)return Promise.resolve(c.j);
+    return f0(u,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){if(j)C[u]={at:Date.now(),j:j};return j});
+  };
+  var pool=function(jobs,n){var out=new Array(jobs.length),i=0,w=function(){if(i>=jobs.length)return Promise.resolve();var k=i++;return getJ(jobs[k].u,jobs[k].lo,jobs[k].hi).then(function(j){out[k]=j}).then(w)},ws=[];for(var q=0;q<Math.min(n,jobs.length);q++)ws.push(w());return Promise.all(ws).then(function(){return out})};
+  window.fetch=function(input,init){
+    var u=typeof input==='string'?input:(input&&input.url)||'',m=RE.exec(u);if(!m)return f0(input,init);
+    var dm=/(?:^|&)dates=(\d{8})-(\d{8})(?=&|$)/.exec(m[2]);if(!dm)return f0(input,init);
+    return f0(input,init).then(function(r){
+      if(r.ok)return r;
+      var a=ymd(dm[1]),b=ymd(dm[2]);if(!(b>=a)||b-a>400*864e5)return r;
+      var rest=m[2].replace(/(?:^|&)dates=\d{8}-\d{8}/,'').replace(/^&/,''),cbb=/mens-college-basketball/.test(m[1]),days=Math.round((b-a)/864e5)+1,jobs=[];
+      if(cbb||days<=4){for(var t=a;t<=b;t+=864e5)jobs.push({u:m[1]+'?dates='+fmt(t)+(rest?'&'+rest:''),lo:t,hi:t})}
+      else{var rq=rest.replace(/(?:^|&)limit=\d+/,'').replace(/^&/,'');var d=new Date(a);d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1));
+        while(d.getTime()<=b){var nx=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);jobs.push({u:m[1]+'?dates='+fmt(d.getTime()).slice(0,6)+'&limit=1000'+(rq?'&'+rq:''),lo:d.getTime(),hi:nx-864e5});d=new Date(nx)}}
+      return pool(jobs,4).then(function(js){
+        var base=null,seen={},ev=[],lo=a,hi=b+2*864e5;
+        js.forEach(function(j){if(!j)return;if(!base)base=j;(j.events||[]).forEach(function(e){if(!e||seen[e.id])return;var t=Date.parse(e.date);if(!(cbb||days<=4)&&!(t>=lo&&t<hi))return;seen[e.id]=1;ev.push(e)})});
+        if(!base)return r;
+        var out={};for(var k in base)if(k!=='events')out[k]=base[k];out.events=ev;
+        return new Response(JSON.stringify(out),{status:200,headers:{'content-type':'application/json'}});
+      });
+    });
+  };
+})();
 /* v447: while the app is starting, the screen is drawn once, at the end (older versions each redrew it as they loaded) */
 var BOOT447=true;
 /* v384: cloud data pulled on the previous load is applied here, before any code reads localStorage */
@@ -1798,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.5, Dec 17';
+var BUILD='2.6, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27273,6 +27312,27 @@ function bo25(g,side,mn){
    ['minnesota golden gophers',[['QB','Drake Lindsey']]],
    ['wyoming cowboys',[['EDGE','Esaia Bogar']]]
   ].forEach(function(t){t[1].forEach(function(p){add(t[0],p[0],p[1])})});
+})();
+
+/* 2.6 (user, Dec 17: Props › Tomorrow stayed on "Building prop projections…"): when the day's games are loaded but DraftKings has
+   not posted player props for any of them yet, the card says so instead of spinning (no skeleton cards, no "nothing clears the bar"). */
+(function(){
+  var v0=window.vBprops428;if(typeof v0!=='function')return;
+  window.vBprops428=function(){
+    var h=v0.apply(this,arguments);
+    try{
+      if(/class="gc256/.test(h)||h.indexOf('Loading prop lines…')>=0)return h;
+      var T=gdTest(),now=Date.now(),n=0,withP=0;
+      ['nfl','nba','nhl'].forEach(function(lg){if(S.gs&&S.gs!=='all'&&S.gs!==lg)return;(S.feed[lg]||[]).forEach(function(g){
+        if(kind(g)!=='up'||!(g.start>now)||!T.ok(g))return;n++;var D=S.dk186&&S.dk186[lg+'|'+g.sid];if(D&&D.by&&Object.keys(D.by).length)withP++})});
+      if(!n||withP)return h;
+      var day=T.sel==='tomorrow'?'tomorrow’s':T.sel==='today'?'today’s':'these';
+      var msg='DraftKings hasn’t posted player props for '+day+' '+(n===1?'game':n+' games')+' yet. It usually posts them the morning of the games; the card fills in by itself once they’re up.';
+      h=h.replace('<div class="src" style="margin:0 0 8px"><b>Building prop projections…</b></div>','');
+      h=h.replace(/Still building today’s prop projections[^<]*/,msg).replace(/Nothing on the card:[^<]*/,msg);
+    }catch(e){}
+    return h;
+  };
 })();
 
 })();
