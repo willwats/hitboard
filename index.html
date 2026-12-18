@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.8, Dec 17';
+var BUILD='2.9, Dec 17';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27327,9 +27327,12 @@ function bo25(g,side,mn){
       var T=gdTest(),now=Date.now(),n=0,withP=0;
       ['nfl','nba','nhl'].forEach(function(lg){if(S.gs&&S.gs!=='all'&&S.gs!==lg)return;(S.feed[lg]||[]).forEach(function(g){
         if(kind(g)!=='up'||!(g.start>now)||!T.ok(g))return;n++;var D=S.dk186&&S.dk186[lg+'|'+g.sid];if(D&&D.by&&Object.keys(D.by).length)withP++})});
-      if(!n||withP)return h;
+      if(withP)return h;
       var day=T.sel==='tomorrow'?'tomorrow’s':T.sel==='today'?'today’s':'these';
-      var msg='DraftKings hasn’t posted player props for '+day+' '+(n===1?'game':n+' games')+' yet. It usually posts them the morning of the games; the card fills in by itself once they’re up.';
+      var msg=n?'DraftKings hasn’t posted player props for '+day+' '+(n===1?'game':n+' games')+' yet. It usually posts them the morning of the games; the card fills in by itself once they’re up.'
+        /* 2.9: no NFL, NBA or NHL game left in the chosen day (tonight's have started) */
+        :(T.sel==='today'?'Today’s NFL, NBA and NHL games have all started, so there are no props left to bet today. Tomorrow’s props are one tap away.':'No NFL, NBA or NHL games '+(T.sel==='tomorrow'?'tomorrow':'in this window')+' for this sport, so there are no props to grade.');
+      if(!n&&T.sel==='today')msg+='</div><div style="margin:8px 0 0"><button class="btn" data-act="set" data-k="gd" data-v="tomorrow">See tomorrow’s props</button>';
       h=h.replace('<div class="src" style="margin:0 0 8px"><b>Building prop projections…</b></div>','');
       h=h.replace(/Still building today’s prop projections[^<]*/,msg).replace(/Nothing on the card:[^<]*/,msg);
     }catch(e){}
