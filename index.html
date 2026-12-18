@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.11, Dec 18';
+var BUILD='2.12, Dec 18';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24468,6 +24468,24 @@ function bowl210(g,st){
   var d=new Date(st||0),m=d.getUTCMonth(),dd=d.getUTCDate();
   return (m===11&&dd>=13)||(m===0&&dd<=25);
 }
+/* the bowl comparison keeps its own small record, so it survives the pick log being trimmed and builds up over seasons.
+   Each row is [pick key, 'g' game pick or 'p' prop, bowl 1 / regular 0, W or L]. */
+function bwArc210(){try{var a=JSON.parse(localStorage.getItem('hitboard.bw210')||'[]');return a instanceof Array?a:[]}catch(e){return []}}
+function bwKeep210(){
+  var a=bwArc210(),ix={},n0=a.length,chg=false;
+  a.forEach(function(r,i){ix[r[0]]=i});
+  var put=function(x,kind){
+    if(!x||x.lg!=='ncaafb'||x.bw===undefined||(x.res!=='W'&&x.res!=='L'))return;
+    var key=kind+'|'+x.gid+'|'+(x.t||'')+'|'+(x.side||x.name||'')+(x.over===undefined?'':x.over?'o':'u');
+    var row=[key,kind,x.bw?1:0,x.res];
+    if(ix[key]===undefined){ix[key]=a.length;a.push(row);chg=true}
+    else if(a[ix[key]][3]!==x.res){a[ix[key]]=row;chg=true}
+  };
+  (S.log||[]).forEach(function(x){put(x,'g')});(S.auto||[]).forEach(function(x){put(x,'p')});
+  if(chg){try{localStorage.setItem('hitboard.bw210',JSON.stringify(a.slice(-4000)))}catch(e){}}
+}
+/* shown only from Dec 1 through Feb 15; the tags and the record keep building the rest of the year */
+function bwSeason210(){var d=new Date(),m=d.getMonth(),dd=d.getDate();return m===11||m===0||(m===1&&dd<=15)}
 function stampSit210(){
   var ch=false,now=Date.now();
   try{
@@ -24479,6 +24497,7 @@ function stampSit210(){
       x.bw=bowl210(g,st)?1:0;ch=true;
     };
     (S.log||[]).forEach(bwSet);(S.auto||[]).forEach(bwSet);
+    bwKeep210();
     (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml')&&x.side&&x.a&&x.h)rows.push({x:x,pr:0})});
     (S.auto||[]).forEach(function(x){if(x&&x.team&&x.opp&&x.lg)rows.push({x:x,pr:1})});
     rows.forEach(function(r){
@@ -24532,6 +24551,7 @@ function sitResHtml210(){
   var cell=function(t){return t&&t.n?t.n+' · '+pct1(t.w/t.n):'—'};
   var out='',tagged=[];
   D.forEach(function(d){
+    if(d.id==='bw'&&!bwSeason210())return;
     var G={},P={},tg=0;d.rows.forEach(function(r){G[r[0]]={n:0,w:0};P[r[0]]={n:0,w:0}});
     var add=function(x,T){
       var k=d.k(x);if(!k||!T[k])return;tg++;
@@ -24539,8 +24559,11 @@ function sitResHtml210(){
       T[k].n++;if(x.res==='W')T[k].w++;
       if(d.id==='sr'&&x.srb)bf++;
     };
-    (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml'||(d.id==='bw'&&x.t==='tot')))add(x,G)});
+    if(d.id==='bw'){bwArc210().forEach(function(r){var x={lg:'ncaafb',bw:r[2],res:r[3]};add(x,r[1]==='p'?P:G)})}
+    else{
+    (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml'))add(x,G)});
     if(d.props)(S.auto||[]).forEach(function(x){if(x)add(x,P)});
+    }
     tagged.push(d.t.toLowerCase()+' '+tg);
     var a=G[d.hi],b=G[d.lo],v;
     var nm=function(k){for(var i=0;i<d.rows.length;i++)if(d.rows[i][0]===k)return d.rows[i][1]};
@@ -24548,7 +24571,7 @@ function sitResHtml210(){
     else v='Not enough yet. This needs about '+MIN+' graded game picks in both “'+nm(d.hi)+'” and “'+nm(d.lo)+'”.';
     out+='<div class="tblwrap"><table><thead><tr><th>'+d.t+'</th><th>Game picks</th><th>Props</th></tr></thead><tbody>'+d.rows.map(function(r){return '<tr><td>'+r[1]+'</td><td>'+cell(G[r[0]])+'</td><td>'+(d.props?cell(P[r[0]]):'—')+'</td></tr>'}).join('')+'</tbody></table></div><p class="src" style="margin:6px 0 10px">'+v+'</p>';
   });
-  return '<h3>Do situational spots matter?</h3>'+out+'<p class="src" style="margin:6px 0 10px">Tracking only: none of this changes a score, pick or grade. Picks tagged so far: '+tagged.join(', ')+'. Each cell is graded picks · hit rate. Rest is whole days since each side’s last game'+(bf?' ('+bf+' older pick'+(bf>1?'s were':' was')+' tagged after the fact from games before kickoff)':'')+'. Stakes counts eliminated teams and clinched top seeds as having nothing left to play for (NFL, NBA, NHL; tagged only before kickoff). College football compares bowl and playoff games (any FBS game from Dec 13 on) with the regular season, spread, winner and total picks together. Late news counts key players out for each side as the app saw them while it was open, so it misses news that broke while the app was closed.</p>';
+  return '<h3>Do situational spots matter?</h3>'+out+'<p class="src" style="margin:6px 0 10px">Tracking only: none of this changes a score, pick or grade. Picks tagged so far: '+tagged.join(', ')+'. Each cell is graded picks · hit rate. Rest is whole days since each side’s last game'+(bf?' ('+bf+' older pick'+(bf>1?'s were':' was')+' tagged after the fact from games before kickoff)':'')+'. Stakes counts eliminated teams and clinched top seeds as having nothing left to play for (NFL, NBA, NHL; tagged only before kickoff). The college football table (December to mid-February) compares bowl and playoff games (any FBS game from Dec 13 on) with the regular season, spread, winner and total picks together, and adds up over seasons. Late news counts key players out for each side as the app saw them while it was open, so it misses news that broke while the app was closed.</p>';
 }
 (function(){
   setTimeout(function(){try{stampSit210()}catch(e){}},15000);
