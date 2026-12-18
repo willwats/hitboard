@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.9, Dec 17';
+var BUILD='2.10, Dec 18';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -12095,6 +12095,18 @@ var vResults__steps=[
       try{
       if(h.indexOf('Does how they move the ball help?')>=0)return h;
       var t=mvResHtml378(),i=h.indexOf('Do the experts help?'),j=i>=0?h.indexOf('</p>',i):-1;
+      if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
+      else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
+    }catch(e){}
+      return h;
+    }};
+  },
+  function(g){
+    return {post:function(h){
+      try{
+      if(h.indexOf('Do situational spots matter?')>=0)return h;
+      var t=sitResHtml210(),i=h.indexOf('Does how they move the ball help?'),j=i>=0?h.indexOf('</p>',i):-1;
+      if(j<0){i=h.indexOf('Do the experts help?');j=i>=0?h.indexOf('</p>',i):-1}
       if(j>=0)h=h.slice(0,j+4)+t+h.slice(j+4);
       else{var k=h.indexOf('<h2>Results</h2>');h=k>=0?h.slice(0,k+16)+t+h.slice(k+16):t+h}
     }catch(e){}
@@ -24399,6 +24411,130 @@ function mvResHtml378(){
   /* feedSheet step moved into merged block 2 */
   var vr=vResults;
   /* vResults step moved into the merged vResults */
+})();
+/* v2.10 (user: "is there anything I'm not accounting towards that can impact a game?" -> motivation, rest and travel, late scratches; "Let's get that added"):
+   situational spots, TRACKED ONLY. They change no score, pick, grade or card. Each pick in the log is tagged and Results shows how each group hit, so after a
+   few game days the data says which spots are worth building in (same method as the expert and drive-form checks above).
+   sr  rest: [days since the picked side's last game, the same for the other side], whole days between game starts, from the game log. Spread and winner picks
+       and the app's own prop picks. Can be filled in after the fact (srb=1) because it only needs games before kickoff.
+   sm  stakes: ['S'|'L','S'|'L'] for the picked side and the other side. S = nothing left to play for in the standings (ESPN's clincher flag e = eliminated,
+       z or * = top seed clinched), L = still something to play for. NFL, NBA and NHL only. Saved only before kickoff (standings change), never filled in later.
+   o0, o1  late news: how many key players were out for the picked side and the other side when the pick was first tagged (o0) and at the last look before
+       kickoff (o1). Spread and winner picks only. Only changes the app saw while it was open count. */
+var SIT210={cap:{nfl:15,ncaafb:15,nba:6,nhl:7,ncaamb:8},cl:{},tried:{}};
+function gapIdx210(){
+  /* every finished game on file for each team: the learned ratings' season store (fullest) plus the box-score log; one entry per game (to the second) */
+  var ix={},add=function(lg,ab,atMs){if(!ab||!atMs)return;var k=lg+'|'+ab;(ix[k]=ix[k]||{})[Math.round(atMs/1000)]=1};
+  Object.keys(SIT210.cap).forEach(function(lg){
+    try{var st=hblStore(lg);Object.keys(st.g||{}).forEach(function(k){var g=st.g[k];if(!g||!g[0])return;add(lg,dlAb(lg,st.ta[g[1]]),g[0]*1000);add(lg,dlAb(lg,st.ta[g[2]]),g[0]*1000)})}catch(e){}
+  });
+  Object.keys(S.dlog||{}).forEach(function(k){var g=S.dlog[k];if(!g||!g.s||!SIT210.cap[g.lg]||!g.at)return;g.s.forEach(function(sd){if(sd&&sd.t)add(g.lg,sd.t,g.at)})});
+  Object.keys(ix).forEach(function(k){ix[k]=Object.keys(ix[k]).map(function(v){return v*1000})});
+  return ix;
+}
+function gapOf210(ix,lg,ab,before){
+  var L=ix[lg+'|'+ab],best=0,recent=0;if(!L||!before)return null;
+  for(var i=0;i<L.length;i++){if(L[i]<before-3*36e5){if(L[i]>best)best=L[i];if(before-L[i]<=14*864e5)recent++}}
+  if(!best)return null;
+  if(lg!=='nfl'&&lg!=='ncaafb'&&recent<2)return null; /* a daily sport with fewer than 2 games on file in 14 days: the log has a hole, so the gap can't be trusted */
+  var d=Math.round((before-best)/864e5);
+  return d>=1&&d<=SIT210.cap[lg]?d:null;
+}
+function loadCl210(lg){
+  if(typeof fetch!=='function'||!ESPN[lg])return;
+  var now=Date.now();if(now-(SIT210.tried[lg]||0)<10*60000)return;SIT210.tried[lg]=now;
+  getJson('https://site.api.espn.com/apis/v2/sports/'+ESPN[lg]+'/standings?level=3').then(function(j){
+    var gs=[],m={},n=0;walkStand(j,gs);
+    gs.forEach(function(G){(G.e||[]).forEach(function(e){
+      if(!e||!e.team)return;var k='';
+      (e.stats||[]).forEach(function(s){if(s&&s.name==='clincher')k=String(s.displayValue||'')});
+      var ab=dlAb(lg,String(e.team.abbreviation||'').toUpperCase());if(!ab)return;
+      n++;m[ab]=/^(e|z|\*)$/i.test(k)?'S':'L';
+    })});
+    if(n>=({nfl:30,nba:28,nhl:30})[lg]){SIT210.cl[lg]={at:Date.now(),m:m};setTimeout(function(){try{stampSit210()}catch(e){}},500)}
+  }).catch(function(){});
+}
+function outN210(g,s){
+  var n=0;
+  try{
+    if(g.lg==='nfl'||g.lg==='ncaafb'||g.lg==='ncaamb')n=startersOut258(g,s).length;
+    else{var tk=injKey(g,s);(injOut(g,s)||[]).forEach(function(nm){var v=null;try{v=injValue(g.lg,tk,nm)}catch(e){}if(v)n++})}
+  }catch(e){}
+  return n;
+}
+function stampSit210(){
+  var ch=false,now=Date.now();
+  try{
+    var ix=gapIdx210(),need={},rows=[];
+    (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml')&&x.side&&x.a&&x.h)rows.push({x:x,pr:0})});
+    (S.auto||[]).forEach(function(x){if(x&&x.team&&x.opp&&x.lg)rows.push({x:x,pr:1})});
+    rows.forEach(function(r){
+      var x=r.x,lg=x.lg,g=null;try{g=find(x.gid)}catch(e){}
+      var up=!!(g&&g.start>now&&kind(g)==='up'),st=(g&&g.start)||x.st||0;
+      var P=r.pr?x.team:(x.side==='h'?x.h:x.a),O=r.pr?x.opp:(x.side==='h'?x.a:x.h);
+      var pa=dlAb(lg,P),oa=dlAb(lg,O);if(!pa||!oa)return;
+      if(x.sr===undefined&&st){
+        var gp=gapOf210(ix,lg,pa,st),go=gapOf210(ix,lg,oa,st);
+        if(gp!=null&&go!=null){x.sr=[gp,go];if(x.res)x.srb=1;ch=true}
+      }
+      if(x.sm===undefined&&up&&(lg==='nfl'||lg==='nba'||lg==='nhl')){
+        var c=SIT210.cl[lg];
+        if(c&&now-c.at<6*36e5){var sp=c.m[pa],so=c.m[oa];if(sp&&so){x.sm=[sp,so];ch=true}}
+        else need[lg]=1;
+      }
+      if(!r.pr&&up&&(lg==='ncaafb'||lg==='ncaamb'||(S.inj&&S.inj[lg]&&S.inj[lg].by))){
+        var oa2=outN210(g,'a'),oh2=outN210(g,'h'),pk=x.side==='h'?[oh2,oa2]:[oa2,oh2];
+        if(!x.o0){x.o0=pk;x.o1=pk;ch=true}
+        else if(!x.o1||x.o1[0]!==pk[0]||x.o1[1]!==pk[1]){x.o1=pk;ch=true}
+      }
+    });
+    if(ch){saveLog();saveAuto()}
+    Object.keys(need).forEach(loadCl210);
+  }catch(e){}
+}
+function sitResHtml210(){
+  var MIN=20,bf=0;
+  var D=[
+    {id:'sr',t:'Rest',hi:'more',lo:'less',props:1,
+      rows:[['more','Picked side had more rest'],['same','About the same rest'],['less','Picked side had less rest']],
+      k:function(x){var s=x.sr;if(!s)return null;var d=s[0]-s[1],th=(x.lg==='nfl'||x.lg==='ncaafb')?2:1;return d>=th?'more':d<=-th?'less':'same'},
+      yes:'Picks on the side with more rest hit more often, so rest is worth building into the score.',
+      no:'Picks on the side with more rest did not hit more often, so rest is not helping yet.'},
+    {id:'sm',t:'Stakes',hi:'more',lo:'less',props:1,
+      rows:[['more','Picked side had more at stake'],['same','About the same'],['less','Picked side had less at stake']],
+      k:function(x){var s=x.sm;if(!s)return null;return s[0]==='L'&&s[1]==='S'?'more':s[0]==='S'&&s[1]==='L'?'less':'same'},
+      yes:'Picks on the side with more at stake hit more often, so motivation is worth building into the score.',
+      no:'Picks on the side with more at stake did not hit more often, so motivation is not helping yet.'},
+    {id:'lt',t:'Late news',hi:'none',lo:'against',props:0,
+      rows:[['against','Picked side lost a key player after the pick'],['for','Other side lost a key player after the pick'],['both','Both sides lost one'],['none','No change']],
+      k:function(x){var a=x.o0,b=x.o1;if(!a||!b)return null;var dp=b[0]-a[0],dq=b[1]-a[1];return dp>=1&&dq>=1?'both':dp>=1?'against':dq>=1?'for':'none'},
+      yes:'Picks hit less often when their side lost a key player after the pick, so late news is worth checking closer to kickoff.',
+      no:'Picks hit about as often after late news against them, so it is not hurting them yet.'}
+  ];
+  var cell=function(t){return t&&t.n?t.n+' · '+pct1(t.w/t.n):'—'};
+  var out='',tagged=[];
+  D.forEach(function(d){
+    var G={},P={},tg=0;d.rows.forEach(function(r){G[r[0]]={n:0,w:0};P[r[0]]={n:0,w:0}});
+    var add=function(x,T){
+      var k=d.k(x);if(!k||!T[k])return;tg++;
+      if(x.res!=='W'&&x.res!=='L')return;
+      T[k].n++;if(x.res==='W')T[k].w++;
+      if(d.id==='sr'&&x.srb)bf++;
+    };
+    (S.log||[]).forEach(function(x){if(x&&(x.t==='sp'||x.t==='ml'))add(x,G)});
+    if(d.props)(S.auto||[]).forEach(function(x){if(x)add(x,P)});
+    tagged.push(d.t.toLowerCase()+' '+tg);
+    var a=G[d.hi],b=G[d.lo],v;
+    var nm=function(k){for(var i=0;i<d.rows.length;i++)if(d.rows[i][0]===k)return d.rows[i][1]};
+    if(a.n>=MIN&&b.n>=MIN){var ra=a.w/a.n,rb=b.w/b.n;v=ra>rb+.05?d.yes:ra<=rb?d.no:'The two groups are close, so there is not a clear answer yet.'}
+    else v='Not enough yet. This needs about '+MIN+' graded game picks in both “'+nm(d.hi)+'” and “'+nm(d.lo)+'”.';
+    out+='<div class="tblwrap"><table><thead><tr><th>'+d.t+'</th><th>Game picks</th><th>Props</th></tr></thead><tbody>'+d.rows.map(function(r){return '<tr><td>'+r[1]+'</td><td>'+cell(G[r[0]])+'</td><td>'+(d.props?cell(P[r[0]]):'—')+'</td></tr>'}).join('')+'</tbody></table></div><p class="src" style="margin:6px 0 10px">'+v+'</p>';
+  });
+  return '<h3>Do situational spots matter?</h3>'+out+'<p class="src" style="margin:6px 0 10px">Tracking only: none of this changes a score, pick or grade. Picks tagged so far: '+tagged.join(', ')+'. Each cell is graded picks · hit rate. Rest is whole days since each side’s last game'+(bf?' ('+bf+' older pick'+(bf>1?'s were':' was')+' tagged after the fact from games before kickoff)':'')+'. Stakes counts eliminated teams and clinched top seeds as having nothing left to play for (NFL, NBA, NHL; tagged only before kickoff). Late news counts key players out for each side as the app saw them while it was open, so it misses news that broke while the app was closed.</p>';
+}
+(function(){
+  setTimeout(function(){try{stampSit210()}catch(e){}},15000);
+  setInterval(function(){try{stampSit210()}catch(e){}},5*60*1000);
 })();
 /* v380: season drive form goes into the predicted score (football).
    Every finished game in the game log (S.dlog, the same log as the box scores) carries each team's drive record pb from v379.
