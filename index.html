@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.16, Dec 19';
+var BUILD='2.17, Dec 19';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27806,6 +27806,37 @@ document.addEventListener('click',function(e){
   vPicks=function(){var h=vp.apply(this,arguments);try{return typeof h==='string'?gfHtml213()+h:h}catch(e){return h}};
   setTimeout(function(){try{gfSync213()}catch(e){}},8000);
   setInterval(function(){try{gfSync213()}catch(e){}},60000);
+})();
+/* 2.17 (user, Dec 19: Pettersson's assists prop was on the card but DraftKings no longer listed him; he left Wednesday's game hurt and is day-to-day):
+   a prop for a player the injury list shows as day-to-day, questionable, doubtful or out gets a warning line on its card, with the time the lines were last read.
+   The prop stays on the screen; nothing about its chance, grade or ranking changes. */
+function injWarn217(o){
+  try{
+    var r=o&&o.r;if(!r||!r.n)return null;var lg=r.lg||o.lg,I=S.inj&&S.inj[lg];if(!I||!I.by)return null;
+    var k=normName(r.n),hit=null;
+    Object.keys(I.by).forEach(function(t){(I.by[t]||[]).forEach(function(x){if(!hit&&normName(x.n)===k)hit=x})});
+    if(!hit)return null;
+    var st=String(hit.st||'');
+    if(!(/day|quest|doubt|game.?time|gtd|out|injured|IR\b/i.test(st)))return null;
+    var lab=/doubt/i.test(st)?'Doubtful':/quest/i.test(st)?'Questionable':/day/i.test(st)?'Day-to-day':/out|IR\b|injured/i.test(st)?'Listed out':'Status unclear';
+    var at=0,g=null;try{g=find(o.gid||(o.g&&o.g.id))}catch(e){}
+    try{if(g&&g.sid&&S.dk186&&S.dk186[lg+'|'+g.sid])at=S.dk186[lg+'|'+g.sid].at||0}catch(e){}
+    try{if(!at&&typeof PJ436!=='undefined'&&PJ436.o&&PJ436.o.at)at=Date.parse(PJ436.o.at)||0}catch(e){}
+    return {lab:lab,at:at};
+  }catch(e){return null}
+}
+(function(){
+  var pc=pbCard;
+  pbCard=function(o){
+    var h=pc.apply(this,arguments);
+    try{
+      if(typeof h!=='string')return h;var w=injWarn217(o);if(!w)return h;
+      var tm=w.at?new Date(w.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+      var blk='<div class="src" style="margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--amber-bg);color:var(--amber)"><b>'+w.lab+'</b> · DraftKings may pull this prop before the game.'+(tm?' Lines last read '+esc(tm)+'.':'')+'</div>';
+      var i=h.indexOf('<div class="r441');
+      return i>=0?h.slice(0,i)+blk+h.slice(i):h.replace(/<\/div>\s*$/,blk+'</div>');
+    }catch(e){return h}
+  };
 })();
 
 })();
