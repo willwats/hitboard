@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.17, Dec 19';
+var BUILD='2.18, Dec 19';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -20368,6 +20368,14 @@ function wxChip314(g){
   try{NAVG.games=(NAVG.games||[]).concat(['picks2'])}catch(e){}
 })();
 var _g316={t:null};
+/* 2.18 (user: the Games card said Tennessee to win while the game page said Iowa): the phone keeps the FIRST pick it saw for a game, but
+   GitHub's job saves the LAST pick before kickoff (the one the game page, Best bets and the record use). A started or finished game's card
+   and a followed game now show GitHub's pick when it differs from the phone's first one; its result is worked out from the score. */
+function pk218(x){
+  try{var G=PK407&&PK407.o&&PK407.o.picks&&PK407.o.picks[x.k];
+    if(G&&(G.side!==x.side||G.num!==x.num||G.over!==x.over)){var c=JSON.parse(JSON.stringify(G));c.res=null;return c}}catch(e){}
+  return x;
+}
 function pickStat316(g,x){
   if(g.sa==null||g.sh==null||!x)return null;
   var m=g.sh-g.sa,v=null;
@@ -20410,7 +20418,7 @@ function card316(g,d,budget){
        each is doing and no predicted score, like the rest; finished cards add the predicted score only when it agrees
        with the winner pick. */
     var ORD={ml:0,sp:1,tot:2},P0=null,src='';
-    var L=S.log.filter(function(x){return x.gid===g.id&&(x.t==='sp'||x.t==='ml'||x.t==='tot')}).sort(function(a,b){return ORD[a.t]-ORD[b.t]});
+    var L=S.log.filter(function(x){return x.gid===g.id&&(x.t==='sp'||x.t==='ml'||x.t==='tot')}).sort(function(a,b){return ORD[a.t]-ORD[b.t]}).map(pk218);
     if(L.length){src='log';var sn=S.snap&&S.snap[g.id];if(sn&&sn.pa!=null&&sn.ph!=null)P0={a:sn.pa,h:sn.ph}}
     else{
       var FC=null;try{FC=feedCalc(g)}catch(e){FC=null}
@@ -27739,7 +27747,7 @@ function gfHtml213(){
     var sc=(o.sa!=null&&o.sh!=null)&&(o.live||o.fin);
     var stat=o.live?'Live'+(o.cl?' · '+esc(o.cl):''):o.fin?'Final':(o.st?esc(new Date(o.st).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})):'');
     var line=esc(o.an||o.a)+(sc?' '+o.sa:'')+' @ '+esc(o.hn||o.h)+(sc?' '+o.sh:'');
-    var by={};(S.log||[]).forEach(function(x){if(x&&x.gid===id&&ord[x.t]!==undefined)by[x.t]=x});
+    var by={};(S.log||[]).forEach(function(x){if(x&&x.gid===id&&ord[x.t]!==undefined)by[x.t]=pk218(x)});
     var gm=null;try{gm=find(id)}catch(e){}
     var gk=gm?kind(gm):'';
     if(gm&&(gk==='live'||gk==='final')){
