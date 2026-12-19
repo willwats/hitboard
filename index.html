@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.13, Dec 18';
+var BUILD='2.14, Dec 18';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -18197,12 +18197,18 @@ function why284(g,d,X,e){
   if(e&&e.win===win)(e.why||[]).slice(0,2).forEach(function(t){W.push(esc(t))});
   if(e&&e.form)e.form.filter(function(t){return t.indexOf(nm(win))>=0}).slice(0,1).forEach(function(t){W.push(esc(t))});
   if(oML)(oML.plus||[]).filter(function(t){return !/break even|expert|Weather|projected total/i.test(t)}).slice(0,2).forEach(function(t){W.push(esc(t))});
+  /* 2.14: this season's form and the matchup by rank (quick-read lines), for every game, so a game with no experts or injuries still has reasons */
+  var QW=[],QS=[],QT=[];
+  try{QW=qr27(g,{t:'ml',side:win,pick:oML&&oML.pick||''})}catch(err){}
+  try{if(oSP)QS=qr27(g,{t:'sp',side:sideOfPick284(g,oSP)||win,pick:oSP.pick||''})}catch(err){}
+  try{if(oT)QT=qr27(g,{t:'tot',over:/^over/i.test(oT.pick||''),pick:oT.pick||''})}catch(err){}
+  QW.slice(0,2).forEach(function(t){W.push(esc(t))});
   if(win==='h'&&!g.neutral)W.push('Home '+(g.lg==='nhl'?'ice':/nba|ncaamb/.test(g.lg)?'court':'field')+' is worth '+({nfl:'about 2 points',ncaafb:'about 2.5 points',nba:'about 2.5 points',ncaamb:'about 3.5 points',nhl:'a few points of win chance'})[g.lg]+'.');
   var pw=oML&&oML.p!=null?oML.p:(X?(win==='h'?X.wh:X.wa)/X.N:null);
   if(pw!=null&&pw<.58)W.push('It is close: Hitboard gives the '+esc(nm(win))+' '+Math.round(pw*100)+'%, so treat it as a lean.');
   h+=sub284('Why the '+esc(nm(win))+' should win')+ul284(u284(W).slice(0,5));
   /* spread */
-  if(oSP){var cs=sideOfPick284(g,oSP),num=oSP.x&&oSP.x.num!=null?+oSP.x.num:null,C=[];
+  if(oSP){var cs=sideOfPick284(g,oSP),num=oSP.x&&oSP.x.num!=null?+oSP.x.num:(/[+-]\d+(?:\.\d+)?/.test(oSP.pick||'')?+(/[+-]\d+(?:\.\d+)?/.exec(oSP.pick)[0]):null),C=[];
     if(num!=null){var sp=Math.abs(num),unit=g.lg==='nhl'?'goals':'points',u1=unit.replace(/s$/,'');
       /* the margin that decided the pick: Hitboard's numbers blended with the betting line (home team's view) */
       var hmP=oSP.x&&oSP.x.fm!=null&&isFinite(oSP.x.fm)?+oSP.x.fm:oSP.x&&oSP.x.rm!=null&&isFinite(oSP.x.rm)?+oSP.x.rm:(ph-pa),fS=hmP>=0?'h':'a',fm=Math.abs(hmP);
@@ -18216,14 +18222,16 @@ function why284(g,d,X,e){
       if(coverS<0)C.push('Hitboard’s predicted score, built only from team stats and players out, has the '+esc(nm(hmS>=0?'h':'a'))+' by '+(Math.abs(hmS)<1?'less than a '+u1:'about '+fmt(Math.abs(hmS))+' '+unit)+', which would cover the other way. The betting line pulls this pick back, so it is a lean at best.');
     }
     MM.filter(function(m){return m.side===cs}).slice(0,1).forEach(function(m){C.push(esc(m.txt));used[m.txt]=1});
+    QS.filter(function(t){return /^(Matchup|Trend|Against the spread)/.test(t)&&QW.indexOf(t)<0}).slice(0,2).forEach(function(t){C.push(esc(t))});
     if(e&&e.cov)C.push(e.cov===cs?'Most experts take the '+esc(nm(cs))+' against the spread too.':'Most experts take the '+esc(nm(e.cov))+' against the spread instead.');
     if(g.lg==='nfl'&&X&&num!=null&&Math.abs(num)>=2.5&&Math.abs(num)<=7.5){var k3=((X.mg[3]||0)+(X.mg[-3]||0)+(X.mg[7]||0)+(X.mg[-7]||0))/X.N;C.push('About '+pct(k3)+'% of simulated games land on 3 or 7, the key numbers near this spread.')}
     h+=sub284('Spread: '+esc(oSP.pick))+ul284(u284(C));
   }
   /* total */
-  if(oT){var T=[],ln=oT.x&&oT.x.num!=null?+oT.x.num:null,pt=pa+ph;
+  if(oT){var T=[],ln=oT.x&&oT.x.num!=null?+oT.x.num:(/\d+(?:\.\d+)?/.test(oT.pick||'')?+(/\d+(?:\.\d+)?/.exec(oT.pick)[0]):null),pt=pa+ph;
     if(ln!=null)T.push('Hitboard projects about '+fmt(pt)+' total '+(g.lg==='nhl'?'goals':'points')+' against a line of '+ln+'.');
     var w=null;try{w=simWx276(g)}catch(err){}if(w&&w.adj)T.push(esc(w.txt));
+    QT.filter(function(t){return !/^Form/.test(t)}).slice(0,2).forEach(function(t){T.push(esc(t))});
     if(e&&e.tot)T.push((e.tot==='o'?'Experts lean Over.':'Experts lean Under.'));
     MM.filter(function(m){return /scor|power play/i.test(m.txt)&&!/Goalie/.test(m.txt)&&!used[m.txt]}).slice(0,1).forEach(function(m){T.push(esc(m.txt));used[m.txt]=1});
     h+=sub284('Total: '+esc(oT.pick))+ul284(u284(T));
