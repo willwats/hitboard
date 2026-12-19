@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.15, Dec 18';
+var BUILD='2.16, Dec 19';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27505,8 +27505,56 @@ function bo25(g,side,mn){
    Opt-outs, transfer-portal exits, injuries and suspensions all go in OUT. CLEAR lists players who are no longer out (cleared, returned, or listed by mistake).
    A player named in OUT or CLEAR first loses any older entry, so the newest status wins. */
 (function(){
-  var OUT=[];
-  var CLEAR=[];
+  var OUT=[
+    ['tennessee volunteers','QB','Faizon Brandon','Out'],
+    ['tennessee volunteers','TE','Ethan Davis','Out'],
+    ['tennessee volunteers','WR','Mike Matthews','Out'],
+    ['tennessee volunteers','RB','Daune Morris','Out'],
+    ['tennessee volunteers','DL','Tyree Weathersby','Out'],
+    ['tennessee volunteers','OL','Nic Moore','Out'],
+    ['tennessee volunteers','OL','Wendell Moe Jr.','Out'],
+    ['tennessee volunteers','S','Edrees Farooq','Out'],
+    ['tennessee volunteers','RB','Justin Baker','Questionable'],
+    ['iowa hawkeyes','WR','KJ Parker','Out'],
+    ['iowa hawkeyes','DB','Tyler Brown','Out'],
+    ['iowa hawkeyes','RB','Kamari Moulton','Out'],
+    ['iowa hawkeyes','WR','Brody Schaffer','Questionable'],
+    ['texas longhorns','OT','Trevor Goosby','Out'],
+    ['texas longhorns','TE','Nick Townsend','Out'],
+    ['texas longhorns','DT','Hero Kanu','Out'],
+    ['texas longhorns','RB','Hollywood Smothers','Out'],
+    ['texas longhorns','S','Kobe Black','Out'],
+    ['texas longhorns','OL','Laurence Seymore III','Out'],
+    ['boise state broncos','S','Josiah Alanis','Out'],
+    ['boise state broncos','DL','Mikaio Edward','Out'],
+    ['boise state broncos','OL','Carson Rasmussen','Out'],
+    ['boise state broncos','DB','Demetrius Freeney Jr.','Questionable'],
+    ['miami hurricanes','WR','Joshua Moore','Out'],
+    ['miami hurricanes','RB','CharMar Brown','Out'],
+    ['miami hurricanes','DB','OJ Frederique Jr.','Out'],
+    ['texas tech red raiders','WR','Jalen Jones','Out'],
+    ['texas tech red raiders','WR','Donte Lee Jr.','Out'],
+    ['texas tech red raiders','LB','Kaegan Ash','Out'],
+    ['texas tech red raiders','OL','Hunter Zambrano','Out'],
+    ['texas tech red raiders','WR','Malcolm Simmons','Questionable'],
+    ['middle tennessee blue raiders','QB','Roman Gagliano','Out'],
+    ['app state mountaineers','OT','Devon Manuel','Out'],
+    ['app state mountaineers','WR','Sam Pickett','Out'],
+    ['western michigan broncos','DB','Josh Franklin','Out'],
+    ['toledo rockets','QB','John Alan Richter','Out'],
+    ['washington huskies','RB','Quaid Carr','Out'],
+    ['washington huskies','DT','Derek Colman-Brusa','Out'],
+    ['washington huskies','RB','Trey Cooley','Out'],
+    ['washington huskies','RB','Julian McMahan','Out'],
+    ['arizona state sun devils','CB','Rodney Bimage Jr.','Out'],
+    ['arizona state sun devils','WR','Omarion Miller','Out'],
+    ['jacksonville state gamecocks','QB','Caden Creel','Out'],
+    ['air force falcons','RB','Rocco Conti','Questionable'],
+    ['air force falcons','LB','Blake Fletcher','Questionable'],
+    ['air force falcons','QB','Kemper Hodges','Questionable'],
+    ['air force falcons','QB','Liam Szarka','Out']
+  ];
+  var CLEAR=['Dylan Riley','DeSean Bishop','Jacob Wallace','Luka Gilbert','JJ Sparks','Owen McCown'];
   var nm=function(n){return String(n||'').toLowerCase()},drop={};
   OUT.forEach(function(o){drop[nm(o[2])]=1});CLEAR.forEach(function(n){drop[nm(n)]=1});
   CFBOUT=CFBOUT.filter(function(o){return !drop[nm(o.n)]});
