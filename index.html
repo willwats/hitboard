@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.12, Dec 18';
+var BUILD='2.13, Dec 18';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27622,6 +27622,102 @@ function qr27(g,b){
     try{if(out&&out.best&&g&&kind(g)==='up'){var q=qr27(g,out.best);if(q.length)out.why=q.concat((out.why||[]).filter(function(s){return q.indexOf(s)<0&&!/^(Form|Matchup|Against the spread|Overs and unders|Tempo)/.test(String(s))}))}}catch(e){}
     return out;
   };
+})();
+/* 2.13 (user, Dec 18: "I want to be able to track the game live and see the results. If I find a game live I want to be able to follow it to check the results at a later time."):
+   a Follow button on every game page (upcoming, live or finished). Followed games are listed at the top of Games and My bets with the score (live or final) and,
+   for each of Hitboard's picks on that game (winner, spread, total), how it is doing now or how it ended. The score is kept in the saved entry, so the result is
+   still there after the game leaves the scoreboard; if the phone was closed when the game ended, the final score is read from the game summary when the app opens.
+   Entries drop off 21 days after the game ends, or when you tap Stop following. Nothing here changes a score, pick or grade. */
+var GF213={k:'hitboard.gfol.v1',m:{},t:{}};
+try{var gfr=JSON.parse(localStorage.getItem(GF213.k)||'{}');if(gfr&&typeof gfr==='object'&&!(gfr instanceof Array))GF213.m=gfr}catch(e){}
+try{BAK262.push(GF213.k)}catch(e){}
+function gfSave213(){try{localStorage.setItem(GF213.k,JSON.stringify(GF213.m))}catch(e){}}
+function gfEval213(x,o){
+  var a=o.sa,h=o.sh;if(a==null||h==null)return null;a=+a;h=+h;if(isNaN(a)||isNaN(h))return null;
+  if(x.t==='ml'){if(a===h)return null;return ((x.side==='h')===(h>a))?'W':'L'}
+  if(x.t==='sp'&&x.num!=null){var me=x.side==='h'?h:a,op=x.side==='h'?a:h,d=me+x.num-op;return d>0?'W':d<0?'L':'P'}
+  if(x.t==='tot'&&x.num!=null){var s=a+h;if(s===x.num)return 'P';return ((s>x.num)===!!x.over)?'W':'L'}
+  return null;
+}
+function gfSync213(){
+  var now=Date.now(),ch=false;
+  Object.keys(GF213.m).forEach(function(id){
+    var o=GF213.m[id],g=null;try{g=find(id)}catch(e){}
+    if(g){
+      var k=kind(g),n={sa:g.sa,sh:g.sh,fin:k==='final'?1:0,live:k==='live'?1:0,cl:k==='live'?((g.q?periodLabel(g.lg,g.q)+' ':'')+(g.clock||'')).trim():''};
+      if(g.sid)o.sid=g.sid;if(g.start)o.st=g.start;
+      ['sa','sh','fin','live','cl'].forEach(function(f){if(o[f]!==n[f]){o[f]=n[f];ch=true}});
+      if(n.fin&&!o.fe){o.fe=now;ch=true}
+    }else if(!o.fin&&o.sid&&o.st&&now>o.st+3*36e5&&ESPN[o.lg]&&(GF213.t[id]||0)<now-10*6e4&&(o.tr||0)<20){
+      GF213.t[id]=now;o.tr=(o.tr||0)+1;
+      getJson('https://site.api.espn.com/apis/site/v2/sports/'+ESPN[o.lg]+'/summary?event='+encodeURIComponent(o.sid)).then(function(j){
+        var c=j&&j.header&&j.header.competitions&&j.header.competitions[0];if(!c||!c.status||!c.status.type||!c.status.type.completed)return;
+        var sa=null,sh=null;(c.competitors||[]).forEach(function(t){if(t.homeAway==='home')sh=+t.score;else sa=+t.score});
+        if(sa==null||sh==null||isNaN(sa)||isNaN(sh))return;
+        o.sa=sa;o.sh=sh;o.fin=1;o.live=0;o.cl='';o.fe=Date.now();gfSave213();
+      }).catch(function(){});
+    }
+    if(o.fe&&now-o.fe>21*864e5){delete GF213.m[id];ch=true}
+  });
+  if(ch)gfSave213();
+}
+function gfHtml213(){
+  var ids=Object.keys(GF213.m);if(!ids.length)return '';
+  gfSync213();
+  ids.sort(function(a,b){var x=GF213.m[a],y=GF213.m[b];
+    var r=function(o){return o.live?0:o.fin?2:1};
+    return r(x)-r(y)||(r(x)===2?(y.st||0)-(x.st||0):(x.st||0)-(y.st||0))});
+  var ord={ml:0,sp:1,tot:2};
+  var rows=ids.map(function(id){
+    var o=GF213.m[id],hasG=false;try{hasG=!!find(id)}catch(e){}
+    var sc=(o.sa!=null&&o.sh!=null)&&(o.live||o.fin);
+    var stat=o.live?'Live'+(o.cl?' · '+esc(o.cl):''):o.fin?'Final':(o.st?esc(new Date(o.st).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})):'');
+    var line=esc(o.an||o.a)+(sc?' '+o.sa:'')+' @ '+esc(o.hn||o.h)+(sc?' '+o.sh:'');
+    var by={};(S.log||[]).forEach(function(x){if(x&&x.gid===id&&ord[x.t]!==undefined)by[x.t]=x});
+    var picks=Object.keys(by).sort(function(a,b){return ord[a]-ord[b]}).map(function(t){
+      var x=by[t],r=(x.res==='W'||x.res==='L'||x.res==='P')?x.res:(o.fin?gfEval213(x,o):null),lab='';
+      if(r&&(x.res||o.fin))lab=r==='W'?'<b style="color:var(--good,#3ecf8e)">Hit</b>':r==='L'?'<b style="color:var(--bad,#e5534b)">Missed</b>':'<b>Push</b>';
+      else if(o.live){var e=gfEval213(x,o);lab=e==='W'?'<span class="src">Winning now</span>':e==='L'?'<span class="src">Behind now</span>':e==='P'?'<span class="src">Even now</span>':''}
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>'+esc(x.pick||'')+'</span><span>'+lab+'</span></div>';
+    }).join('');
+    if(!picks)picks='<div class="src" style="padding:3px 0">No Hitboard pick was saved for this game.</div>';
+    return '<div class="card" style="padding:10px 12px;margin:8px 0"><div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">'+stat+'</div>'
+      +'<div style="font-weight:700;margin:2px 0 4px">'+line+'</div>'+picks
+      +'<div class="actions" style="margin-top:6px">'+(hasG?'<button class="btn" data-act="fgame" data-id="'+esc(id)+'">Open game</button>':'')
+      +'<button class="btn" data-act="gf213" data-do="unf" data-id="'+esc(id)+'">Stop following</button></div></div>';
+  }).join('');
+  return '<h3 style="margin:14px 0 2px">Games you follow</h3><p class="src" style="margin:0 0 4px">Live scores now, and how each pick ended once the game is over. Games stay here for 3 weeks after they end.</p>'+rows;
+}
+document.addEventListener('click',function(e){
+  var el=e.target&&e.target.closest?e.target.closest('[data-act="gf213"]'):null;if(!el)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  var id=el.dataset.id;
+  if(GF213.m[id])delete GF213.m[id];
+  else{
+    var g=null;try{g=find(id)}catch(x){}
+    if(g)GF213.m[id]={at:Date.now(),lg:g.lg,a:g.a,h:g.h,an:g.an,hn:g.hn,st:g.start,sid:g.sid||''};
+  }
+  gfSave213();try{gfSync213()}catch(x){}
+  if(S.sheet)renderSheet();else render();
+},true);
+(function(){
+  var fs=feedSheet;
+  feedSheet=function(g){
+    var h=fs.apply(this,arguments);
+    try{
+      if(typeof h!=='string'||!g||!g.id)return h;
+      var mk='aria-label="Close">×</button></div>',i=h.indexOf(mk);if(i<0)return h;i+=mk.length;
+      var fol=!!GF213.m[g.id];
+      return h.slice(0,i)+'<div style="margin:8px 0 0"><button class="btn'+(fol?' primary':'')+'" data-act="gf213" data-id="'+esc(g.id)+'">'+(fol?'Following · tap to stop':'Follow this game')+'</button>'
+        +(fol?'<span class="src" style="margin-left:8px">Its score and picks are listed under Games and My bets.</span>':'')+'</div>'+h.slice(i);
+    }catch(e){return h}
+  };
+  var vg=vGames;
+  vGames=function(){var h=vg.apply(this,arguments);try{return typeof h==='string'?gfHtml213()+h:h}catch(e){return h}};
+  var vp=vPicks;
+  vPicks=function(){var h=vp.apply(this,arguments);try{return typeof h==='string'?gfHtml213()+h:h}catch(e){return h}};
+  setTimeout(function(){try{gfSync213()}catch(e){}},8000);
+  setInterval(function(){try{gfSync213()}catch(e){}},60000);
 })();
 
 })();
