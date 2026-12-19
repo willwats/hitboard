@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.14, Dec 18';
+var BUILD='2.15, Dec 18';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27669,6 +27669,16 @@ function gfSync213(){
   });
   if(ch)gfSave213();
 }
+function gfIn213(x){
+  var fo=function(n){return n==null||!isFinite(n)?'':(n>0?'+':'')+Math.round(n)},fl=function(n){return String(Math.round(Math.abs(n)*10)/10)};
+  var inn=[];
+  if(x.t==='ml'){if(x.op!=null)inn.push('Odds '+fo(x.op)+' when picked'+(x.cp!=null&&x.cp!==x.op?', '+fo(x.cp)+' now':''))}
+  else{var l0=x.num0!=null?x.num0:x.num;
+    if(l0!=null){var pre=x.t==='tot'?(x.over?'Over ':'Under '):'',sg=function(v){return x.t==='sp'?(l0<0?'-':'+')+fl(v):fl(v)};
+      inn.push('Line '+pre+sg(l0)+' when picked'+(x.cl!=null&&isFinite(x.cl)&&Math.abs(x.cl)!==Math.abs(l0)?', '+sg(x.cl)+' now':''))}}
+  if(x.p!=null&&isFinite(x.p))inn.push('model '+Math.round(x.p*100)+'%');
+  return inn;
+}
 function gfHtml213(){
   var ids=Object.keys(GF213.m);if(!ids.length)return '';
   gfSync213();
@@ -27682,11 +27692,33 @@ function gfHtml213(){
     var stat=o.live?'Live'+(o.cl?' · '+esc(o.cl):''):o.fin?'Final':(o.st?esc(new Date(o.st).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})):'');
     var line=esc(o.an||o.a)+(sc?' '+o.sa:'')+' @ '+esc(o.hn||o.h)+(sc?' '+o.sh:'');
     var by={};(S.log||[]).forEach(function(x){if(x&&x.gid===id&&ord[x.t]!==undefined)by[x.t]=x});
+    var gm=null;try{gm=find(id)}catch(e){}
+    var gk=gm?kind(gm):'';
+    if(gm&&(gk==='live'||gk==='final')){
+      try{
+        var cd=card316(gm);
+        var ex=Object.keys(by).sort(function(a,b){return ord[a]-ord[b]}).map(function(t){var q=gfIn213(by[t]);return q.length?'<div class="src"><b>'+esc(by[t].pick||'')+'</b> · '+esc(q.join(' · '))+'</div>':''}).join('');
+        ex='<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:4px">'+ex+'<div class="actions" style="margin-top:6px"><button class="btn" data-act="gf213" data-do="unf" data-id="'+esc(id)+'">Stop following</button></div></div>';
+        return cd.slice(0,cd.length-6)+ex+'</div>';
+      }catch(e){}
+    }
+    var fo=function(n){return n==null||!isFinite(n)?'':(n>0?'+':'')+Math.round(n)},fl=function(n){return String(Math.round(Math.abs(n)*10)/10)};
     var picks=Object.keys(by).sort(function(a,b){return ord[a]-ord[b]}).map(function(t){
-      var x=by[t],r=(x.res==='W'||x.res==='L'||x.res==='P')?x.res:(o.fin?gfEval213(x,o):null),lab='';
-      if(r&&(x.res||o.fin))lab=r==='W'?'<b style="color:var(--good,#3ecf8e)">Hit</b>':r==='L'?'<b style="color:var(--bad,#e5534b)">Missed</b>':'<b>Push</b>';
-      else if(o.live){var e=gfEval213(x,o);lab=e==='W'?'<span class="src">Winning now</span>':e==='L'?'<span class="src">Behind now</span>':e==='P'?'<span class="src">Even now</span>':''}
-      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>'+esc(x.pick||'')+'</span><span>'+lab+'</span></div>';
+      var x=by[t],r=null,live=!!o.live;
+      if(x.res==='W'||x.res==='L'||x.res==='P')r=x.res==='W'?'w':x.res==='L'?'l':'p';
+      else if(live&&gm){try{r=pickStat316(gm,x)}catch(e){r=null}}
+      if(!r){var e0=(o.fin||live)?gfEval213(x,o):null;r=e0==='W'?'w':e0==='L'?'l':e0==='P'?'p':null}
+      var fin=!!o.fin||!!x.res;
+      var tag=r==='w'?'<span class="ok256">✓ '+(fin?'hit':'on track')+'</span>':r==='l'?'<span class="no256">✗ '+(fin?'missed':'behind')+'</span>':r==='p'?'<span class="src">push'+(fin?'':' right now')+'</span>':'<span class="src">—</span>';
+      /* how it stands in the score */
+      var det='';
+      if((live||o.fin)&&o.sa!=null&&o.sh!=null){var A=+o.sa,H=+o.sh;
+        if(x.t==='ml'){var me=x.side==='h'?H:A,op=x.side==='h'?A:H;det=me>op?'Ahead by '+(me-op):me<op?'Behind by '+(op-me):'Tied'}
+        else if(x.t==='sp'&&x.num!=null){var d=(x.side==='h'?H:A)+x.num-(x.side==='h'?A:H);det=d>0?'Covering by '+fl(d):d<0?'Behind by '+fl(d):'Right on the line'}
+        else if(x.t==='tot'&&x.num!=null)det='Total '+(A+H)+' of '+fl(x.num)}
+      var inn=gfIn213(x);
+      return '<div style="padding:5px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(x.pick||'')+'</span><span>'+tag+'</span></div>'
+        +(det?'<div class="src">'+esc(det)+'</div>':'')+(inn.length?'<div class="src">'+esc(inn.join(' · '))+'</div>':'')+'</div>';
     }).join('');
     if(!picks)picks='<div class="src" style="padding:3px 0">No Hitboard pick was saved for this game.</div>';
     return '<div class="card" style="padding:10px 12px;margin:8px 0"><div class="src" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">'+stat+'</div>'
