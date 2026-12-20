@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.21, Dec 20';
+var BUILD='2.22, Dec 20';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27932,6 +27932,24 @@ document.addEventListener('click',function(e){
   vPicks=function(){var h=vp.apply(this,arguments);try{return typeof h==='string'?gfHtml213()+h:h}catch(e){return h}};
   setTimeout(function(){try{gfSync213()}catch(e){}},8000);
   setInterval(function(){try{gfSync213()}catch(e){}},60000);
+})();
+/* 2.22 (user: the props used to be a separate section for each sport): on Props › Best props with All sports chosen, the cards are grouped under a heading for each sport
+   (best grade first inside each). With one sport chosen the list is unchanged. Only the order and the headings change. */
+(function(){
+  var v0=window.vBprops428;if(typeof v0!=='function')return;
+  window.vBprops428=function(){
+    var h=v0.apply(this,arguments);
+    try{
+      if(S.gs&&S.gs!=='all')return h;
+      var a=h.indexOf('<div class="gc256');if(a<0)return h;
+      var b=h.indexOf('<details',a);if(b<0)return h;
+      var chunks=h.slice(a,b).split(/(?=<div class="gc256)/),by={},order=['nfl','ncaafb','nba','ncaamb','nhl'],labs={nfl:'NFL',ncaafb:'College football',nba:'NBA',ncaamb:'College basketball',nhl:'NHL'},code={NFL:'nfl',NCAAF:'ncaafb',NBA:'nba',NCAAB:'ncaamb',NHL:'nhl'};
+      var ok=true;chunks.forEach(function(c){var m=/(NFL|NCAAF|NCAAB|NBA|NHL)\s*·/.exec(c.replace(/<[^>]+>/g,' '));if(!m){ok=false;return}(by[code[m[1]]]=by[code[m[1]]]||[]).push(c)});
+      var ks=order.filter(function(k){return by[k]});if(!ok||ks.length<2)return h;
+      var out=ks.map(function(k){return '<h3 style="margin:14px 0 6px">'+labs[k]+' props <span class="src" style="font-weight:400">('+by[k].length+')</span></h3>'+by[k].join('')}).join('');
+      return h.slice(0,a)+out+h.slice(b);
+    }catch(e){return h}
+  };
 })();
 /* 2.17 (user, Dec 19: Pettersson's assists prop was on the card but DraftKings no longer listed him; he left Wednesday's game hurt and is day-to-day):
    a prop for a player the injury list shows as day-to-day, questionable, doubtful or out gets a warning line on its card, with the time the lines were last read.
