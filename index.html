@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.23, Dec 20';
+var BUILD='2.24, Dec 20';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27933,18 +27933,21 @@ document.addEventListener('click',function(e){
   setTimeout(function(){try{gfSync213()}catch(e){}},8000);
   setInterval(function(){try{gfSync213()}catch(e){}},60000);
 })();
-/* 2.23 (user: NFL should have props by kind: receiving, passing, rushing, anytime TD, kickers): on Props › Best props with NFL chosen, a row of stat buttons sits above the list:
-   Top picks (the card as before), Passing, Rushing, Receiving, Receptions, Anytime TD and Kickers. Each stat shows that stat's props (graded C or better, DraftKings lines),
-   best grade first; Anytime TD and Kickers use the app's own boards. No pick, chance or grade changes. */
+/* 2.23 / 2.24 (user: NFL should have props by kind: receiving, passing, rushing, anytime TD, kickers; then: the other sports should have theirs listed too):
+   on Props › Best props with one sport chosen, a row of stat buttons sits above the list: Top picks (the card as before) and that sport's stats
+   (NFL: Passing, Rushing, Receiving, Receptions, Anytime TD, Kickers; NBA and college basketball: Points, Rebounds, Assists, Threes; NHL: Goals, Points,
+   Shots, Assists, Saves; college football: Passing, Rushing, Receiving). Each stat lists that stat's props graded C or better against DraftKings' line,
+   best grade first, one per player; Anytime TD and Kickers use the app's own boards. No pick, chance or grade changes. */
 (function(){
   var v0=window.vBprops428;if(typeof v0!=='function')return;
-  var ST=[['top','Top picks'],['pass','Passing'],['rush','Rushing'],['rec','Receiving'],['recp','Receptions'],['atd','Anytime TD'],['kick','Kickers']];
   window.vBprops428=function(){
     var h=v0.apply(this,arguments);
     try{
-      if(S.gs!=='nfl')return h;
-      var cur=S.nflc||'top';if(!ST.some(function(x){return x[0]===cur}))cur='top';
-      var chips='<div class="chips" role="group" aria-label="NFL props">'+ST.map(function(x){return '<button class="chip" data-act="set" data-k="nflc" data-v="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+      var lg=S.gs;if(!/^(nfl|nba|nhl|ncaafb|ncaamb)$/.test(lg||''))return h;
+      var ST=[['top','Top picks']].concat(pbCats(lg).map(function(c){return [c[0],c[1].replace(/ yds$/,'')]}));
+      if(lg==='nfl')ST=ST.concat([['atd','Anytime TD'],['kick','Kickers']]);
+      S.pstc=S.pstc||{};var cur=S.pstc[lg]||'top';if(!ST.some(function(x){return x[0]===cur}))cur='top';
+      var chips='<div class="chips" role="group" aria-label="Prop stats">'+ST.map(function(x){return '<button class="chip" data-act="pstc" data-lg="'+lg+'" data-v="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+esc(x[1])+'</button>'}).join('')+'</div>';
       var a=h.indexOf('<h3');if(a<0)return h;
       if(cur==='top')return h.slice(0,a)+chips+h.slice(a);
       var z=h.indexOf('<div style="margin:12px 0"><button class="btn" data-act="refresh"');if(z<a)z=h.length;
@@ -27954,18 +27957,24 @@ document.addEventListener('click',function(e){
       else{
         var T=gdTest(),P=[];try{P=propBets293(T)||[]}catch(e){}
         var C=gradeRank('C'),pl={},L=P.filter(function(x){
-          if(!x||x.lg!=='nfl'||!x.o||x.o.cat!==cur||gradeRank(x.l)<C)return false;
+          if(!x||x.lg!==lg||!x.o||x.o.cat!==cur||gradeRank(x.l)<C)return false;
           if(!(x.o.ln&&x.o.ln.base==='dk')&&!S.bbAnyLine328)return false;
           return true}).sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
         L=L.filter(function(x){if(x.pn){if(pl[x.pn])return false;pl[x.pn]=1}return true});
-        var nm=ST.filter(function(x){return x[0]===cur})[0][1];
-        body='<h3 style="margin:8px 0 4px">NFL '+nm.toLowerCase()+' props <span class="src" style="font-weight:400">('+L.length+')</span></h3>'+
+        var nm=ST.filter(function(x){return x[0]===cur})[0][1],sn=lgName(lg);
+        body='<h3 style="margin:8px 0 4px">'+esc(sn)+' '+esc(nm.toLowerCase())+' props <span class="src" style="font-weight:400">('+L.length+')</span></h3>'+
           (L.length?'<p class="src" style="margin:0 0 8px">Graded C or better against DraftKings’ line, best grade first, one prop per player.</p>'+L.slice(0,20).map(function(x){try{return bbCard328(bbProp328(x))}catch(e){return ''}}).join('')+(L.length>20?'<p class="src">Showing the top 20 of '+L.length+'.</p>':''):
-            '<div class="card empty">No NFL '+nm.toLowerCase()+' props graded C or better for this day yet. DraftKings posts player props the morning of the games.</div>');
+            '<div class="card empty">No '+esc(sn)+' '+esc(nm.toLowerCase())+' props graded C or better for this day yet. DraftKings posts player props the morning of the games.</div>');
       }
       return h.slice(0,a)+chips+body+h.slice(z);
     }catch(e){return h}
   };
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('[data-act="pstc"]'):null;if(!b)return;
+    e.stopImmediatePropagation();e.preventDefault();
+    S.pstc=S.pstc||{};S.pstc[b.getAttribute('data-lg')]=b.getAttribute('data-v');
+    try{render()}catch(x){}
+  },true);
 })();
 /* 2.22 (user: the props used to be a separate section for each sport): on Props › Best props with All sports chosen, the cards are grouped under a heading for each sport
    (best grade first inside each). With one sport chosen the list is unchanged. Only the order and the headings change. */
