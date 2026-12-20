@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.18, Dec 19';
+var BUILD='2.19, Dec 19';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23763,6 +23763,11 @@ pbSheet=function(){
 
 
 /* v369: My bets > My slip and bets opens with the props you are tracking: your projection, the line, the live number, then hit or missed. */
+/* 2.19 (user: tracked bets should show the game and the time left, like the quarter): a score line with the live period and clock (or Final) under each tracked prop. */
+function gstrip219(g){
+  try{var k=kind(g);if(k==='up'||g.sa==null||g.sh==null)return '';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding:6px 10px;border-radius:10px;background:var(--surface2)"><b>'+esc(g.a)+' '+g.sa+' <span class="src">@</span> '+esc(g.h)+' '+g.sh+'</b><span>'+statusPill(g)+'</span></div>'}catch(e){return ''}
+}
 function trkCard365(){
   var now0=Date.now(),ts=Object.keys(TRK185).map(function(k){return TRK185[k]}).filter(function(t){return t&&!(t.res&&t.start&&now0-t.start>2*864e5)});/* v411: finished props drop off two days after their game */
   if(!ts.length)return '';
@@ -23775,7 +23780,7 @@ function trkCard365(){
     var st='';try{st=trkStatus185(g,t)}catch(e){}
     var cat=SIM_LAB276&&SIM_LAB276[t.cat]||t.cat;
     return '<div style="border-top:1px solid var(--line);padding:9px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div data-act="fgame" data-id="'+esc(g.id)+'" style="min-width:0;cursor:pointer"><b>'+esc(t.n)+'</b> <span class="src">'+esc(t.t||'')+' · '+esc(String(cat).toLowerCase())+'</span><div><b>'+esc(t.dir)+' '+esc(t.ln)+'</b> <span class="src">'+esc(t.game||'')+' · '+esc(gTime(g))+'</span></div></div>'+
-      (t.l?'<span style="flex:none">'+grPill(t.l)+'</span>':'')+'</div><div style="margin-top:3px">'+st+'</div>'+
+      (t.l?'<span style="flex:none">'+grPill(t.l)+'</span>':'')+'</div>'+gstrip219(g)+'<div style="margin-top:3px">'+st+'</div>'+
       (t.res?'':'<div style="margin-top:4px"><button class="btn" style="padding:3px 8px;font-size:12px" data-act="trk185" data-id="'+esc(t.id)+'" data-gid="'+esc(t.gid)+'">Stop tracking</button></div>')+'</div>';
   };
   var row=function(t){return sw426('trk',t.id,row0(t))};
