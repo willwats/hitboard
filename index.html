@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.20, Dec 20';
+var BUILD='2.21, Dec 20';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26112,11 +26112,19 @@ function rec430Body(lg){
   h+='<p class="src" style="margin:0 0 10px">Only bets that were on a card count here, at the price shown, 1 unit each. A bet at −110 needs 52.4% to break even. From Dec 16 a bet needs Hitboard’s chance at 55% or more to make a card.</p>';
   var D=L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'});
   var row=function(lab,A){var t=rec408Sum(A);return t.n||t.p?'<tr><td>'+lab+'</td><td>'+rec408Wl(t)+'</td><td>'+rec408Pc(t)+'</td><td>'+rec408U(t.u)+'</td></tr>':''};
-  if(D.length){
-    var bands=['50–54%','55–59%','60–69%','70% +'].map(function(B){return row('Hitboard '+B,D.filter(function(b){return b.p!=null&&b.p>=.5&&band430(b.p)===B}))}).join('');
-    var sp='';if(!lg||lg==='all')['nfl','ncaafb','nba','ncaamb','nhl'].forEach(function(x){sp+=row(esc(lgName(x)),D.filter(function(b){return b.lg===x}))});
-    h+='<h3>Card bets, broken down</h3><div class="tblwrap"><table><thead><tr><th></th><th>W-L</th><th>Hit</th><th>Units</th></tr></thead><tbody>'+bands+'<tr><td colspan="4" style="padding:2px"></td></tr>'+sp+'</tbody></table></div>';
-  }
+  /* 2.21 (user: the props part had no breakdown by sport): game lines and props each get their own table, by Hitboard's chance and by sport; props also by stat. */
+  var brk=function(title,A,isProp){
+    if(!A.length)return '';
+    var bands=['50–54%','55–59%','60–69%','70% +'].map(function(B){return row('Hitboard '+B,A.filter(function(b){return b.p!=null&&b.p>=.5&&band430(b.p)===B}))}).join('');
+    var sp='';if(!lg||lg==='all')['nfl','ncaafb','nba','ncaamb','nhl'].forEach(function(x){sp+=row(esc(lgName(x)),A.filter(function(b){return b.lg===x}))});
+    var st='';
+    if(isProp){try{var C=CAL444&&CAL444.o,pm=C&&C.propMarkets||{};
+      Object.keys(pm).filter(function(k){return (!lg||lg==='all'||k.split('|')[0]===lg)&&pm[k].n>=10}).sort(function(a,b){return pm[b].n-pm[a].n}).forEach(function(k){var m=pm[k];
+        st+='<tr><td>'+esc(pmName445(k))+'</td><td>'+m.w+'-'+(m.n-m.w)+'</td><td>'+Math.round(100*m.w/m.n)+'%</td><td></td></tr>'});
+      if(st)st='<tr><td colspan="4" style="padding:2px"></td></tr>'+st}catch(e){st=''}}
+    return '<h3>'+title+'</h3><div class="tblwrap"><table><thead><tr><th></th><th>W-L</th><th>Hit</th><th>Units</th></tr></thead><tbody>'+bands+'<tr><td colspan="4" style="padding:2px"></td></tr>'+sp+st+'</tbody></table></div>'+(st?'<p class="src" style="margin:4px 0 10px">The stat rows count every prop Hitboard graded at 55% or more, card or not, so they hold more props than the card.</p>':'');
+  };
+  h+=brk('Game lines, broken down',D.filter(function(b){return b.type!=='prop'}),false)+brk('Player props, broken down',D.filter(function(b){return b.type==='prop'}),true);
   /* every pick the app made */
   var Q=PG430.o&&PG430.o.picks?Object.keys(PG430.o.picks).map(function(k){return PG430.o.picks[k]}).filter(function(x){return x&&(x.res==='W'||x.res==='L')&&x.p!=null&&(!lg||lg==='all'||x.lg===lg)}):null;
   if(Q&&Q.length){
