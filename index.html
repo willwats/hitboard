@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.24, Dec 20';
+var BUILD='2.25, Dec 21';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27646,8 +27646,8 @@ function bo25(g,side,mn){
     ['liberty flames','LB','Kyle Ferm','Questionable'],
     ['new mexico lobos','QB','Toa Fa\'avae','Out'],
     ['new mexico lobos','C','Kaden Robnett','Out'],
-    ['new mexico lobos','LB','Jaxton Eck','Out'],
-    ['new mexico lobos','RB','Scottre Humphrey','Doubtful'],
+    ['new mexico lobos','LB','Jaxton Eck','Questionable'],
+    ['new mexico lobos','RB','Scottre Humphrey','Out'],
     ['new mexico lobos','EDGE','Darren Agu','Questionable'],
     ['new mexico lobos','OL','Cole Millward','Questionable'],
     ['wyoming cowboys','OT','Braylon Jenkins','Out'],
@@ -27678,7 +27678,33 @@ function bo25(g,side,mn){
     ['unlv rebels','DL','Kal-El Togafau','Out'],
     ['unlv rebels','DL','Lucas Conti','Out'],
     ['unlv rebels','LB','Elias Rudolph','Out'],
-    ['unlv rebels','S','Tre Fulton','Out']
+    ['unlv rebels','S','Tre Fulton','Out'],
+    ['new mexico lobos','S','Will Hicks','Out'],
+    ['new mexico lobos','WR','Shawn Miller','Out'],
+    ['new mexico lobos','WR','Abraham Williams','Out'],
+    ['liberty flames','RB','Kam Davis','Questionable'],
+    ['wyoming cowboys','RB','Markell Holman','Questionable'],
+    ['texas state bobcats','S','Jayden Lawton','Questionable'],
+    ['texas state bobcats','EDGE','Ta\'Derius Collins','Questionable'],
+    ['western michigan broncos','S','Micah Davis','Out'],
+    ['jacksonville state gamecocks','OT','Cam Stancil','Questionable'],
+    ['jacksonville state gamecocks','LB','Walker O\'Steen','Questionable'],
+    ['illinois fighting illini','QB','Katin Houser','Out'],
+    ['illinois fighting illini','WR','Hudson Clement','Out'],
+    ['illinois fighting illini','DB','Matthew Bailey','Out'],
+    ['illinois fighting illini','TE','Kaden Feagin','Out'],
+    ['illinois fighting illini','WR','Collin Dixon','Out'],
+    ['illinois fighting illini','DB','Xavier Scott','Out'],
+    ['north carolina tar heels','QB','Billy Edwards Jr.','Questionable'],
+    ['north carolina tar heels','TE','Jelani Thurman','Questionable'],
+    ['northwestern wildcats','QB','Aidan Chiles','Questionable'],
+    ['pittsburgh panthers','QB','Mason Heintschel','Out'],
+    ['james madison dukes','RB','George Pettaway','Questionable'],
+    ['ucf knights','CB','Antione Jackson','Out'],
+    ['ucf knights','EDGE','Isaiah Nixon','Out'],
+    ['ucf knights','S','Demari Henderson','Questionable'],
+    ['minnesota golden gophers','QB','Drake Lindsey','Questionable'],
+    ['central michigan chippewas','QB','Angel Flores','Questionable']
   ];
   var CLEAR=['Dylan Riley','DeSean Bishop','Jacob Wallace','Luka Gilbert','JJ Sparks','Owen McCown'];
   var nm=function(n){return String(n||'').toLowerCase()},drop={};
