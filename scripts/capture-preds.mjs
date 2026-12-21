@@ -89,7 +89,7 @@ const card = await page.evaluate(async () => {
   if (!cards.length) return null;
   const c = { card: [].concat.apply([], cards.map(x => x.card)), bar: cards[0].bar };
   const now = Date.now(), attr = (pk, k) => { const m = String(pk || '').match(new RegExp('data-' + k + '="([^"]*)"')); return m ? m[1] : null; };
-  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now).map(x => {
+  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now && x.p != null).map(x => {
     const g = x.g, o = { type: x.type, lg: g.lg, gid: g.id, sid: g.sid || null, a: g.a, h: g.h, an: g.an, hn: g.hn, st: g.start,
       pick: x.pick, grade: x.l, p: x.p == null ? null : x.p, pr: x.pr == null ? null : x.pr };
     if (x.type === 'game') { const b = x.x || {}; o.t = b.t; o.side = b.side || null; o.num = b.num == null ? null : b.num; o.over = b.over == null ? null : b.over;

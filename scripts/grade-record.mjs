@@ -28,8 +28,9 @@ function players(j) {
     const L = s.labels || [], grp = s.name || 'all';
     (s.athletes || []).forEach(a => {
       if (!a.athlete || !(a.stats || []).length) return;
-      const k = norm(a.athlete.displayName), o = (P[k] = P[k] || {}), row = (o[grp] = {});
+      const k = norm(a.athlete.displayName), o = (P[k] = P[k] || {}), row = (o[grp] = {}), K = s.keys || [];
       L.forEach((l, i) => { row[l] = a.stats[i]; });
+      K.forEach((x, i) => { row['k:' + x] = a.stats[i]; });   // 2.26: ESPN's field names too (labels can mislead, see 'hs')
     });
   }));
   return P;
@@ -52,12 +53,20 @@ function statOf(o, cat) {
     case 'hg': return any(o, 'G') == null ? null : num(any(o, 'G'));
     case 'ha': return any(o, 'A') == null ? null : num(any(o, 'A'));
     case 'hp': return any(o, 'G') == null ? null : num(any(o, 'G')) + num(any(o, 'A'));
-    case 'hs': { const v = any(o, 'SOG') != null ? any(o, 'SOG') : any(o, 'S'); return v == null ? null : num(v); }
+    // 2.26: in ESPN's NHL box score the label SOG is shootout goals (field shootoutGoals); shots on goal are S (shotsTotal).
+    // Reading SOG first graded every shots prop as 0 shots.
+    case 'hs': { const v = any(o, 'k:shotsTotal') != null ? any(o, 'k:shotsTotal') : any(o, 'S'); return v == null ? null : num(v); }
     case 'hsv': return g('goalies') && g('goalies').SV != null ? num(g('goalies').SV) : null;
   }
   return null;
 }
 
+// 2.26: one-time regrade of NHL shots props graded before the fix above (all were read as 0 shots)
+let regrade = 0;
+Object.values(bets).forEach(b => { if (b && b.type === 'prop' && b.cat === 'hs' && b.res && !b.fx226) { b.fx226 = 1; b.res = null; delete b.act; delete b.gr; regrade++; } });
+if (regrade) log('grade:', regrade, 'NHL shots props set to be graded again (2.26 fix)');
+// 2.26: game bets saved with no Hitboard chance (games against non-Division I teams, no side) can never be graded; void them
+Object.values(bets).forEach(b => { if (b && b.type === 'game' && !b.res && b.p == null && b.st && now - b.st > 2.5 * 36e5) { b.res = 'V'; b.act = 'no Hitboard chance saved'; b.gr = now; } });
 const pending = Object.values(bets).filter(b => b && !b.res && b.sid && ESPN[b.lg] && b.st && now - b.st > 2.5 * 36e5);
 const cache = {};
 let graded = 0;

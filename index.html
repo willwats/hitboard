@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.25, Dec 21';
+var BUILD='2.26, Dec 21';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -8716,7 +8716,7 @@ pmBlocks=function(lg,name,team){var r=pmBlocks97(lg,name,team);r.forEach(functio
 /* ---- history against the opponent ---- */
 S.pmH={};
 var PM_ST={rush:{t:/rush/i,l:'YDS'},crush:{t:/rush/i,l:'YDS'},rec:{t:/receiv/i,l:'YDS'},crec:{t:/receiv/i,l:'YDS'},pass:{t:/pass/i,l:'YDS'},cpass:{t:/pass/i,l:'YDS'},
-  npts:{l:'PTS'},nreb:{l:'REB'},nast:{l:'AST'},ntpm:{l:'3PT'},hg:{l:'G'},hp:{l:'PTS'},hs:{l:'SOG'},ha:{l:'A'},hsv:{l:'SV'}};
+  npts:{l:'PTS'},nreb:{l:'REB'},nast:{l:'AST'},ntpm:{l:'3PT'},hg:{l:'G'},hp:{l:'PTS'},hs:{l:'S'},ha:{l:'A'},hsv:{l:'SV'}};
 function pmHistLoad(lg,name,team){
   var key=lg+'|'+normName(name),c=S.pmH[key];
   if(c&&(c.st==='load'||c.st==='ok'||(c.st==='err'&&Date.now()-c.t<60000)))return;
@@ -26054,7 +26054,8 @@ RC_MIN293='C';_pp293={};
 (function(){
   var p0=pick377;
   pick377=function(top,close,by){
-    var f=function(L){return (L||[]).filter(function(x){return !!gate430(x)})};
+    /* 2.26: a pick with no Hitboard chance (a game against a non-Division I team) never makes the card: it cannot be graded */
+    var f=function(L){return (L||[]).filter(function(x){return !!x&&x.p!=null&&isFinite(x.p)&&!!gate430(x)})};
     return p0.call(this,f(top),f(close),by);
   };
   var vb=vBest328;
@@ -26922,7 +26923,7 @@ try{var c0=localStorage.getItem('hb.cal444');if(c0)CAL444.o=JSON.parse(c0)}catch
 setTimeout(cal444Load,3000);setInterval(cal444Load,60*60000);
 var MKT444={ml:'winner',sp:'spread',tot:'total'};
 var PCN445={npts:'points',nreb:'rebounds',nast:'assists',ntpm:'threes',hs:'shots',ha:'assists',hp:'points',hg:'goals',hsv:'saves',rec:'receiving yards',recp:'receptions',rush:'rushing yards',pass:'passing yards',td:'anytime TD',cpass:'passing yards',crush:'rushing yards',crec:'receiving yards'};
-function pmName445(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(PCN445[a[1]]||a[1])}
+function pmName445(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(PCN445[a[1]]||a[1])+(a[2]?' '+a[2]:'')}
 function mktName444(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(MKT444[a[1]]||a[1])}
 /* why a bet is kept off by calibration, or '' */
 function calOff444(x){
@@ -26931,6 +26932,9 @@ function calOff444(x){
   if(x.type==='prop'){
     if((C.off.props||[]).indexOf(l)>=0){var pb=(C.props||[]).filter(function(y){return y.g===l})[0];return l+' props are '+(pb?pb.w+'-'+(pb.n-pb.w):'')+' so far'}
     var plg=(x.g&&x.g.lg)||(x.px&&x.px.lg),pcat=(x.px&&(x.px.cat||(x.px.o&&x.px.o.cat)))||'';
+    /* 2.26: groups are kept off by side (Over or Under); propSides holds them. Older calibration files only have propMarkets. */
+    var pdir=(x.px&&x.px.dir)||'';
+    if(plg&&pcat&&pdir&&C.off.propSides){if(C.off.propSides.indexOf(plg+'|'+pcat+'|'+pdir)>=0){var ps=(C.propSides||{})[plg+'|'+pcat+'|'+pdir];return pmName445(plg+'|'+pcat+'|'+pdir)+' props are '+(ps?ps.w+'-'+(ps.n-ps.w):'')+' so far'}return ''}
     if(plg&&pcat&&(C.off.propMarkets||[]).indexOf(plg+'|'+pcat)>=0){var pm=(C.propMarkets||{})[plg+'|'+pcat];return pmName445(plg+'|'+pcat)+' props are '+(pm?pm.w+'-'+(pm.n-pm.w):'')+' so far'}
     return ''}
   if((C.off.bands||[]).indexOf(l)>=0){var b=(C.bands||[]).filter(function(y){return y.g===l})[0];return l+' picks are '+(b?b.w+'-'+(b.n-b.w):'')+' so far'}
@@ -26978,7 +26982,8 @@ function calOff444(x){
     }
     if(C.propsFrom==='all'&&(C.props||[]).length){
       h+='<h3 style="margin:14px 0 4px;font-size:14px">Player props, every prop at 55%+</h3><div class="tblwrap"><table><thead><tr><th>Grade</th><th>Record</th><th>Hit / said</th><th>Card</th></tr></thead><tbody>'+rowsFor(C.props||[],(C.off&&C.off.props)||[])+'</tbody></table></div>';
-      var pm=C.propMarkets||{},offP=(C.off&&C.off.propMarkets)||[],pk=Object.keys(pm).filter(function(k){return pm[k].n>=10}).sort(function(a,b){return pm[a].w/pm[a].n-pm[b].w/pm[b].n});
+      /* 2.26: by sport, stat and side when the file has it, since groups are kept off by side */
+      var bySide=!!(C.propSides&&C.off&&C.off.propSides),pm=bySide?C.propSides:(C.propMarkets||{}),offP=(C.off&&(bySide?C.off.propSides:C.off.propMarkets))||[],pk=Object.keys(pm).filter(function(k){return pm[k].n>=10}).sort(function(a,b){return pm[a].w/pm[a].n-pm[b].w/pm[b].n});
       if(pk.length)h+='<div class="tblwrap" style="margin-top:8px"><table><tbody>'+pk.map(function(k){var m=pm[k],hit=m.w/m.n,off=offP.indexOf(k)>=0;
         return '<tr><td>'+esc(pmName445(k))+'</td><td>'+m.w+'-'+(m.n-m.w)+'</td><td><b>'+pc(m.w,m.n)+'</b> <span class="th">/ '+Math.round(m.said*100)+'%</span></td><td>'+(off?'<span class="no">Off</span>':hit<.55?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'}).join('')+'</tbody></table></div>';
     }else if((C.props||[]).length){var pn=C.props.reduce(function(a,b){return a+b.n},0),pw=C.props.reduce(function(a,b){return a+b.w},0);
@@ -27444,8 +27449,9 @@ function tr25Pred(g){
 }
 function tr25W(){
   var c=null;try{c=CAL444.o&&CAL444.o.trank}catch(e){}
-  var f=function(v){return v!=null&&isFinite(v)?Math.max(0,Math.min(.8,+v)):.25};
-  return {m:f(c&&c.wm),t:f(c&&c.wt),n:c&&c.n||0};
+  /* 2.26: the margin share may reach 100% (ratings alone), the total stays at 80% at most */
+  var f=function(v,mx){return v!=null&&isFinite(v)?Math.max(0,Math.min(mx,+v)):.25};
+  return {m:f(c&&c.wm,1),t:f(c&&c.wt,.8),n:c&&c.n||0};
 }
 (function(){
   /* the game's reasons say what T-Rank has and how much of the score it is */

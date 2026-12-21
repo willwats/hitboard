@@ -9,8 +9,10 @@
 //     markets: { 'ncaamb|sp': { n, w, said } }    game lines at 55%+, by sport and bet type (ml winner, sp spread, tot total)
 //     props:   [{ g, n, w, said }]                props, by grade
 //     propMarkets: { 'nba|nreb': { n, w, said } } props, by sport and stat
+//     propSides: { 'nba|nreb|Over': { n, w, said } } props, by sport, stat and side (2.26: groups are kept off by side)
 //     propsFrom: 'all' | 'card'
-//     off:     { bands:['B-'], markets:['ncaamb|sp'], props:[], propMarkets:[] }   groups kept off the card
+//     off:     { bands:['B-'], markets:['ncaamb|sp'], props:[], propSides:['nba|ntpm|Under'], propMarkets:[] }   groups kept off the card
+//              (2.26: propMarkets lists a stat only when every side of it with results is off, for phones on older builds)
 //   }
 // The rule: a group is kept off the card once it has 30+ graded picks hitting under 55%, or 20+ hitting under 45% (clearly losing).
 // It comes back by itself once its hit rate recovers. Pushes are not counted.
@@ -32,7 +34,7 @@ const fin = o => ({ n: o.n, w: o.w, said: Math.round(1000 * o.s / o.n) / 1000, d
 // v450: and only once the results span 3+ game days, so one night (whose props all come from the same few games) cannot do it
 const off = o => o && o.d.size >= 3 && ((o.n >= 30 && o.w / o.n < .55) || (o.n >= 20 && o.w / o.n < .45));
 
-const B = {}, M = {}, P = {}, PM = {};
+const B = {}, M = {}, P = {}, PM = {}, PS = {};
 Object.values(pg.picks || {}).forEach(x => {
   if (!x || x.p == null || (x.res !== 'W' && x.res !== 'L')) return;
   const l = letter(x.p); if (!l) return;
@@ -55,7 +57,7 @@ if (PL.length) {
     before: { said: Math.round(1000 * PL.reduce((a, x) => a + raw(x), 0) / PL.length) / 1000, w: PL.filter(x => x.res === 'W').length } };
 }
 const adjP = x => { if (!propAdj) return raw(x); const k = propAdj.groups[x.lg + '|' + x.cat + '|' + x.dir] != null ? propAdj.groups[x.lg + '|' + x.cat + '|' + x.dir] : propAdj.all; return .5 + k * (raw(x) - .5); };
-if (PL.length) PL.forEach(x => { const p = adjP(x); const l = letter(p); if (!l) return; add(P, l, x, p); add(PM, x.lg + '|' + x.cat, x, p); });
+if (PL.length) PL.forEach(x => { const p = adjP(x); const l = letter(p); if (!l) return; add(P, l, x, p); add(PM, x.lg + '|' + x.cat, x, p); add(PS, x.lg + '|' + x.cat + '|' + x.dir, x, p); });
 else Object.values(rec.bets || {}).forEach(b => {
   if (!b || b.type !== 'prop' || b.p == null || (b.res !== 'W' && b.res !== 'L')) return;
   const l = letter(b.p); if (l) add(P, l, b);
@@ -82,11 +84,12 @@ Object.values(pg.picks || {}).forEach(x => { if (x && x.gid && x.sa != null && x
 let trank = null;
 {
   const L = Object.keys(tlog.games || {}).map(k => ({ x: tlog.games[k], f: finals[k] })).filter(o => o.f && isFinite(o.x.bM) && isFinite(o.x.tM));
-  const W0 = .25, N0 = 30, cl = w => Math.max(0, Math.min(.8, w));
+  // 2.26: the margin share may go to 100% (ratings alone); its fit wanted more than the old 80% cap. The total stays capped at 80%.
+  const W0 = .25, N0 = 30, cl = w => Math.max(0, Math.min(.8, w)), clM = w => Math.max(0, Math.min(1, w));
   const fitW = (b, t, y) => { let a = 0, c = 0; L.forEach(o => { const B = b(o), T = t(o), Y = y(o); a += (Y - B) * (T - B); c += (T - B) * (T - B); }); return c > 0 ? a / c : W0; };
   const mae = f => L.length ? Math.round(100 * L.reduce((s, o) => s + Math.abs(f(o)), 0) / L.length) / 100 : null;
   const n = L.length, wmR = fitW(o => o.x.bM, o => o.x.tM, o => o.f.h - o.f.a), wtR = fitW(o => o.x.bT, o => o.x.tT, o => o.f.h + o.f.a);
-  const wm = cl((n * wmR + N0 * W0) / (n + N0)), wt = cl((n * wtR + N0 * W0) / (n + N0));
+  const wm = clM((n * wmR + N0 * W0) / (n + N0)), wt = cl((n * wtR + N0 * W0) / (n + N0));
   trank = { wm: Math.round(1000 * wm) / 1000, wt: Math.round(1000 * wt) / 1000, n, raw: { wm: Math.round(1000 * wmR) / 1000, wt: Math.round(1000 * wtR) / 1000 },
     miss: { margin: { learned: mae(o => (o.f.h - o.f.a) - o.x.bM), trank: mae(o => (o.f.h - o.f.a) - o.x.tM), blend: mae(o => (o.f.h - o.f.a) - ((1 - wm) * o.x.bM + wm * o.x.tM)) },
             total: { learned: mae(o => (o.f.h + o.f.a) - o.x.bT), trank: mae(o => (o.f.h + o.f.a) - o.x.tT), blend: mae(o => (o.f.h + o.f.a) - ((1 - wt) * o.x.bT + wt * o.x.tT)) } } };
@@ -108,13 +111,17 @@ const out = {
   markets: Object.fromEntries(Object.keys(M).sort().map(k => [k, fin(M[k])])),
   props: G.filter(g => P[g]).map(g => Object.assign({ g }, fin(P[g]))),
   propMarkets: Object.fromEntries(Object.keys(PM).sort().map(k => [k, fin(PM[k])])),
+  propSides: Object.fromEntries(Object.keys(PS).sort().map(k => [k, fin(PS[k])])),
   propsFrom,
   propAdj,
   clv,
   trank,
   bo,
   off: { bands: G.filter(g => off(B[g])), markets: Object.keys(M).filter(k => off(M[k])),
-         props: propsFrom === 'all' ? G.filter(g => off(P[g])) : [], propMarkets: Object.keys(PM).filter(k => off(PM[k])) }
+         props: propsFrom === 'all' ? G.filter(g => off(P[g])) : [],
+         // 2.26: kept off by side (Over or Under), so a losing Under does not take a winning Over off with it
+         propSides: Object.keys(PS).filter(k => off(PS[k])),
+         propMarkets: Object.keys(PM).filter(k => { const S = Object.keys(PS).filter(s => s.startsWith(k + '|')); return S.length && S.every(s => off(PS[s])); }) }
 };
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
