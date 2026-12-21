@@ -104,9 +104,36 @@ let bo = null;
   const kR = c > 0 ? a / c : 1, n = L.length, k = Math.max(0, Math.min(2, (n * kR + 50) / (n + 50)));
   bo = { k: Math.round(1000 * k) / 1000, n, raw: Math.round(1000 * kR) / 1000 };
 }
+// 2.27: results against the price. A group can hit well over 55% and still lose money when its prices are short (a -320
+// winner needs 76%), which the hit-rate rule above cannot see. For each group, be = the hit rate its prices need to break even
+// (the average chance the price implies; spreads and totals at -110 when no price is kept), u = flat 1-unit return.
+//   markets:   every graded game-line pick at 55%+, by sport and bet type (winners with a saved moneyline only: cp, else op)
+//   cardProps: props that were on the Best bets card (record.json, the only props saved with a price), by sport, stat and side,
+//              last 14 days only, so a group kept off ages out and is tried again (the card adds no new results while it is off)
+// A group is kept off once its results span 3+ game days and it has 30+ graded picks hitting 4+ points under be, or 20+ hitting
+// 8+ points under. It comes back by itself when it recovers.
+const impl2 = a => a == null || !isFinite(a) ? null : a < 0 ? -a / (-a + 100) : 100 / (a + 100);
+const pay = a => a < 0 ? 100 / -a : a / 100;
+const vAdd = (m, k, x, pr) => { const o = m[k] || (m[k] = { n: 0, w: 0, be: 0, u: 0, d: new Set() }); o.n++; o.be += impl2(pr); if (x.res === 'W') { o.w++; o.u += pay(pr); } else o.u -= 1; if (x.st) o.d.add(day(x.st)); };
+const vFin = o => ({ n: o.n, w: o.w, be: Math.round(1000 * o.be / o.n) / 1000, u: Math.round(100 * o.u) / 100, days: o.d.size });
+const vOff = o => o && o.days >= 3 && ((o.n >= 30 && o.w / o.n < o.be - .04) || (o.n >= 20 && o.w / o.n < o.be - .08));
+const VM = {}, VP = {};
+Object.values(pg.picks || {}).forEach(x => {
+  if (!x || x.p == null || x.p < .55 || (x.res !== 'W' && x.res !== 'L')) return;
+  const pr = x.t === 'ml' ? (x.cp != null ? x.cp : x.op) : -110;
+  if (pr == null || !isFinite(pr)) return;
+  vAdd(VM, x.lg + '|' + x.t, x, pr);
+});
+const since = Date.now() - 14 * 864e5;
+Object.values(rec.bets || {}).forEach(b => {
+  if (!b || b.type !== 'prop' || !b.cat || b.pr == null || !isFinite(b.pr) || (b.res !== 'W' && b.res !== 'L') || !(b.st >= since)) return;
+  vAdd(VP, b.lg + '|' + b.cat + '|' + (b.over === false ? 'Under' : 'Over'), b, b.pr);
+});
+const value = { markets: Object.fromEntries(Object.keys(VM).sort().map(k => [k, vFin(VM[k])])), cardProps: Object.fromEntries(Object.keys(VP).sort().map(k => [k, vFin(VP[k])])) };
 const out = {
   at: new Date().toISOString(),
-  rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It comes back once it recovers.',
+  value,
+  rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It is also kept off when it is losing against its prices: 30+ picks hitting 4+ points under what the prices need, or 20+ hitting 8+ points under. It comes back once it recovers.',
   bands: G.filter(g => B[g]).map(g => Object.assign({ g }, fin(B[g]))),
   markets: Object.fromEntries(Object.keys(M).sort().map(k => [k, fin(M[k])])),
   props: G.filter(g => P[g]).map(g => Object.assign({ g }, fin(P[g]))),
@@ -121,8 +148,11 @@ const out = {
          props: propsFrom === 'all' ? G.filter(g => off(P[g])) : [],
          // 2.26: kept off by side (Over or Under), so a losing Under does not take a winning Over off with it
          propSides: Object.keys(PS).filter(k => off(PS[k])),
-         propMarkets: Object.keys(PM).filter(k => { const S = Object.keys(PS).filter(s => s.startsWith(k + '|')); return S.length && S.every(s => off(PS[s])); }) }
+         propMarkets: Object.keys(PM).filter(k => { const S = Object.keys(PS).filter(s => s.startsWith(k + '|')); return S.length && S.every(s => off(PS[s])); }),
+         // 2.27: losing against their prices (see value above)
+         valueMarkets: Object.keys(value.markets).filter(k => vOff(value.markets[k])),
+         valueProps: Object.keys(value.cardProps).filter(k => vOff(value.cardProps[k])) }
 };
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
-  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo));
+  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }));

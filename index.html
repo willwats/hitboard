@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.26, Dec 21';
+var BUILD='2.27, Dec 21';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26942,6 +26942,38 @@ function calOff444(x){
   if(t&&lg&&(C.off.markets||[]).indexOf(lg+'|'+t)>=0){var m=(C.markets||{})[lg+'|'+t];return mktName444(lg+'|'+t)+' picks are '+(m?m.w+'-'+(m.n-m.w):'')+' so far'}
   return '';
 }
+/* 2.27 (user: "Let's do the fix you suggest", after the Dec 21 health check: the card was losing at its prices while its picks hit
+   often, e.g. college basketball winners 94-45 at prices that need 74%, NHL assists Unders 24-11 at about -320). Three checks, on
+   top of calOff444, so the card and its Leans reasons use them:
+   1. Price cap: no bet priced shorter than -300 goes on the card.
+   2. Value: Hitboard's chance must beat the chance the price needs to break even by 2+ points (no bet the app itself rates a loser).
+   3. Groups losing against their prices are kept off (calibration.json off.valueMarkets: game lines by sport and bet type, every
+      graded pick at 55%+; off.valueProps: card props by sport, stat and side, last 14 days). They come back when they recover. */
+var PCAP227=-300,PMARG227=.02;
+function be227(a){a=+a;if(!isFinite(a)||Math.abs(a)<100)return null;return a<0?-a/(-a+100):100/(a+100)}
+function pfmt227(a){a=Math.round(+a);return a>0?'+'+a:String(a)}
+function valOff227(x){
+  if(!x||x.p==null)return '';
+  var be=be227(x.pr);
+  if(be!=null){
+    if(+x.pr<PCAP227)return 'the price '+pfmt227(x.pr)+' is shorter than '+PCAP227;
+    if(x.p<be+PMARG227)return 'Hitboard\u2019s '+Math.round(x.p*100)+'% is '+(x.p<be?'below':'too close to')+' the '+Math.round(be*100)+'% a '+pfmt227(x.pr)+' price needs to break even';
+  }
+  var C=CAL444.o,O=C&&C.off,V=(C&&C.value)||{},lg=(x.g&&x.g.lg)||(x.px&&x.px.lg)||'';if(!O||!lg)return '';
+  var msg=function(name,o){return name+' are '+o.w+'-'+(o.n-o.w)+' ('+Math.round(100*o.w/o.n)+'%), short of the '+Math.round(100*o.be)+'% their prices need'};
+  if(x.type==='prop'){
+    var cat=(x.px&&(x.px.cat||(x.px.o&&x.px.o.cat)))||'',dir=(x.px&&x.px.dir)||'';
+    if(!cat){var m=String(x.pk||'').match(/data-cat="([^"]*)"/);if(m)cat=m[1]}
+    if(!dir){var d=String(x.pick||'').match(/\b(Over|Under)\b/);if(d)dir=d[1]}
+    var k=lg+'|'+cat+'|'+dir,o=(V.cardProps||{})[k];
+    if(cat&&dir&&(O.valueProps||[]).indexOf(k)>=0&&o)return msg(pmName445(k)+' card props',o);
+    return '';
+  }
+  var t=(x.b&&x.b.t)||(x.x&&x.x.t),k2=lg+'|'+t,o2=(V.markets||{})[k2];
+  if(t&&(O.valueMarkets||[]).indexOf(k2)>=0&&o2)return msg(mktName444(k2)+' picks',o2);
+  return '';
+}
+(function(){var c0=calOff444;calOff444=function(x){var w='';try{w=valOff227(x)}catch(e){}return w||c0.apply(this,arguments)}})();
 (function(){
   /* 2. the card */
   var p0=pick377;
@@ -26988,6 +27020,13 @@ function calOff444(x){
         return '<tr><td>'+esc(pmName445(k))+'</td><td>'+m.w+'-'+(m.n-m.w)+'</td><td><b>'+pc(m.w,m.n)+'</b> <span class="th">/ '+Math.round(m.said*100)+'%</span></td><td>'+(off?'<span class="no">Off</span>':hit<.55?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'}).join('')+'</tbody></table></div>';
     }else if((C.props||[]).length){var pn=C.props.reduce(function(a,b){return a+b.n},0),pw=C.props.reduce(function(a,b){return a+b.w},0);
       h+='<p class="src" style="margin:10px 0 0">Props on the Best props card: '+pw+'-'+(pn-pw)+' ('+pc(pw,pn)+') so far. From Dec 16 every prop at 55%+ is graded; those results show here as games finish.</p>'}
+    /* 2.27: groups losing against their prices */
+    try{var VV=C.value||{},vrows=[];
+      [['markets','valueMarkets',mktName444,' picks'],['cardProps','valueProps',pmName445,' (card)']].forEach(function(q){var G=VV[q[0]]||{},offV=(C.off&&C.off[q[1]])||[];
+        Object.keys(G).filter(function(k){return G[k].n>=10}).forEach(function(k){var o=G[k],off=offV.indexOf(k)>=0,hit=o.w/o.n;
+          vrows.push([hit-o.be,'<tr><td>'+esc(q[2](k)+q[3])+'</td><td>'+o.w+'-'+(o.n-o.w)+'</td><td><b>'+pc(o.w,o.n)+'</b> <span class="th">/ needs '+Math.round(o.be*100)+'%</span></td><td>'+(o.u>0?'+':'')+o.u.toFixed(1)+'u</td><td>'+(off?'<span class="no">Off</span>':hit<o.be?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'])})});
+      if(vrows.length)h+='<h3 style="margin:14px 0 4px;font-size:14px">Against the price</h3><p class="src" style="margin:0 0 6px">How often each group hits against the rate its prices need to break even, and the flat 1-unit return. The card also skips any bet priced shorter than '+PCAP227+' and any bet whose chance does not beat its price by '+Math.round(PMARG227*100)+' points.</p><div class="tblwrap"><table><tbody>'+vrows.sort(function(a,b){return a[0]-b[0]}).map(function(r){return r[1]}).join('')+'</tbody></table></div>';
+    }catch(e){}
     h+='<p class="src" style="margin:8px 0 0">'+esc(C.rule)+' “On · few” means not enough picks yet to judge.</p></div>';
     return h;
   };
@@ -26998,6 +27037,10 @@ function calOff444(x){
     return h;
   };
 })();
+/* 2.27: price checks are not results; their Leans reason reads "kept off: the price ..." */
+(function(){var p0=pick377;pick377=function(){var r=p0.apply(this,arguments);
+  try{Object.keys(NC377).forEach(function(k){var v=NC377[k];if(/^kept off by results: (the price |Hitboard\u2019s )/.test(v))NC377[k]=v.replace('kept off by results: ','kept off: ')})}catch(e){}
+  return r}})();
 
 
 /* v446 (refresh items 4, 5, 6):
