@@ -130,8 +130,38 @@ Object.values(rec.bets || {}).forEach(b => {
   vAdd(VP, b.lg + '|' + b.cat + '|' + (b.over === false ? 'Under' : 'Over'), b, b.pr);
 });
 const value = { markets: Object.fromEntries(Object.keys(VM).sort().map(k => [k, vFin(VM[k])])), cardProps: Object.fromEntries(Object.keys(VP).sort().map(k => [k, vFin(VP[k])])) };
+// 2.28: DraftKings' spread blended into Hitboard's spread chance. Hitboard's cover chance p comes from its own margin against the
+// line: z = invPhi(p) is its edge in steps of the usual miss. Blending Hitboard's margin with DraftKings' line, with DraftKings'
+// share w, leaves (1 - w) of that edge: blended chance = Phi((1 - w) * z). w is fitted per sport on every graded spread pick
+// (most likely value of w for the results, searched 0 to 0.9 in steps of 0.01), using the chance before the blend (pz, logged
+// from 2.28; older picks: p), then pulled toward 50% with 30 picks' weight and kept between 0 and 0.9.
+const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + .3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x)); };
+const Phi = z => .5 * (1 + erf(z / Math.SQRT2));
+const invPhi = p => { let lo = -6, hi = 6; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (Phi(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+const W0 = .5, N0 = 30, WMAX = .9;
+const mktSp = {};
+{
+  const by = {};
+  Object.values(pg.picks || {}).forEach(x => {
+    if (!x || x.t !== 'sp' || (x.res !== 'W' && x.res !== 'L')) return;
+    const p = x.pz != null ? x.pz : x.p; if (p == null || !isFinite(p)) return;
+    (by[x.lg] = by[x.lg] || []).push({ z: invPhi(Math.max(.02, Math.min(.98, p))), y: x.res === 'W' ? 1 : 0, raw: x.pz != null, st: x.st });
+  });
+  const ll = (L, w) => L.reduce((s, r) => { const q = Math.max(1e-6, Math.min(1 - 1e-6, Phi((1 - w) * r.z))); return s + (r.y ? Math.log(q) : Math.log(1 - q)); }, 0);
+  Object.keys(by).sort().forEach(lg => {
+    const L = by[lg]; let best = 0, bl = -Infinity;
+    for (let i = 0; i <= 90; i++) { const w = i / 100, v = ll(L, w); if (v > bl) { bl = v; best = w; } }
+    const n = L.length, w = Math.max(0, Math.min(WMAX, (n * best + N0 * W0) / (n + N0)));
+    const brier = w2 => Math.round(10000 * L.reduce((s, r) => s + (Phi((1 - w2) * r.z) - r.y) ** 2, 0) / n) / 10000;
+    mktSp[lg] = { w: Math.round(100 * w) / 100, n, fit: best, raw: L.filter(r => r.raw).length,
+      hit: Math.round(1000 * L.reduce((s, r) => s + r.y, 0) / n) / 1000,
+      said: Math.round(1000 * L.reduce((s, r) => s + Phi(r.z), 0) / n) / 1000, saidBlend: Math.round(1000 * L.reduce((s, r) => s + Phi((1 - w) * r.z), 0) / n) / 1000,
+      brier: { own: brier(0), blend: brier(w) } };
+  });
+}
 const out = {
   at: new Date().toISOString(),
+  mkt: { sp: mktSp, w0: W0, wmax: WMAX },
   value,
   rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It is also kept off when it is losing against its prices: 30+ picks hitting 4+ points under what the prices need, or 20+ hitting 8+ points under. It comes back once it recovers.',
   bands: G.filter(g => B[g]).map(g => Object.assign({ g }, fin(B[g]))),
@@ -155,4 +185,4 @@ const out = {
 };
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
-  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }));
+  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }), '| DraftKings spread share:', JSON.stringify(Object.fromEntries(Object.entries(mktSp).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))));

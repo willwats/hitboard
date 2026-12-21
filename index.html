@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.27, Dec 21';
+var BUILD='2.28, Dec 21';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2674,7 +2674,7 @@ function trackPicks(){
       var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;
       b.forEach(function(x){
         if(!x.t)return;var k=g.id+'|'+x.t;if(have[k])return;
-        S.log.push({k:k,gid:g.id,lg:lg,t:x.t,side:x.side||null,over:x.over==null?null:x.over,num:x.num==null?null:x.num,p:x.p,kc:x.kc==null?1:x.kc,p0:x.p0==null?x.p:x.p0,rm:x.rm==null?null:x.rm,rt:x.rt==null?null:x.rt,pick:x.pick,game:g.a+' @ '+g.h,a:g.a,h:g.h,at:now,st:g.start,pmH:x.pmH==null?null:x.pmH,mkH:x.mkH==null?null:x.mkH,src:x.src||null,res:null});changed=true;
+        S.log.push({k:k,gid:g.id,lg:lg,t:x.t,side:x.side||null,over:x.over==null?null:x.over,num:x.num==null?null:x.num,p:x.p,kc:x.kc==null?1:x.kc,p0:x.p0==null?x.p:x.p0,pz:x.pz==null?null:x.pz,mw:x.mw==null?null:x.mw,rm:x.rm==null?null:x.rm,rt:x.rt==null?null:x.rt,pick:x.pick,game:g.a+' @ '+g.h,a:g.a,h:g.h,at:now,st:g.start,pmH:x.pmH==null?null:x.pmH,mkH:x.mkH==null?null:x.mkH,src:x.src||null,res:null});changed=true;
       });
     }
     if(kind(g)==='final'&&g.sa!=null){
@@ -26942,6 +26942,37 @@ function calOff444(x){
   if(t&&lg&&(C.off.markets||[]).indexOf(lg+'|'+t)>=0){var m=(C.markets||{})[lg+'|'+t];return mktName444(lg+'|'+t)+' picks are '+(m?m.w+'-'+(m.n-m.w):'')+' so far'}
   return '';
 }
+/* 2.28 (user: "Let's build it for the spread for games and monitor the outcome of that at the end of the week"): DraftKings'
+   spread blended into Hitboard's spread chance. Hitboard's cover chance comes from its own margin against the line; z = invPhi(p)
+   is that edge in steps of the usual miss. Blending Hitboard's margin with DraftKings' line, with DraftKings' share w, leaves
+   (1 - w) of the edge: blended chance = Phi((1 - w) * z). The side never changes, only how sure Hitboard is.
+   w is fitted per sport by the GitHub job on every graded spread pick (calibration.json mkt.sp[lg].w, 0 to 0.9, pulled toward
+   50% with 30 picks' weight). Until the file has it, 50%. The chance before the blend is kept on the pick (pz) and logged, so
+   the fit always starts from Hitboard's own number. Replaces the phone's own spread correction (calK270 'sp'), so the two never
+   stack. Moneylines and totals are unchanged. */
+function mktW228(lg){
+  var C=CAL444.o,M=C&&C.mkt,o=M&&M.sp&&M.sp[lg];
+  if(o&&isFinite(o.w))return {w:Math.max(0,Math.min(.9,o.w)),n:o.n||0};
+  return {w:(M&&isFinite(M.w0))?M.w0:.5,n:0};
+}
+(function(){
+  var k0=calK270;calK270=function(lg,t){if(t==='sp')return 1;return k0.apply(this,arguments)};
+  var p0=picksFor;
+  picksFor=function(g){
+    var b=p0.apply(this,arguments);
+    try{(b||[]).forEach(function(x){
+      if(!x||x.t!=='sp'||x.p==null||!isFinite(x.p))return;
+      if(x.pz==null)x.pz=x.p;
+      var W=mktW228(g.lg),q=Math.max(.02,Math.min(.98,x.pz)),pb=Math.round(1000*Phi((1-W.w)*invPhi(q)))/1000;
+      if(x.mw===W.w&&x.p===pb)return;
+      x.mw=W.w;x.p=pb;
+      var nm='';try{nm=lgName(g.lg)}catch(e){nm=String(g.lg).toUpperCase()}
+      var t='DraftKings\u2019 line counts for '+Math.round(W.w*100)+'% of this number ('+(W.n?'learned from '+W.n+' graded '+nm+' spread picks':'a starting share until results build up')+'), so Hitboard\u2019s own '+Math.round(q*100)+'% to cover becomes '+Math.round(pb*100)+'%.';
+      x.why=String(x.why||'').replace(/ ?DraftKings\u2019 line counts for [^]*?to cover becomes \d+%\./,'');x.why=(x.why?x.why+' ':'')+t;x.mwhy=t;
+    })}catch(e){}
+    return b;
+  };
+})();
 /* 2.27 (user: "Let's do the fix you suggest", after the Dec 21 health check: the card was losing at its prices while its picks hit
    often, e.g. college basketball winners 94-45 at prices that need 74%, NHL assists Unders 24-11 at about -320). Three checks, on
    top of calOff444, so the card and its Leans reasons use them:
@@ -27027,6 +27058,8 @@ function valOff227(x){
           vrows.push([hit-o.be,'<tr><td>'+esc(q[2](k)+q[3])+'</td><td>'+o.w+'-'+(o.n-o.w)+'</td><td><b>'+pc(o.w,o.n)+'</b> <span class="th">/ needs '+Math.round(o.be*100)+'%</span></td><td>'+(o.u>0?'+':'')+o.u.toFixed(1)+'u</td><td>'+(off?'<span class="no">Off</span>':hit<o.be?'<span class="th">Watch</span>':'<span class="ok">On</span>')+'</td></tr>'])})});
       if(vrows.length)h+='<h3 style="margin:14px 0 4px;font-size:14px">Against the price</h3><p class="src" style="margin:0 0 6px">How often each group hits against the rate its prices need to break even, and the flat 1-unit return. The card also skips any bet priced shorter than '+PCAP227+' and any bet whose chance does not beat its price by '+Math.round(PMARG227*100)+' points.</p><div class="tblwrap"><table><tbody>'+vrows.sort(function(a,b){return a[0]-b[0]}).map(function(r){return r[1]}).join('')+'</tbody></table></div>';
     }catch(e){}
+    /* 2.28: DraftKings' share of each sport's spread chance */
+    try{var MS=C.mkt&&C.mkt.sp;if(MS&&Object.keys(MS).length)h+='<h3 style="margin:14px 0 4px;font-size:14px">Spreads blended with DraftKings</h3><p class="src" style="margin:0 0 6px">How much of each spread chance comes from DraftKings\u2019 line, learned from graded spread picks. The rest is Hitboard\u2019s own number. Hit is how often Hitboard\u2019s side covered.</p><div class="tblwrap"><table><thead><tr><th>Sport</th><th>DraftKings</th><th>Picks</th><th>Hit</th></tr></thead><tbody>'+Object.keys(MS).map(function(k){var o=MS[k],nm=k;try{nm=lgName(k)}catch(e){}return '<tr><td>'+esc(nm)+'</td><td><b>'+Math.round(o.w*100)+'%</b></td><td>'+o.n+'</td><td>'+(o.hit!=null?Math.round(o.hit*100)+'%':'—')+'</td></tr>'}).join('')+'</tbody></table></div>'}catch(e){}
     h+='<p class="src" style="margin:8px 0 0">'+esc(C.rule)+' “On · few” means not enough picks yet to judge.</p></div>';
     return h;
   };
