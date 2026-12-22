@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.32, Dec 22';
+var BUILD='2.33, Dec 22';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -28237,7 +28237,7 @@ function injWarn217(o){
 })();
 
 /* 2.31 (user: "Yes, lets build all 5 and then we can monitor from that", after the Dec 22 hit-rate review,
-   claude/hitboard-hit-rate-review-dec-22.md): DraftKings' price goes into the chances, and a 70% group with its own record.
+   claude/hitboard-hit-rate-review-dec-22.md): DraftKings' price goes into the chances.
    The predicted score still uses no betting number; only the chance shown for a bet does.
    1. Price saved with every pick and prop (px / am), with the chance it implies once DraftKings' cut is taken out (mq / q).
       ESPN sends no price for NFL props; those are marked as having none and stay on Hitboard's own number.
@@ -28247,8 +28247,9 @@ function injWarn217(o){
       the fit always starts from it. The phone's own correction (calK270) is off for these, so the two never stack.
    3. A game bet where Hitboard's own chance is 10+ points above the price's stays off the card, and so does a winner pick with no
       price posted yet (it used to be shown and recorded at an assumed -110).
-   4. "70% picks": bets with a mixed chance of 70% or more, on Best bets (game lines) and Props (props), with their own record. */
-var HOLD231=.10,S70P=.70,S70CAP=-500;
+   2.33 (user: "We can remove the 70% ... Just continue to track the bets that you recommend"): the 70% list is gone; the record is the
+   Best bets and Best props cards only. */
+var HOLD231=.10;
 function am231(a){if(a==null||a==='')return null;a=+a;return isFinite(a)&&Math.abs(a)>=100?a:null}
 function q231(a,b){a=am231(a);b=am231(b);if(a==null)return null;var i=be227(a);if(b!=null){var s=i+be227(b);if(s>.98&&s<1.25)return i/s}return Math.min(.97,i/1.045)}
 function mix231(p,q,w){var lo=function(v){v=Math.max(.02,Math.min(.98,v));return Math.log(v/(1-v))};var z=(1-w)*lo(p)+w*lo(q);return 1/(1+Math.exp(-z))}
@@ -28321,112 +28322,7 @@ function hold231(x){
 (function(){
   var c0=calOff444;calOff444=function(x){return hold231(x)||c0.apply(this,arguments)};
 })();
-/* 4. the 70% group. type: 'game' or 'prop'. Returns {l: items, pend: games still being worked out} */
-function s70Off(k){var C=CAL444.o,O=C&&C.s70&&C.s70.off;return !!O&&O.indexOf(k)>=0}
-function s70List(type,budget){
-  var out=[],pend=0,now=Date.now(),T=gdTest();
-  var ok=function(it){
-    if(!it||it.p==null||it.p<S70P)return false;
-    if(it.s70am==null||it.s70am<S70CAP)return false;
-    if(hold231(it))return false;
-    try{if(agree377(it))return false}catch(e){}
-    return true;
-  };
-  if(type==='game'){
-    LG.forEach(function(l){if(S.gs&&S.gs!=='all'&&S.gs!==l[0])return;(S.feed[l[0]]||[]).forEach(function(g){
-      if(kind(g)!=='up'||!(g.start>now)||!T.ok(g)||g.start>now+7*864e5)return;
-      var d=ddCached(g);if(d===undefined){if(budget>0){budget--;try{d=ddFor(g)}catch(e){d=null}}else{pend++;return}}
-      if(!d||!d.mk)return;
-      var best=null;d.mk.forEach(function(b){
-        if(!b||!b.x||b.p==null||b.x.po==null||b.p<S70P||s70Off(g.lg+'|'+b.t))return;
-        var it=null;try{it=bbGame328(g,d,b)}catch(e){}if(!it)return;it.s70am=b.x.px;it.l=byP432(it.p);
-        if(ok(it)&&(!best||it.p>best.p))best=it;
-      });
-      if(best)out.push(best);
-    })});
-  }else{
-    var o=BP429.all,P=[],used={};BP429.all=1;try{P=propBets293(T)||[]}catch(e){}finally{BP429.all=o}
-    P.slice().sort(function(a,b){return b.p-a.p}).forEach(function(x){
-      if(!x||x.p<S70P||x.q==null||!x.g||!T.ok(x.g)||kind(x.g)!=='up'||!(x.g.start>now)||(x.pn&&used[x.pn])||s70Off(x.lg+'|'+x.cat+'|'+x.dir))return;
-      var it=null;try{it=bbProp328(x)}catch(e){}if(!it)return;it.s70am=x.am;
-      if(!ok(it))return;if(x.pn)used[x.pn]=1;out.push(it);
-    });
-  }
-  out.sort(function(a,b){return b.p-a.p||a.g.start-b.g.start});
-  return {l:out,pend:pend};
-}
-function s70Bets(){var o=REC408.o&&REC408.o.s70;return o?Object.keys(o).map(function(k){return o[k]}).filter(Boolean).sort(function(a,b){return b.st-a.st}):null}
-function s70Sum(L){
-  var D=L.filter(function(b){return b.res==='W'||b.res==='L'}),w=0,be=0,u=0;
-  D.forEach(function(b){if(b.res==='W')w++;be+=be227(b.pr)||0;u+=rec408Units(b)});
-  return {n:D.length,w:w,l:D.length-w,hit:D.length?w/D.length:null,be:D.length?be/D.length:null,u:u,wait:L.filter(function(b){return !b.res}).length};
-}
-function s70Line(type){
-  var L=s70Bets();if(!L)return '';var s=s70Sum(L.filter(function(b){return (b.type==='prop')===(type==='prop')}));
-  if(!s.n)return '<div class="src" style="margin:0 0 8px">Record: tracking started Dec 22; results show here once games finish'+(s.wait?' ('+s.wait+' waiting)':'')+'.</div>';
-  return '<div class="src" style="margin:0 0 8px">Record: <b>'+s.w+'-'+s.l+'</b> ('+pc231(s.hit)+'). Their prices need '+pc231(s.be)+' to break even.'+(s.n<100?' Too few to judge before about 100.':'')+'</div>';
-}
-/* 2.32 (user: "Keep the layout the same when I select the 70% picks"): the regular page is drawn first and only its list is swapped,
-   so the notes, sport, day, bet-type and stat buttons, and the footer are the same ones in the same places. */
-function s70Page(type,page){
-  var key=type==='prop'?'pv425':'bb426',h=String(page);
-  h=h.replace(new RegExp('(data-k="'+key+'" data-v=")([^"]*)(" aria-pressed=")[^"]*"','g'),function(m,a,v,c){return a+v+c+(v==='s70')+'"'});
-  var rec=type==='prop'?-1:h.indexOf('<div class="src" style="margin:0 0 8px">Best bets record'),a=rec>=0?rec:h.indexOf('<h3');if(a<0)return h;
-  if(rec<0||h.indexOf('data-k="bbt"')>rec){var a2=h.indexOf('<h3');if(rec>=0&&a2>rec){var e=h.indexOf('</div>',rec)+6;h=h.slice(0,rec)+h.slice(e);a=h.indexOf('<h3')}}
-  var z=h.lastIndexOf('<p class="src" style="margin:10px 0 0">');if(z<a)z=h.indexOf('<div style="margin:12px 0"><button class="btn" data-act="refresh"',a);if(z<a)z=h.length;
-  _simWait293=false;
-  var R=s70List(type,8),L=R.l,sel=gdTest().sel,day=sel==='today'?'Today\u2019s ':sel==='tomorrow'?'Tomorrow\u2019s ':'This week\u2019s ',stat='';
-  if(type==='game'&&/^(sp|ml|tot)$/.test(S.bbt||''))L=L.filter(function(it){return it.b&&it.b.t===S.bbt});
-  if(type==='prop'&&S.gs&&S.gs!=='all'){stat=(S.pstc||{})[S.gs]||'top';if(stat!=='top'&&h.indexOf('data-act="pstc"')>=0)L=L.filter(function(it){return it.px&&it.px.cat===stat})}
-  var b=s70Line(type)+'<h3 style="margin:8px 0 4px">'+day+'70% picks</h3>'+
-    '<p class="src" style="margin:0 0 8px">Bets with a 70% or better chance once DraftKings\u2019 price is counted in. Safer picks pay less, so each shows how often it has to win to break even.'+(type==='prop'?' NFL props are left out because their DraftKings prices don\u2019t reach the app.':'')+'</p>'+
-    '<div class="facts" style="margin-bottom:10px"><span>On the list <b>'+L.length+'</b></span><span>Bar <b>70%</b></span></div>';
-  /* the card's own "kept off" notes don't apply to this list */
-  var nc=NC377,card=function(it){var c='';try{c=bbCard328(it)}catch(e){}
-    var n='<div class="src" style="margin-top:6px">Needs '+pc231(be227(it.s70am))+' to break even at '+pfmt227(it.s70am)+'</div>',k=c.indexOf('</s></div></div>');
-    return k>=0?c.slice(0,k+16)+n+c.slice(k+16):c+n};
-  NC377={};
-  try{
-    var by={},ks=[];L.slice(0,20).forEach(function(it){var l=it.g.lg;if(!by[l]){by[l]=[];ks.push(l)}by[l].push(it)});
-    if(type==='prop'&&ks.length>1)b+=['nfl','ncaafb','nba','ncaamb','nhl'].filter(function(l){return by[l]}).map(function(l){return '<h3 style="margin:14px 0 6px">'+({ncaafb:'College football',ncaamb:'College basketball'}[l]||lgName(l))+' props <span class="src" style="font-weight:400">('+by[l].length+')</span></h3>'+by[l].map(card).join('')}).join('');
-    else b+=L.slice(0,20).map(card).join('');
-  }finally{NC377=nc}
-  if(!L.length&&!R.pend&&!_simWait293)b+='<div class="card empty">'+(type==='prop'?'No props reach':'No game lines reach')+' 70% here. That is normal; the list stays empty when nothing qualifies.</div>';
-  if(R.pend||_simWait293)b+='<p class="src" style="margin:4px 0 8px">Checking '+(R.pend?R.pend+' more game'+(R.pend>1?'s':''):'more props')+'\u2026</p>';
-  retry293(S.tab,R.pend);
-  return h.slice(0,a)+b+h.slice(z);
-}
 (function(){
-  var add=function(h,k){return String(h).replace('<button class="chip" data-act="set" data-k="'+k+'" data-v="parl"','<button class="chip" data-act="set" data-k="'+k+'" data-v="s70" aria-pressed="false">70% picks</button><button class="chip" data-act="set" data-k="'+k+'" data-v="parl"')};
-  var b0=vBest328;
-  vBest328=function(){
-    if(PV425.inner||S.tab!=='best')return b0.apply(this,arguments);
-    if(S.bb426!=='s70')return add(b0.apply(this,arguments),'bb426');
-    var h;S.bb426='card';try{h=add(b0.apply(this,arguments),'bb426')}finally{S.bb426='s70'}
-    return s70Page('game',h);
-  };
-  var v0=vBoard;
-  vBoard=function(){
-    if(S.pv425!=='s70')return add(v0.apply(this,arguments),'pv425');
-    var h,g0=S.gs;S.pv425='best';try{h=add(v0.apply(this,arguments),'pv425')}finally{S.pv425='s70'}
-    S.gs=S.pgs||'all';try{return s70Page('prop',h)}finally{S.gs=g0}
-  };
-  /* the record: 70% picks by type, sport and price */
-  var r0=rec430Body;
-  rec430Body=function(lg){
-    var h=r0.apply(this,arguments);
-    try{
-      var L=s70Bets();if(!L)return h;if(lg&&lg!=='all')L=L.filter(function(b){return b.lg===lg});
-      var row=function(n,A){var s=s70Sum(A);return s.n?'<tr><td>'+n+'</td><td>'+s.w+'-'+s.l+'</td><td><b>'+pc231(s.hit)+'</b></td><td>'+pc231(s.be)+'</td><td>'+rec408U(s.u)+'</td></tr>':''};
-      var A=s70Sum(L),t='<h3>70% picks</h3>';
-      if(!A.n)t+='<p class="src" style="margin:0 0 10px">Tracking started Dec 22. '+(A.wait?A.wait+' waiting on results.':'Results show here once games finish.')+'</p>';
-      else t+='<p class="src" style="margin:0 0 6px">Bets given a 70% or better chance. \u201cNeeds\u201d is how often their prices have to win to break even.'+(A.n<100?' Too few to judge before about 100.':'')+'</p><div class="tblwrap"><table><thead><tr><th></th><th>W-L</th><th>Hit</th><th>Needs</th><th>Units</th></tr></thead><tbody>'+
-        row('All',L)+row('Game lines',L.filter(function(b){return b.type!=='prop'}))+row('Props',L.filter(function(b){return b.type==='prop'}))+
-        (!lg||lg==='all'?['nfl','ncaafb','nba','ncaamb','nhl'].map(function(x){return row(esc(lgName(x)),L.filter(function(b){return b.lg===x}))}).join(''):'')+
-        row('Priced \u2212300 or longer',L.filter(function(b){return b.pr>=-300}))+row('Priced \u2212301 to \u2212500',L.filter(function(b){return b.pr<-300}))+'</tbody></table></div>';
-      var i=h.indexOf('<h3>');return i>=0?h.slice(0,i)+t+h.slice(i):h+t;
-    }catch(e){return h}
-  };
   /* the check panel: how much the price counts, and how big disagreements have done */
   var c0=window.cal444Html;
   window.cal444Html=function(){

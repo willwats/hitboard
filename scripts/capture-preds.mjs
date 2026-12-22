@@ -101,13 +101,7 @@ const card = await page.evaluate(async () => {
     else { o.cat = attr(x.pk, 'cat'); o.name = attr(x.pk, 'n'); o.team = attr(x.pk, 'team');
       const m = String(x.pick).match(/\b(Over|Under)\s+([\d.]+)/); if (m) { o.over = m[1] === 'Over'; o.num = +m[2]; } }
     return o; };
-  // 2.31: the 70% group, today's games, game lines and props; its own list in record.json (s70), never mixed with the cards' record
-  let s70 = null;
-  try {
-    S.gs = 'all'; S.gd = 'today'; s70 = [];
-    for (const k of ['game', 'prop']) { const r = __hbEval('s70List')(k, 1e6); (r.l || []).forEach(x => { if (x.g && x.g.start > now) s70.push(Object.assign(toBet(x), { pr: x.s70am })); }); }
-  } catch (e) { s70 = null; }
-  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now && x.p != null).map(toBet), s70 };
+  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now && x.p != null).map(toBet) };
 });
 const res = await page.evaluate(() => {
   const S = __hbEval('S'), kind = __hbEval('kind'), one = __hbEval('one295'), dd = __hbEval('ddFor'), lineFor = __hbEval('lineFor');
@@ -290,17 +284,12 @@ log('capture: saved', Object.keys(res.picks).length, 'upcoming picks,', Object.k
 
 // the Best bets record: kept forever. Bets for games that have started stay as they were; for games still to come the
 // record holds whatever is on today's card at this run (the last run before a game decides it). Graded by grade-record.mjs.
-let prevRec = {}, prev70 = {};
-if (PREV) { try { prevRec = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'record.json'), 'utf8')); prev70 = prevRec.s70 || {}; prevRec = prevRec.bets || {}; } catch (e) { prevRec = {}; log('capture: no previous record file'); } }
+let prevRec = {};
+if (PREV) { try { prevRec = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'record.json'), 'utf8')); prevRec = prevRec.bets || {}; } catch (e) { prevRec = {}; log('capture: no previous record file'); } }
 const bets = {};
 Object.keys(prevRec).forEach(k => { const b = prevRec[k]; if (b && (b.st <= now || b.res)) bets[k] = b; else if (b && !card) bets[k] = b; });
 if (card) card.bets.forEach(b => { const k = b.gid + '|' + b.pick; const old = prevRec[k]; bets[k] = Object.assign({ k, first: old && old.first || now }, b, { last: now, res: null }); });
-// 2.31: the 70% group's record, kept the same way under s70
-const s70 = {}, got70 = card && card.s70;
-Object.keys(prev70).forEach(k => { const b = prev70[k]; if (b && (b.st <= now || b.res || !got70)) s70[k] = b; });
-if (got70) got70.forEach(b => { const k = b.gid + '|' + b.pick; const old = prev70[k]; s70[k] = Object.assign({ k, first: old && old.first || now }, b, { last: now, res: null }); });
-fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ at: new Date().toISOString(), bar: card && card.bar || null, bets, s70 }));
-log('capture: 70% picks', got70 ? got70.length + ' upcoming (' + got70.filter(b => b.type === 'prop').length + ' props)' : 'not read', '·', Object.keys(s70).length, 'in their record');
+fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ at: new Date().toISOString(), bar: card && card.bar || null, bets }));
 log('capture: Best bets card', card ? card.bets.length + ' upcoming bets (bar ' + card.bar + ')' : 'not read', '·', Object.keys(bets).length, 'bets in the record');
 
 // every sport's pre-game scores: kept 120 days; a game's last capture before it starts is the one that counts

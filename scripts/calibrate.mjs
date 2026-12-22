@@ -251,16 +251,9 @@ Object.values(pg.picks || {}).forEach(x => {
   if (!x || x.t !== 'ml' || (x.res !== 'W' && x.res !== 'L')) return; const own = ownOf(x), q = qOf(x), pr = mlPr(x); if (own == null || q == null || impA(pr) == null) return;
   vAdd(gapA, own - q >= .1 ? 'big' : own >= q ? 'small' : 'neg', x, pr); });
 const gap = Object.fromEntries(Object.entries(gapA).map(([k, o]) => [k, vFin(o)]));
-// 2.31: which groups may be in the 70% group. Every graded result that would have qualified (mixed chance 70%+, priced -500 or longer,
-// no 10+ point gap) is counted by sport and bet type (sport, stat and side for props); a group stays out while 20+ of them hit under 65%.
-const S7 = {};
-Object.values(pg.picks || {}).forEach(x => { if (!x || (x.res !== 'W' && x.res !== 'L')) return; const pr = x.t === 'ml' ? mlPr(x) : x.px; const q = qOf(x); if (impA(pr) == null || pr < -500 || q == null || ownOf(x) == null) return;
-  if (effP(x) >= .7 && ownOf(x) - q < .1) vAdd(S7, x.lg + '|' + x.t, x, pr); });
-Object.values(plog.props || {}).forEach(x => { if (!x || x.q == null || impA(x.am) == null || x.am < -500 || (x.res !== 'W' && x.res !== 'L')) return; if (effProp(x) >= .7) vAdd(S7, x.lg + '|' + x.cat + '|' + x.dir, x, x.am); });
-const s70 = { groups: Object.fromEntries(Object.keys(S7).sort().map(k => [k, vFin(S7[k])])), off: Object.keys(S7).filter(k => S7[k].n >= 20 && S7[k].w / S7[k].n < .65) };
 const out = {
   at: new Date().toISOString(),
-  gap, s70,
+  gap,
   sit229,
   mkt: { sp: mktSp, w0: W0, wmax: WMAX, g: mktG },
   value,
@@ -287,4 +280,4 @@ const out = {
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
   '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }), '| rest and form:', JSON.stringify(sit229), '| DraftKings spread share:', JSON.stringify(Object.fromEntries(Object.entries(mktSp).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))));
-console.log('calibrate: price share', JSON.stringify(Object.fromEntries(Object.entries(mktG).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))), '| gap', JSON.stringify(gap), '| 70% groups', JSON.stringify(s70));
+console.log('calibrate: price share', JSON.stringify(Object.fromEntries(Object.entries(mktG).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))), '| gap', JSON.stringify(gap));
