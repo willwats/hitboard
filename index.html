@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.31, Dec 22';
+var BUILD='2.32, Dec 22';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -23137,14 +23137,12 @@ function day385(){
   var now=Date.now(),openB=0,tr=0,trLive=0,best=null,rank={'A+':13,'A':12,'A-':11,'B+':10,'B':9,'B-':8,'C+':7,'C':6,'C-':5,'D+':4,'D':3,'D-':2,'F':1};
   try{(S.mine||[]).forEach(function(x){if(!x.res&&!(x.st&&/final|settled/i.test(x.st)))openB++})}catch(e){}
   try{Object.keys(TRK185).forEach(function(k){var t=TRK185[k];if(t.res||t.done)return;if(t.start&&now-t.start>5*36e5)return;tr++;if(t.start&&t.start<=now)trLive++})}catch(e){}
-  try{LG.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){
-    if(kind(g)!=='up'||g.start-now>36*36e5)return;var d=ddCached(g);if(!d||!d.mk)return;
-    d.mk.forEach(function(m){if(m.t!=='sp')return;var L=ddLetter293(m),r=rank[L]||0;if(!best||r>best.r)best={r:r,L:L,pick:m.pick,g:g}})})})}catch(e){}
+best=top232();
   if(!openB&&!tr&&!best)return '';
   var bits=[];
   if(openB)bits.push('<b>'+openB+'</b> open bet'+(openB>1?'s':''));
   if(tr)bits.push('<b>'+tr+'</b> tracked prop'+(tr>1?'s':'')+(trLive?' ('+trLive+' live)':''));
-  var right=best&&best.r>=8?'<span style="text-align:right">Top pick<br><b>'+esc(best.pick)+'</b> '+grPill(best.L)+'</span>':'';
+  var right=best?'<span style="text-align:right" data-act="fgame" data-id="'+esc(best.gid)+'" role="button" tabindex="0">Hitboard\u2019s top pick<br><b>'+esc(best.pick)+'</b> '+grPill(best.l)+'<br><span class="src">'+esc(best.g.a+' @ '+best.g.h)+'</span></span>':'';
   return '<div class="day385" data-act="tab" data-t="picks"><span>Your day<br>'+(bits.length?bits.join(' · '):'<span class="src">No open bets</span>')+'</span>'+right+'</div>';
 }
 (function(){
@@ -23592,8 +23590,10 @@ function pqBuild365(top){
   var out=[],n=top.length;
   var add=function(idx){
     var legs=idx.map(function(i){return top[i]}).sort(function(a,b){return a.g.start-b.g.start});
-    var sc=legs.map(function(x){return (x.sum||0)+50}),avg=sc.reduce(function(a,b){return a+b},0)/sc.length,mn=Math.min.apply(null,sc);
-    var score=Math.max(1,Math.min(99,Math.round(.6*avg+.4*mn-2*(legs.length-2))));
+    /* 2.32: graded from the letters shown on its legs (it used an older score, so two C+ legs could make an A+): 60% their average,
+       40% the weakest, half a grade off for a third leg */
+    var sc=legs.map(function(x){return gradeRank(x.l)}),avg=sc.reduce(function(a,b){return a+b},0)/sc.length,mn=Math.min.apply(null,sc);
+    var score=.6*avg+.4*mn-.5*(legs.length-2);
     out.push({legs:legs,score:score,p:legs.reduce(function(a,x){return a*x.p},1),n:legs.length});
   };
   for(var a=0;a<n;a++)for(var b=a+1;b<n;b++){add([a,b]);for(var c=b+1;c<n;c++)add([a,b,c])}
@@ -23603,21 +23603,22 @@ function pqBuild365(top){
   out.forEach(function(o,i){if(pick.length<6&&!used[i]){pick.push(o);used[i]=1}});
   return pick.sort(function(x,y){return y.score-x.score||y.p-x.p});
 }
+function pqLetter232(v){var best='F';['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'].some(function(l){if(gradeRank(l)<=v+1e-9){best=l;return true}});return best}
 function pqHtml365(kind){
   var R=pqLegs365(kind),isP=kind==='props',bt=kind==='lines'&&/^(sp|ml|tot)$/.test(S.bbt)?S.bbt:'',W=isP?['prop','Best prop parlays','Player props']:kind!=='lines'||bt==='sp'?['spread','Best spread parlays','Spreads']:bt==='ml'?['winner','Best winner parlays','Winner picks']:bt==='tot'?['total','Best total parlays','Totals']:['game-line','Best game-line parlays','Spreads, winners and totals'],h='<h3 style="margin-top:14px">'+W[1]+'</h3>'+
-    '<p class="src" style="margin:0 0 8px">'+W[2]+' graded B- or better, one leg per game'+(isP?', no player twice':'')+'. The parlay grade comes from its legs’ grades and leans on the weakest leg. The chance is each leg’s chance multiplied together; no prices are used. Pick the one you want and add it to your slip.</p>';
+    '<p class="src" style="margin:0 0 8px">'+W[2]+' at 55% or better, one leg per game'+(isP?', no player twice':'')+'. The parlay grade comes from its legs’ grades and leans on the weakest leg. The chance is each leg’s chance multiplied together. Pick the one you want and add it to your slip.</p>';
   if(R.top.length<2){
     retry293('pl4',R.pend);
-    return h+'<div class="card empty">'+(R.pend?'Grading games…':'Fewer than two games have a '+(W[0]==='game-line'?'game line':W[0]==='winner'?'winner pick':W[0])+' graded B- or better for this selection. Try This week or another sport.')+'</div>';
+    return h+'<div class="card empty">'+(R.pend?'Grading games…':'Fewer than two games have a '+(W[0]==='game-line'?'game line':W[0]==='winner'?'winner pick':W[0])+' at 55% or better for this selection. Try This week or another sport.')+'</div>';
   }
   pqBuild365(R.top).forEach(function(o,i){
     var id='pq'+kind+i,legs=o.legs.map(function(x){return x.leg});RC293[id]=legs;
     var inAll=legs.every(function(l){return inSlip(l.key)});
     var names=o.legs.map(function(x){return lgName(x.lg)}).filter(function(x,i,a){return a.indexOf(x)===i}).join(' + ');
-    h+='<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+o.n+'-leg '+W[0]+' parlay · '+esc(names)+'</b><span style="flex:none">'+grPill(grLetter(o.score-50))+'</span></div>'+
+    h+='<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+o.n+'-leg '+W[0]+' parlay · '+esc(names)+'</b><span style="flex:none">'+grPill(pqLetter232(o.score))+'</span></div>'+
       o.legs.map(function(x){
         var sim=x.type==='game'?simTxt293(x.g,x.x):'<div class="src">'+esc(rcPTxt293(x))+'</div>';
-        return '<div '+legOpen365(x)+' role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:flex-start"><div style="flex:none;padding-top:2px">'+grPill(x.l)+'</div><div style="min-width:0"><b>'+esc(x.pick)+'</b><div class="src">'+esc(lgName(x.lg)+' · '+x.g.a+' @ '+x.g.h+' · '+gTime(x.g))+'</div>'+sim+'</div></div>'}).join('')+
+        return '<div '+legOpen365(x)+' role="button" tabindex="0" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:flex-start"><div style="flex:none;padding-top:2px">'+grPill(x.l)+'</div><div style="min-width:0"><b>'+esc(x.pick)+'</b><div class="src">'+esc((x.type==='prop'&&propPos232(x)?propPos232(x)+' · ':'')+lgName(x.lg)+' · '+x.g.a+' @ '+x.g.h+' · '+gTime(x.g))+'</div>'+sim+'</div></div>'}).join('')+
       dkRow438(o.legs)+
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span class="src">All '+o.n+' hit: about '+Math.round(o.p*100)+'%</span><button class="btn'+(inAll?'':' primary')+'" style="flex:none;padding:8px 12px" data-act="rc293add" data-k="'+id+'">'+(inAll?'In slip ✓':'+ Add to slip')+'</button></div></div>';
   });
@@ -28365,38 +28366,50 @@ function s70Line(type){
   if(!s.n)return '<div class="src" style="margin:0 0 8px">Record: tracking started Dec 22; results show here once games finish'+(s.wait?' ('+s.wait+' waiting)':'')+'.</div>';
   return '<div class="src" style="margin:0 0 8px">Record: <b>'+s.w+'-'+s.l+'</b> ('+pc231(s.hit)+'). Their prices need '+pc231(s.be)+' to break even.'+(s.n<100?' Too few to judge before about 100.':'')+'</div>';
 }
-function s70Body(type){
-  RC293={};_simWait293=false;
-  var R=s70List(type,8),sel=gdTest().sel,k=S.tab==='props'?'pgs':'gs';
-  var h=gsChips().replace(/data-k="gs"/g,'data-k="'+k+'"')+'<div class="chips" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
-  h+='<h3 style="margin:8px 0 4px">70% picks <span class="src" style="font-weight:400">('+R.l.length+')</span></h3>'+
-    '<p class="src" style="margin:0 0 8px">Bets with a 70% or better chance once DraftKings\u2019 price is counted in. Safer picks pay less, so each shows how often it has to win to break even.</p>'+s70Line(type);
+/* 2.32 (user: "Keep the layout the same when I select the 70% picks"): the regular page is drawn first and only its list is swapped,
+   so the notes, sport, day, bet-type and stat buttons, and the footer are the same ones in the same places. */
+function s70Page(type,page){
+  var key=type==='prop'?'pv425':'bb426',h=String(page);
+  h=h.replace(new RegExp('(data-k="'+key+'" data-v=")([^"]*)(" aria-pressed=")[^"]*"','g'),function(m,a,v,c){return a+v+c+(v==='s70')+'"'});
+  var rec=type==='prop'?-1:h.indexOf('<div class="src" style="margin:0 0 8px">Best bets record'),a=rec>=0?rec:h.indexOf('<h3');if(a<0)return h;
+  if(rec<0||h.indexOf('data-k="bbt"')>rec){var a2=h.indexOf('<h3');if(rec>=0&&a2>rec){var e=h.indexOf('</div>',rec)+6;h=h.slice(0,rec)+h.slice(e);a=h.indexOf('<h3')}}
+  var z=h.lastIndexOf('<p class="src" style="margin:10px 0 0">');if(z<a)z=h.indexOf('<div style="margin:12px 0"><button class="btn" data-act="refresh"',a);if(z<a)z=h.length;
+  _simWait293=false;
+  var R=s70List(type,8),L=R.l,sel=gdTest().sel,day=sel==='today'?'Today\u2019s ':sel==='tomorrow'?'Tomorrow\u2019s ':'This week\u2019s ',stat='';
+  if(type==='game'&&/^(sp|ml|tot)$/.test(S.bbt||''))L=L.filter(function(it){return it.b&&it.b.t===S.bbt});
+  if(type==='prop'&&S.gs&&S.gs!=='all'){stat=(S.pstc||{})[S.gs]||'top';if(stat!=='top'&&h.indexOf('data-act="pstc"')>=0)L=L.filter(function(it){return it.px&&it.px.cat===stat})}
+  var b=s70Line(type)+'<h3 style="margin:8px 0 4px">'+day+'70% picks</h3>'+
+    '<p class="src" style="margin:0 0 8px">Bets with a 70% or better chance once DraftKings\u2019 price is counted in. Safer picks pay less, so each shows how often it has to win to break even.'+(type==='prop'?' NFL props are left out because their DraftKings prices don\u2019t reach the app.':'')+'</p>'+
+    '<div class="facts" style="margin-bottom:10px"><span>On the list <b>'+L.length+'</b></span><span>Bar <b>70%</b></span></div>';
   /* the card's own "kept off" notes don't apply to this list */
-  var nc=NC377;NC377={};
-  if(R.l.length)h+=R.l.slice(0,20).map(function(it){
-    var c='';try{c=bbCard328(it)}catch(e){}
-    return c+'<p class="src" style="margin:-4px 4px 14px">Price '+pfmt227(it.s70am)+': has to win '+pc231(be227(it.s70am))+' of the time to break even.</p>'}).join('');
-  NC377=nc;
-  if(!R.l.length&&!R.pend&&!_simWait293)h+='<div class="card empty">No '+(type==='prop'?'props':'game lines')+' reach 70% for this day. That is normal; the list stays empty when nothing qualifies.</div>';
-  if(R.pend||_simWait293)h+='<p class="src" style="margin:4px 0 8px">Checking '+(R.pend?R.pend+' more game'+(R.pend>1?'s':''):'more props')+'\u2026</p>';
-  if(type==='prop')h+='<p class="src" style="margin:8px 0 0">NFL props are left out: DraftKings\u2019 prices for them don\u2019t reach the app.</p>';
+  var nc=NC377,card=function(it){var c='';try{c=bbCard328(it)}catch(e){}
+    var n='<div class="src" style="margin-top:6px">Needs '+pc231(be227(it.s70am))+' to break even at '+pfmt227(it.s70am)+'</div>',k=c.indexOf('</s></div></div>');
+    return k>=0?c.slice(0,k+16)+n+c.slice(k+16):c+n};
+  NC377={};
+  try{
+    var by={},ks=[];L.slice(0,20).forEach(function(it){var l=it.g.lg;if(!by[l]){by[l]=[];ks.push(l)}by[l].push(it)});
+    if(type==='prop'&&ks.length>1)b+=['nfl','ncaafb','nba','ncaamb','nhl'].filter(function(l){return by[l]}).map(function(l){return '<h3 style="margin:14px 0 6px">'+({ncaafb:'College football',ncaamb:'College basketball'}[l]||lgName(l))+' props <span class="src" style="font-weight:400">('+by[l].length+')</span></h3>'+by[l].map(card).join('')}).join('');
+    else b+=L.slice(0,20).map(card).join('');
+  }finally{NC377=nc}
+  if(!L.length&&!R.pend&&!_simWait293)b+='<div class="card empty">'+(type==='prop'?'No props reach':'No game lines reach')+' 70% here. That is normal; the list stays empty when nothing qualifies.</div>';
+  if(R.pend||_simWait293)b+='<p class="src" style="margin:4px 0 8px">Checking '+(R.pend?R.pend+' more game'+(R.pend>1?'s':''):'more props')+'\u2026</p>';
   retry293(S.tab,R.pend);
-  return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
+  return h.slice(0,a)+b+h.slice(z);
 }
 (function(){
-  var sw=function(k,on,L){return '<div class="chips" role="group" aria-label="View">'+L.map(function(x){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+x[0]+'" aria-pressed="'+(on===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'};
   var add=function(h,k){return String(h).replace('<button class="chip" data-act="set" data-k="'+k+'" data-v="parl"','<button class="chip" data-act="set" data-k="'+k+'" data-v="s70" aria-pressed="false">70% picks</button><button class="chip" data-act="set" data-k="'+k+'" data-v="parl"')};
   var b0=vBest328;
   vBest328=function(){
     if(PV425.inner||S.tab!=='best')return b0.apply(this,arguments);
     if(S.bb426!=='s70')return add(b0.apply(this,arguments),'bb426');
-    return '<h2>Best bets</h2>'+sw('bb426','s70',[['card','Picks'],['s70','70% picks'],['parl','Parlays']])+s70Body('game');
+    var h;S.bb426='card';try{h=add(b0.apply(this,arguments),'bb426')}finally{S.bb426='s70'}
+    return s70Page('game',h);
   };
   var v0=vBoard;
   vBoard=function(){
     if(S.pv425!=='s70')return add(v0.apply(this,arguments),'pv425');
-    var g0=S.gs;S.gs=S.pgs||'all';
-    try{return '<h2>Props</h2>'+sw('pv425','s70',[['best','Best props'],['s70','70% picks'],['parl','Parlays']])+s70Body('prop')}finally{S.gs=g0}
+    var h,g0=S.gs;S.pv425='best';try{h=add(v0.apply(this,arguments),'pv425')}finally{S.pv425='s70'}
+    S.gs=S.pgs||'all';try{return s70Page('prop',h)}finally{S.gs=g0}
   };
   /* the record: 70% picks by type, sport and price */
   var r0=rec430Body;
@@ -28428,6 +28441,69 @@ function s70Body(type){
   };
   /* a held-back bet is not a result; say so plainly in Leans */
   var k0=pick377;pick377=function(){var r=k0.apply(this,arguments);try{Object.keys(NC377).forEach(function(k){if(/^kept off by results: Hitboard\u2019s own /.test(NC377[k]))NC377[k]=NC377[k].replace('kept off by results: ','kept off: ')})}catch(e){}return r};
+})();
+
+/* 2.32 (user: "Is the top pick what the public is betting? I see that on the games tab and I didn't select anything"): it never was.
+   It was the spread with the best grade under the old method (how far the score is from the line), which could be an A at a 52%
+   chance. It is now the likeliest game line in the next 36 hours that passes every Best bets check, is named as Hitboard's own, opens
+   its game when tapped, and is left out when nothing passes. Every grade on a game line follows its chance, as on the cards (v433). */
+(function(){var d0=ddLetter293;ddLetter293=function(b){return b&&b.p!=null&&isFinite(b.p)?byP432(b.p):d0.apply(this,arguments)}})();
+function top232(){
+  var best=null,now=Date.now();
+  try{LG.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){
+    if(kind(g)!=='up'||!(g.start>now)||g.start-now>36*36e5)return;
+    var d=ddCached(g),b=d&&d.best;if(!b||!b.x||b.p==null||b.p<MINP430||(best&&b.p<=best.p))return;
+    var it={type:'game',g:g,d:d,b:b,x:b.x,p:b.p,pr:b.pr,pick:b.pick,gid:g.id,l:byP432(b.p)};
+    if(calOff444(it)||agree377(it))return;
+    best=it;
+  })})}catch(e){}
+  return best;
+}
+/* 2.32 (user: "For the props put the position the player plays"): the position, in words, and the team on every prop card and parlay leg.
+   Read from ESPN's team rosters; a team not read yet is fetched once and the card fills in. */
+var POSN232={nfl:{QB:'Quarterback',RB:'Running back',HB:'Running back',FB:'Fullback',WR:'Wide receiver',TE:'Tight end',K:'Kicker',PK:'Kicker'},
+  nba:{G:'Guard',PG:'Point guard',SG:'Shooting guard',F:'Forward',SF:'Small forward',PF:'Power forward',C:'Center',GF:'Guard-forward','G-F':'Guard-forward',FC:'Forward-center','F-C':'Forward-center'},
+  nhl:{C:'Center',L:'Left wing',LW:'Left wing',R:'Right wing',RW:'Right wing',W:'Winger',F:'Forward',D:'Defenseman',G:'Goalie'}};
+POSN232.ncaafb=POSN232.nfl;POSN232.ncaamb=POSN232.nba;
+var PIX232={n:-1,m:{}},PT232={},PRD232=0;
+function posRaw232(lg,n,t,g,cat){
+  try{
+    var ks=S.apos186||{},c=Object.keys(ks).length;
+    if(PIX232.n!==c){PIX232={n:c,m:{}};Object.keys(ks).forEach(function(k){var nm=S.aid186[k];if(nm)PIX232.m[k.split('|')[0]+'|'+normName(nm)]=ks[k]})}
+    var p=PIX232.m[lg+'|'+normName(n)];if(p)return p;
+    /* this team's roster, once every 6 hours (rosIds186 keeps the time) */
+    var id=g?(nt(t)===nt(g.a)?g.aid:nt(t)===nt(g.h)?g.hid:null):null,q=lg+'|'+id;
+    if(id&&!PT232[q]){PT232[q]=1;Promise.resolve(rosIds186(lg,id)).then(function(){clearTimeout(PRD232);PRD232=setTimeout(function(){try{if(!S.sheet)softRender()}catch(e){}},800)})}
+    p=pbPos(lg,normName(n),t);if(p)return String(p).toUpperCase();
+  }catch(e){}
+  return cat==='pass'||cat==='cpass'?'QB':'';
+}
+function posTxt232(lg,n,t,g,cat,own){
+  var M=POSN232[lg]||{},p=posRaw232(lg,n,t,g,cat);
+  if(!M[p]&&own)p=String(own).toUpperCase();
+  return M[p]||'';
+}
+function propPos232(x){try{var r=x.o.r;return posTxt232(x.lg,r.n,r.t,x.g||find(x.gid),x.cat,r.pos)}catch(e){return ''}}
+(function(){
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      if(!it||it.type!=='prop'||!it.px||!it.px.o)return h;
+      var p=propPos232(it.px),a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);if(!p||i<0)return h;
+      return h.slice(0,i)+'<div style="margin-top:2px;font-size:14px;font-weight:600">'+esc(p)+' · '+esc(it.px.o.r.t||'')+'</div>'+h.slice(i);
+    }catch(e){return h}
+  };
+  var c0=pbCard;
+  pbCard=function(o){
+    var h=c0.apply(this,arguments);
+    try{
+      var r=o&&o.r;if(!r||typeof h!=='string')return h;var lg=r.lg||S.sport,g=null;try{g=find(o.gid||feedGidFor(lg,r.t))}catch(e){}
+      var p=posTxt232(lg,r.n,r.t,g,o.cat,r.pos);if(!p)return h;
+      var t=esc(r.t)+(r.pos?' · '+esc(r.pos):'')+' · ',i=h.indexOf(t);if(i<0)return h;
+      return h.slice(0,i)+esc(r.t)+' · '+esc(p)+' · '+h.slice(i+t.length);
+    }catch(e){return h}
+  };
 })();
 
 })();
