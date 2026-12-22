@@ -51,7 +51,7 @@ Object.keys(pl.picks || {}).forEach(k => {
   if (!res) return;
   out[k] = { lg: x.lg, t: x.t, pick: x.pick, game: x.game || (x.a + ' @ ' + x.h), a: x.a, h: x.h, st: x.st, gid: x.gid,
     p: x.p == null ? null : Math.round(x.p * 1000) / 1000, res, sa, sh, card: onCard[x.gid + '|' + x.t] ? 1 : 0,
-    side: x.side, over: x.over, num: x.num, num0: x.num0, cl: x.cl, op: x.op, cp: x.cp, pz: x.pz == null ? undefined : x.pz, mw: x.mw == null ? undefined : x.mw, sx: x.sx || undefined, mu: x.mu || undefined };
+    side: x.side, over: x.over, num: x.num, num0: x.num0, cl: x.cl, op: x.op, cp: x.cp, pz: x.pz == null ? undefined : x.pz, mw: x.mw == null ? undefined : x.mw, po: x.po == null ? undefined : x.po, mq: x.mq == null ? undefined : x.mq, px: x.px == null ? undefined : x.px, sx: x.sx || undefined, mu: x.mu || undefined };
   added++;
 });
 

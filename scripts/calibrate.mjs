@@ -34,11 +34,55 @@ const fin = o => ({ n: o.n, w: o.w, said: Math.round(1000 * o.s / o.n) / 1000, d
 // v450: and only once the results span 3+ game days, so one night (whose props all come from the same few games) cannot do it
 const off = o => o && o.d.size >= 3 && ((o.n >= 30 && o.w / o.n < .55) || (o.n >= 20 && o.w / o.n < .45));
 
+// 2.31: DraftKings' price mixed into winners, totals, NHL puck lines and props (log-odds): mixed = (1 - w) * own + w * price.
+// w is fitted (most likely value for the results, 0 to 1 in steps of 0.02) over all winners, all totals and all props, pulled toward
+// 50% with 30 picks' weight, then per sport and bet type (sport, stat and side for props), pulled toward the overall share with 30
+// (props 60) picks' weight, kept 0 to 0.95. own = po (picks) / pc (props), Hitboard's number before the mix; older results only have
+// p, which was that number. The price's chance: mq / q when saved; for older winners and card props, from the one price saved, less
+// DraftKings' usual cut. Totals with no saved price: 50%.
+const lgt = v => { v = Math.max(.02, Math.min(.98, v)); return Math.log(v / (1 - v)); };
+const mix = (p, q, w) => 1 / (1 + Math.exp(-((1 - w) * lgt(p) + w * lgt(q))));
+const impA = a => a == null || !isFinite(a) || Math.abs(a) < 100 ? null : a < 0 ? -a / (-a + 100) : 100 / (a + 100);
+const cutQ = (a, c) => { const i = impA(a); return i == null ? null : Math.min(.97, i / c); };
+const mlPr = x => x.px != null ? x.px : x.cp != null ? x.cp : x.op;
+const qOf = x => x.mq != null ? x.mq : x.t === 'ml' ? cutQ(mlPr(x), 1.045) : x.t === 'tot' ? .5 : null;
+const ownOf = x => x.po != null ? x.po : x.pz != null ? x.pz : x.p;
+const mktG = {};
+const MIXROWS = { ml: [], tot: [], sp: [], prop: [] };
+Object.values(pg.picks || {}).forEach(x => {
+  if (!x || !MIXROWS[x.t] || (x.res !== 'W' && x.res !== 'L') || (x.t === 'sp' && x.lg !== 'nhl')) return;
+  const own = ownOf(x), q = qOf(x); if (own == null || q == null) return;
+  MIXROWS[x.t].push({ k: x.lg + '|' + x.t, own, q, y: x.res === 'W' ? 1 : 0 });
+});
+{
+  const seen = {}, nm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  Object.values(plog.props || {}).forEach(x => { if (!x || x.q == null || x.pc == null || (x.res !== 'W' && x.res !== 'L')) return;
+    seen[x.gid + '|' + nm(x.n) + '|' + x.cat + '|' + x.dir] = 1; MIXROWS.prop.push({ k: x.lg + '|' + x.cat + '|' + x.dir, own: x.pc, q: x.q, y: x.res === 'W' ? 1 : 0 }); });
+  Object.values(rec.bets || {}).forEach(b => { if (!b || b.type !== 'prop' || b.lg === 'nfl' || b.pa || !b.cat || b.p == null || (b.res !== 'W' && b.res !== 'L')) return;
+    const dir = b.over === false ? 'Under' : 'Over'; if (seen[b.gid + '|' + nm(b.name) + '|' + b.cat + '|' + dir]) return;
+    const q = b.q != null ? b.q : cutQ(b.pr, 1.06); if (q == null) return;
+    MIXROWS.prop.push({ k: b.lg + '|' + b.cat + '|' + dir, own: b.own != null ? b.own : b.p, q, y: b.res === 'W' ? 1 : 0 }); });
+  const fitW = L => { let best = 0, bl = -Infinity; for (let i = 0; i <= 50; i++) { const w = i / 50; const v = L.reduce((s, r) => { const m = mix(r.own, r.q, w); return s + Math.log(r.y ? m : 1 - m); }, 0); if (v > bl) { bl = v; best = w; } } return best; };
+  const cl = w => Math.round(1000 * Math.max(0, Math.min(.95, w))) / 1000;
+  const sum = (L, w, fit) => ({ w, n: L.length, fit, hit: Math.round(1000 * L.reduce((s, r) => s + r.y, 0) / L.length) / 1000,
+    brier: [0, w, 1].map(v => Math.round(10000 * L.reduce((s, r) => s + (mix(r.own, r.q, v) - r.y) ** 2, 0) / L.length) / 10000) });
+  Object.keys(MIXROWS).forEach(t => {
+    const L = MIXROWS[t]; if (!L.length) return;
+    const f = fitW(L), w = cl((L.length * f + 30 * .5) / (L.length + 30)); mktG[t] = sum(L, w, f);
+    const by = {}; L.forEach(r => { (by[r.k] = by[r.k] || []).push(r); });
+    const N = t === 'prop' ? 60 : 30;
+    Object.keys(by).sort().forEach(k => { const f2 = fitW(by[k]); mktG[k] = sum(by[k], cl((by[k].length * f2 + N * w) / (by[k].length + N)), f2); });
+  });
+}
+const shareOf = (k, all) => mktG[k] ? mktG[k].w : mktG[all] ? mktG[all].w : .5;
+// a graded pick's chance the way the app would state it now (spreads outside the NHL keep the chance they were saved with)
+const effP = x => { if (x.t === 'sp' && x.lg !== 'nhl') return x.p; const own = ownOf(x), q = qOf(x); return own == null ? x.p : q == null ? own : mix(own, q, shareOf(x.lg + '|' + x.t, x.t)); };
+
 const B = {}, M = {}, P = {}, PM = {}, PS = {};
 Object.values(pg.picks || {}).forEach(x => {
   if (!x || x.p == null || (x.res !== 'W' && x.res !== 'L')) return;
-  const l = letter(x.p); if (!l) return;
-  add(B, l, x); add(M, x.lg + '|' + x.t, x);
+  const p = effP(x), l = letter(p); if (!l) return;
+  add(B, l, x, p); add(M, x.lg + '|' + x.t, x, p);
 });
 const PL = Object.values(plog.props || {}).filter(x => x && x.p != null && (x.res === 'W' || x.res === 'L'));
 const propsFrom = PL.length ? 'all' : 'card';
@@ -57,7 +101,8 @@ if (PL.length) {
     before: { said: Math.round(1000 * PL.reduce((a, x) => a + raw(x), 0) / PL.length) / 1000, w: PL.filter(x => x.res === 'W').length } };
 }
 const adjP = x => { if (!propAdj) return raw(x); const k = propAdj.groups[x.lg + '|' + x.cat + '|' + x.dir] != null ? propAdj.groups[x.lg + '|' + x.cat + '|' + x.dir] : propAdj.all; return .5 + k * (raw(x) - .5); };
-if (PL.length) PL.forEach(x => { const p = adjP(x); const l = letter(p); if (!l) return; add(P, l, x, p); add(PM, x.lg + '|' + x.cat, x, p); add(PS, x.lg + '|' + x.cat + '|' + x.dir, x, p); });
+const effProp = x => { const p = adjP(x); return x.q == null ? p : mix(p, x.q, shareOf(x.lg + '|' + x.cat + '|' + x.dir, 'prop')); };
+if (PL.length) PL.forEach(x => { const p = effProp(x); const l = letter(p); if (!l) return; add(P, l, x, p); add(PM, x.lg + '|' + x.cat, x, p); add(PS, x.lg + '|' + x.cat + '|' + x.dir, x, p); });
 else Object.values(rec.bets || {}).forEach(b => {
   if (!b || b.type !== 'prop' || b.p == null || (b.res !== 'W' && b.res !== 'L')) return;
   const l = letter(b.p); if (l) add(P, l, b);
@@ -119,14 +164,15 @@ const vFin = o => ({ n: o.n, w: o.w, be: Math.round(1000 * o.be / o.n) / 1000, u
 const vOff = o => o && o.days >= 3 && ((o.n >= 30 && o.w / o.n < o.be - .04) || (o.n >= 20 && o.w / o.n < o.be - .08));
 const VM = {}, VP = {};
 Object.values(pg.picks || {}).forEach(x => {
-  if (!x || x.p == null || x.p < .55 || (x.res !== 'W' && x.res !== 'L')) return;
-  const pr = x.t === 'ml' ? (x.cp != null ? x.cp : x.op) : -110;
+  if (!x || x.p == null || (x.res !== 'W' && x.res !== 'L') || effP(x) < .55) return;
+  // 2.31: the real price when saved. NHL puck lines without one are left out (most are +1.5 at about -200, never -110)
+  const pr = x.t === 'ml' ? mlPr(x) : x.px != null ? x.px : x.t === 'sp' && x.lg === 'nhl' ? null : -110;
   if (pr == null || !isFinite(pr)) return;
   vAdd(VM, x.lg + '|' + x.t, x, pr);
 });
 const since = Date.now() - 14 * 864e5;
 Object.values(rec.bets || {}).forEach(b => {
-  if (!b || b.type !== 'prop' || !b.cat || b.pr == null || !isFinite(b.pr) || (b.res !== 'W' && b.res !== 'L') || !(b.st >= since)) return;
+  if (!b || b.type !== 'prop' || !b.cat || b.pa || b.lg === 'nfl' || b.pr == null || !isFinite(b.pr) || (b.res !== 'W' && b.res !== 'L') || !(b.st >= since)) return;
   vAdd(VP, b.lg + '|' + b.cat + '|' + (b.over === false ? 'Under' : 'Over'), b, b.pr);
 });
 const value = { markets: Object.fromEntries(Object.keys(VM).sort().map(k => [k, vFin(VM[k])])), cardProps: Object.fromEntries(Object.keys(VP).sort().map(k => [k, vFin(VP[k])])) };
@@ -199,10 +245,24 @@ const sit229 = {};
     sit229[lg] = o;
   });
 }
+// 2.31: winners by how far Hitboard's own chance was above the price's (10+ points stay off the card)
+const gapA = {};
+Object.values(pg.picks || {}).forEach(x => {
+  if (!x || x.t !== 'ml' || (x.res !== 'W' && x.res !== 'L')) return; const own = ownOf(x), q = qOf(x), pr = mlPr(x); if (own == null || q == null || impA(pr) == null) return;
+  vAdd(gapA, own - q >= .1 ? 'big' : own >= q ? 'small' : 'neg', x, pr); });
+const gap = Object.fromEntries(Object.entries(gapA).map(([k, o]) => [k, vFin(o)]));
+// 2.31: which groups may be in the 70% group. Every graded result that would have qualified (mixed chance 70%+, priced -500 or longer,
+// no 10+ point gap) is counted by sport and bet type (sport, stat and side for props); a group stays out while 20+ of them hit under 65%.
+const S7 = {};
+Object.values(pg.picks || {}).forEach(x => { if (!x || (x.res !== 'W' && x.res !== 'L')) return; const pr = x.t === 'ml' ? mlPr(x) : x.px; const q = qOf(x); if (impA(pr) == null || pr < -500 || q == null || ownOf(x) == null) return;
+  if (effP(x) >= .7 && ownOf(x) - q < .1) vAdd(S7, x.lg + '|' + x.t, x, pr); });
+Object.values(plog.props || {}).forEach(x => { if (!x || x.q == null || impA(x.am) == null || x.am < -500 || (x.res !== 'W' && x.res !== 'L')) return; if (effProp(x) >= .7) vAdd(S7, x.lg + '|' + x.cat + '|' + x.dir, x, x.am); });
+const s70 = { groups: Object.fromEntries(Object.keys(S7).sort().map(k => [k, vFin(S7[k])])), off: Object.keys(S7).filter(k => S7[k].n >= 20 && S7[k].w / S7[k].n < .65) };
 const out = {
   at: new Date().toISOString(),
+  gap, s70,
   sit229,
-  mkt: { sp: mktSp, w0: W0, wmax: WMAX },
+  mkt: { sp: mktSp, w0: W0, wmax: WMAX, g: mktG },
   value,
   rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It is also kept off when it is losing against its prices: 30+ picks hitting 4+ points under what the prices need, or 20+ hitting 8+ points under. It comes back once it recovers.',
   bands: G.filter(g => B[g]).map(g => Object.assign({ g }, fin(B[g]))),
@@ -227,3 +287,4 @@ const out = {
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
   '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }), '| rest and form:', JSON.stringify(sit229), '| DraftKings spread share:', JSON.stringify(Object.fromEntries(Object.entries(mktSp).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))));
+console.log('calibrate: price share', JSON.stringify(Object.fromEntries(Object.entries(mktG).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))), '| gap', JSON.stringify(gap), '| 70% groups', JSON.stringify(s70));

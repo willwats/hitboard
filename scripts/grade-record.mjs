@@ -14,7 +14,10 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/6
 
 let R;
 try { R = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { log('grade: no record file'); process.exit(0); }
-const bets = R.bets || {}, now = Date.now();
+const now = Date.now();
+// 2.31: the 70% group (s70) is graded the same way, as its own list
+const card = R.bets || {}, s70 = R.s70 || {}, bets = Object.assign({}, card);
+Object.keys(s70).forEach(k => { bets['s70:' + k] = s70[k]; });
 
 const norm = s => String(s || '').replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, '&').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[.'’-]/g, '').replace(/\b(jr|sr|ii|iii|iv)\b/g, '').replace(/\s+/g, ' ').trim();
@@ -101,5 +104,6 @@ for (const b of pending) {
   if (res) { b.res = res; b.gr = now; graded++; }
 }
 fs.writeFileSync(FILE, JSON.stringify(Object.assign(R, { graded: new Date().toISOString() })));
-const all = Object.values(bets), done = all.filter(b => b.res === 'W' || b.res === 'L');
+const all = Object.values(card), done = all.filter(b => b.res === 'W' || b.res === 'L');
 log('grade:', graded, 'graded this run ·', done.filter(b => b.res === 'W').length + '-' + done.filter(b => b.res === 'L').length, 'overall ·', all.filter(b => !b.res).length, 'waiting');
+{ const L = Object.values(s70); log('grade: 70% picks', L.filter(b => b.res === 'W').length + '-' + L.filter(b => b.res === 'L').length, '·', L.filter(b => !b.res).length, 'waiting'); }

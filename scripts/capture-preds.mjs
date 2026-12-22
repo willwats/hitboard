@@ -89,14 +89,25 @@ const card = await page.evaluate(async () => {
   if (!cards.length) return null;
   const c = { card: [].concat.apply([], cards.map(x => x.card)), bar: cards[0].bar };
   const now = Date.now(), attr = (pk, k) => { const m = String(pk || '').match(new RegExp('data-' + k + '="([^"]*)"')); return m ? m[1] : null; };
-  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now && x.p != null).map(x => {
+  const toBet = x => {
     const g = x.g, o = { type: x.type, lg: g.lg, gid: g.id, sid: g.sid || null, a: g.a, h: g.h, an: g.an, hn: g.hn, st: g.start,
       pick: x.pick, grade: x.l, p: x.p == null ? null : x.p, pr: x.pr == null ? null : x.pr };
+    // 2.31: Hitboard's own chance before the price is mixed in (own), the price's chance (q), and pa = 1 when the price is an assumed -110
+    { const b = x.type === 'game' ? (x.x || {}) : x; const own = x.type === 'game' ? b.po : b.own, q = x.type === 'game' ? b.mq : b.q;
+      if (own != null) o.own = Math.round(own * 1000) / 1000; if (q != null) o.q = Math.round(q * 1000) / 1000;
+      if (x.type === 'game' ? (b.px == null && b.po != null) : x.npr) o.pa = 1; }
     if (x.type === 'game') { const b = x.x || {}; o.t = b.t; o.side = b.side || null; o.num = b.num == null ? null : b.num; o.over = b.over == null ? null : b.over;
       if (o.t === 'tot' && o.num == null) { const m = String(x.pick).match(/(Over|Under)\s+([\d.]+)/); if (m) { o.over = m[1] === 'Over'; o.num = +m[2]; } } }
     else { o.cat = attr(x.pk, 'cat'); o.name = attr(x.pk, 'n'); o.team = attr(x.pk, 'team');
       const m = String(x.pick).match(/\b(Over|Under)\s+([\d.]+)/); if (m) { o.over = m[1] === 'Over'; o.num = +m[2]; } }
-    return o; }) };
+    return o; };
+  // 2.31: the 70% group, today's games, game lines and props; its own list in record.json (s70), never mixed with the cards' record
+  let s70 = null;
+  try {
+    S.gs = 'all'; S.gd = 'today'; s70 = [];
+    for (const k of ['game', 'prop']) { const r = __hbEval('s70List')(k, 1e6); (r.l || []).forEach(x => { if (x.g && x.g.start > now) s70.push(Object.assign(toBet(x), { pr: x.s70am })); }); }
+  } catch (e) { s70 = null; }
+  return { bar: c.bar && c.bar.l, bets: c.card.filter(x => x && x.g && x.g.start > now && x.p != null).map(toBet), s70 };
 });
 const res = await page.evaluate(() => {
   const S = __hbEval('S'), kind = __hbEval('kind'), one = __hbEval('one295'), dd = __hbEval('ddFor'), lineFor = __hbEval('lineFor');
@@ -145,11 +156,11 @@ try {
     const cp = o => { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } };
     const find = E('find'), now = Date.now(), rnd = (v, d) => v == null || !isFinite(v) ? v : Math.round(v * d) / d;
     // nightly sports: the next 2 days; football: the whole week. Props under 50% are left out (no card or lean uses them)
-    const keep = x => { const g = find(x.gid); if (!g || !(g.start > now)) return false; const hz = (x.lg === 'nfl' || x.lg === 'ncaafb') ? 8 * 864e5 : 2 * 864e5; return g.start - now < hz && x.p >= 0.5; };
+    const keep = x => { const g = find(x.gid); if (!g || !(g.start > now)) return false; const hz = (x.lg === 'nfl' || x.lg === 'ncaafb') ? 8 * 864e5 : 2 * 864e5; return g.start - now < hz && (x.p >= 0.5 || x.pc >= 0.55); };
     const items = L.filter(x => x && x.gid && x.o && x.o.ln && x.o.ln.base === 'dk' && keep(x)).map(x => {
       const o = x.o, r = o.r || {}, ln = o.ln;
       const leg = cp(x.leg); if (leg) { if (leg.pro) leg.pro = leg.pro.slice(0, 1); if (leg.con) leg.con = leg.con.slice(0, 1); if (leg.p != null) leg.p = rnd(leg.p, 1000); }
-      return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn,
+      return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
         o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
              r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt } : null, bo25: r.bo25 != null ? rnd(r.bo25, 1000) : undefined, bo25r: r.bo25r != null ? rnd(r.bo25r, 1000) : undefined } },
         leg };
@@ -169,7 +180,7 @@ let propsLog = null;
 try {
   let prevLog = {};
   if (PREV) { try { prevLog = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'props_log.json'), 'utf8')).props || {}; } catch (e) { log('capture: no previous props log'); } }
-  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55).map(x => ({ lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn,
+  const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55 || x.pc >= 0.55).map(x => ({ am: x.am, q: x.q, pc: x.pc, mw: x.mw, lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn,
     pj: x.o && x.o.r && typeof x.o.r.proj === 'number' ? Math.round(x.o.r.proj * 100) / 100 : null, bo: x.o && x.o.r && x.o.r.bo25 != null ? Math.round(x.o.r.bo25 * 1000) / 1000 : null, bor: x.o && x.o.r && x.o.r.bo25r != null ? Math.round(x.o.r.bo25r * 1000) / 1000 : null }));
   propsLog = await page.evaluate(async ({ prevLog, items }) => {
     const E = __hbEval, find = E('find'), kind = E('kind'), now = Date.now(), L = {};
@@ -182,6 +193,8 @@ try {
       if (L[k] && L[k].res) return;
       if (!L[k]) added++;
       L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, pr: x.pr != null ? x.pr : x.p, l: x.l, st: g.start };
+      // 2.31: DraftKings' real price (am; none for NFL props), the chance it implies (q), Hitboard's chance before the mix (pc), the price's share (mw)
+      ['am', 'q', 'pc', 'mw'].forEach(f => { if (x[f] != null) L[k][f] = x[f]; });
       if (x.pj != null) L[k].pj = x.pj; if (x.bo != null) L[k].bo = x.bo; if (x.bor != null) L[k].bor = x.bor;
     });
     // grade: one box score per finished game
@@ -277,12 +290,17 @@ log('capture: saved', Object.keys(res.picks).length, 'upcoming picks,', Object.k
 
 // the Best bets record: kept forever. Bets for games that have started stay as they were; for games still to come the
 // record holds whatever is on today's card at this run (the last run before a game decides it). Graded by grade-record.mjs.
-let prevRec = {};
-if (PREV) { try { prevRec = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'record.json'), 'utf8')).bets || {}; } catch (e) { log('capture: no previous record file'); } }
+let prevRec = {}, prev70 = {};
+if (PREV) { try { prevRec = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'record.json'), 'utf8')); prev70 = prevRec.s70 || {}; prevRec = prevRec.bets || {}; } catch (e) { prevRec = {}; log('capture: no previous record file'); } }
 const bets = {};
 Object.keys(prevRec).forEach(k => { const b = prevRec[k]; if (b && (b.st <= now || b.res)) bets[k] = b; else if (b && !card) bets[k] = b; });
 if (card) card.bets.forEach(b => { const k = b.gid + '|' + b.pick; const old = prevRec[k]; bets[k] = Object.assign({ k, first: old && old.first || now }, b, { last: now, res: null }); });
-fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ at: new Date().toISOString(), bar: card && card.bar || null, bets }));
+// 2.31: the 70% group's record, kept the same way under s70
+const s70 = {}, got70 = card && card.s70;
+Object.keys(prev70).forEach(k => { const b = prev70[k]; if (b && (b.st <= now || b.res || !got70)) s70[k] = b; });
+if (got70) got70.forEach(b => { const k = b.gid + '|' + b.pick; const old = prev70[k]; s70[k] = Object.assign({ k, first: old && old.first || now }, b, { last: now, res: null }); });
+fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ at: new Date().toISOString(), bar: card && card.bar || null, bets, s70 }));
+log('capture: 70% picks', got70 ? got70.length + ' upcoming (' + got70.filter(b => b.type === 'prop').length + ' props)' : 'not read', '·', Object.keys(s70).length, 'in their record');
 log('capture: Best bets card', card ? card.bets.length + ' upcoming bets (bar ' + card.bar + ')' : 'not read', '·', Object.keys(bets).length, 'bets in the record');
 
 // every sport's pre-game scores: kept 120 days; a game's last capture before it starts is the one that counts

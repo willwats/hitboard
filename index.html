@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.30, Dec 22';
+var BUILD='2.31, Dec 22';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2674,7 +2674,7 @@ function trackPicks(){
       var b=null;try{b=picksFor(g)}catch(e9){b=null}if(!b)return;
       b.forEach(function(x){
         if(!x.t)return;var k=g.id+'|'+x.t;if(have[k])return;
-        S.log.push({k:k,gid:g.id,lg:lg,t:x.t,side:x.side||null,over:x.over==null?null:x.over,num:x.num==null?null:x.num,p:x.p,kc:x.kc==null?1:x.kc,p0:x.p0==null?x.p:x.p0,pz:x.pz==null?null:x.pz,mw:x.mw==null?null:x.mw,rm:x.rm==null?null:x.rm,rt:x.rt==null?null:x.rt,pick:x.pick,game:g.a+' @ '+g.h,a:g.a,h:g.h,at:now,st:g.start,pmH:x.pmH==null?null:x.pmH,mkH:x.mkH==null?null:x.mkH,src:x.src||null,res:null});changed=true;
+        S.log.push({k:k,gid:g.id,lg:lg,t:x.t,side:x.side||null,over:x.over==null?null:x.over,num:x.num==null?null:x.num,p:x.p,kc:x.kc==null?1:x.kc,p0:x.p0==null?x.p:x.p0,pz:x.pz==null?null:x.pz,mw:x.mw==null?null:x.mw,po:x.po==null?null:x.po,mq:x.mq==null?null:x.mq,px:x.px==null?null:x.px,rm:x.rm==null?null:x.rm,rt:x.rt==null?null:x.rt,pick:x.pick,game:g.a+' @ '+g.h,a:g.a,h:g.h,at:now,st:g.start,pmH:x.pmH==null?null:x.pmH,mkH:x.mkH==null?null:x.mkH,src:x.src||null,res:null});changed=true;
       });
     }
     if(kind(g)==='final'&&g.sa!=null){
@@ -21322,6 +21322,7 @@ function vBest328__base(){
   h+='<p class="src" style="margin:10px 0 0">'+(only==='parl'?'To build your own, tap + Add on any bets in All bets':'For ready-made 3-leg parlays, tap Parlays above. To build your own, tap + Add on any bets')+'; the slip sends them all to DraftKings at once.</p>';
   h+='<details style="margin-top:14px"><summary class="src" style="cursor:pointer">How Hitboard picks these</summary><ul class="pts" style="margin:6px 0 0">'+
     '<li>Game lines: Hitboard predicts the score on its own (the matchup, who is playing, weather, what it has learned this season), never from the betting line. The grade is how far that score is from DraftKings’ line, adjusted for the price.</li>'+
+    '<li>The chance shown on a winner, total, puck line or prop mixes Hitboard’s own number with the one DraftKings’ price implies. How much each counts is learned from results. The predicted score never uses the price.</li>'+
     '<li>Props: each player is simulated 10,000 times against tonight’s defense and lineups. A prop is listed only when DraftKings has posted the line, with at most one per player and two per game.</li>'+
     '<li>Grades run A+ to F. The card is the best few bets at or above the bar, one per game. Leans are close calls or bets that failed a check, with the reason shown. Anything below C+ is a pass. “Needs” is the win rate the price requires to break even.</li>'+
     '<li>No bet is guaranteed. Edges against the line are usually smaller than they look.</li></ul></details>';
@@ -27039,7 +27040,7 @@ setInterval(function(){try{stamp229()}catch(e){}},5*60*1000);
    w is fitted per sport by the GitHub job on every graded spread pick (calibration.json mkt.sp[lg].w, 0 to 0.9, pulled toward
    50% with 30 picks' weight). Until the file has it, 50%. The chance before the blend is kept on the pick (pz) and logged, so
    the fit always starts from Hitboard's own number. Replaces the phone's own spread correction (calK270 'sp'), so the two never
-   stack. Moneylines and totals are unchanged. */
+   stack. Moneylines and totals: see 2.31. */
 function mktW228(lg){
   var C=CAL444.o,M=C&&C.mkt,o=M&&M.sp&&M.sp[lg];
   if(o&&isFinite(o.w))return {w:Math.max(0,Math.min(.9,o.w)),n:o.n||0};
@@ -28232,6 +28233,201 @@ function injWarn217(o){
       return i>=0?h.slice(0,i)+blk+h.slice(i):h.replace(/<\/div>\s*$/,blk+'</div>');
     }catch(e){return h}
   };
+})();
+
+/* 2.31 (user: "Yes, lets build all 5 and then we can monitor from that", after the Dec 22 hit-rate review,
+   claude/hitboard-hit-rate-review-dec-22.md): DraftKings' price goes into the chances, and a 70% group with its own record.
+   The predicted score still uses no betting number; only the chance shown for a bet does.
+   1. Price saved with every pick and prop (px / am), with the chance it implies once DraftKings' cut is taken out (mq / q).
+      ESPN sends no price for NFL props; those are marked as having none and stay on Hitboard's own number.
+   2. Winners, totals, NHL puck lines and props: chance = a mix of Hitboard's own chance and the price's chance (in log-odds). The
+      price's share is learned from graded results by the GitHub job (calibration.json mkt.g, by sport and bet type, or sport, stat
+      and side), and starts at 50%. Football and basketball spreads keep the 2.28 mix. Hitboard's own number is kept (po / pc), so
+      the fit always starts from it. The phone's own correction (calK270) is off for these, so the two never stack.
+   3. A game bet where Hitboard's own chance is 10+ points above the price's stays off the card, and so does a winner pick with no
+      price posted yet (it used to be shown and recorded at an assumed -110).
+   4. "70% picks": bets with a mixed chance of 70% or more, on Best bets (game lines) and Props (props), with their own record. */
+var HOLD231=.10,S70P=.70,S70CAP=-500;
+function am231(a){if(a==null||a==='')return null;a=+a;return isFinite(a)&&Math.abs(a)>=100?a:null}
+function q231(a,b){a=am231(a);b=am231(b);if(a==null)return null;var i=be227(a);if(b!=null){var s=i+be227(b);if(s>.98&&s<1.25)return i/s}return Math.min(.97,i/1.045)}
+function mix231(p,q,w){var lo=function(v){v=Math.max(.02,Math.min(.98,v));return Math.log(v/(1-v))};var z=(1-w)*lo(p)+w*lo(q);return 1/(1+Math.exp(-z))}
+function wt231(key,all){
+  var C=CAL444.o,M=C&&C.mkt&&C.mkt.g,o=M&&M[key];if(o&&isFinite(o.w))return {w:Math.max(0,Math.min(.95,o.w)),n:o.n||0};
+  o=M&&M[all];return {w:o&&isFinite(o.w)?Math.max(0,Math.min(.95,o.w)):.5,n:0};
+}
+function gpx231(g,x){
+  var d=(g&&g.dk)||{},px=d.px||{},ml=d.ml||{},a=null,b=null;
+  if(x.t==='ml'){a=x.side==='h'?ml.h:ml.a;b=x.side==='h'?ml.a:ml.h}
+  else if(x.t==='sp'){a=x.side==='h'?px.sh:px.sa;b=x.side==='h'?px.sa:px.sh}
+  else if(x.t==='tot'){a=x.over?px.to:px.tu;b=x.over?px.tu:px.to}
+  return {am:am231(a),q:q231(a,b)};
+}
+function pc231(v){return Math.round(v*100)+'%'}
+(function(){
+  var k0=calK270;calK270=function(lg,t){if(t==='ml'||t==='tot')return 1;return k0.apply(this,arguments)};
+  var p0=picksFor;
+  picksFor=function(g){
+    var b=p0.apply(this,arguments);
+    try{(b||[]).forEach(function(x){
+      if(!x||!/^(ml|sp|tot)$/.test(x.t)||x.p==null||!isFinite(x.p))return;
+      if(x.t==='sp'&&x.pz==null)return;
+      if(x.po==null)x.po=x.t==='sp'?x.pz:x.p;
+      var P=gpx231(g,x);x.px=P.am;x.mq=P.q==null?null:Math.round(P.q*1000)/1000;
+      if(x.t==='sp'&&g.lg!=='nhl')return;
+      if(P.q==null){if(x.t!=='sp')x.p=x.po;return}
+      var W=wt231(g.lg+'|'+x.t,x.t),p=Math.round(1000*mix231(x.po,P.q,W.w))/1000,nm='';
+      x.p=p;x.mw=W.w;
+      try{nm=lgName(g.lg)}catch(e){nm=String(g.lg).toUpperCase()}
+      var t='DraftKings\u2019 price counts for '+pc231(W.w)+' of this chance ('+(W.n?'learned from '+W.n+' graded '+nm+' '+(MKT444[x.t]||'')+' picks':'a starting share until results build up')+'): Hitboard\u2019s own '+pc231(x.po)+' and the price\u2019s '+pc231(P.q)+' make '+pc231(p)+'.';
+      x.why=String(x.why||'').replace(/ ?DraftKings\u2019 line counts for [^]*?to cover becomes \d+%\./,'').replace(/ ?DraftKings\u2019 price counts for [^]*? make \d+%\./,'');
+      x.why=(x.why?x.why+' ':'')+t;x.mwhy=t;
+    })}catch(e){}
+    return b;
+  };
+  /* props */
+  var pb=propBets293;
+  propBets293=function(){
+    var L=pb.apply(this,arguments);
+    try{
+      (L||[]).forEach(function(x){
+        if(!x||x.p==null||!x.o||!x.o.ln||x.o.ln.base!=='dk')return;
+        var ln=x.o.ln,ov=x.dir==='Over',a=am231(ov?ln.o:ln.u),b=am231(ov?ln.u:ln.o),own=x.pr!=null?padj450(x.lg,x.cat,x.dir,x.pr):(x.pc!=null?x.pc:x.p);
+        x.pc=own;x.am=a;x.q=q231(a,b);
+        var p=own;
+        if(x.q!=null){var W=wt231(x.lg+'|'+x.cat+'|'+x.dir,'prop');x.mw=W.w;p=mix231(own,x.q,W.w)}
+        x.p=p;x.l=byP432(p);if(a!=null)x.edge429=p-be227(a);
+        if(x.leg){x.leg.p=p;x.leg.mk='Grade '+x.l}
+      });
+      if(L&&L.sort)L.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
+    }catch(e){}
+    return L;
+  };
+  /* a changed share rebuilds the game's breakdown */
+  var s0=gSig319;gSig319=function(g){var k=s0(g);try{k+='|m31:'+['ml','sp','tot'].map(function(t){return Math.round(wt231(g.lg+'|'+t,t).w*100)}).join(',')}catch(e){}return k};
+  /* the prop's card item keeps whether its price is real (NFL props have none; the card then assumes -110) */
+  var bp=bbProp328;bbProp328=function(x){var it=bp.apply(this,arguments);try{if(it&&x){it.px=it.px||x;it.am=x.am==null?null:x.am;it.q=x.q==null?null:x.q;it.own=x.pc;if(x.am==null)it.npr=1}}catch(e){}return it};
+})();
+/* 3. big disagreements with the price */
+function hold231(x){
+  try{
+    if(!x||x.type==='prop')return '';
+    var o=x.x||(x.b&&x.b.x);if(!o||o.po==null)return '';
+    if(o.t==='ml'&&o.px==null)return 'the price is not posted yet, so this winner pick can\u2019t be checked against it';
+    if(o.mq==null||o.po-o.mq<HOLD231)return '';
+    return 'Hitboard\u2019s own '+pc231(o.po)+' is '+Math.round((o.po-o.mq)*100)+' points above the '+pc231(o.mq)+' DraftKings\u2019 price implies, a gap that has usually been Hitboard\u2019s miss';
+  }catch(e){return ''}
+}
+(function(){
+  var c0=calOff444;calOff444=function(x){return hold231(x)||c0.apply(this,arguments)};
+})();
+/* 4. the 70% group. type: 'game' or 'prop'. Returns {l: items, pend: games still being worked out} */
+function s70Off(k){var C=CAL444.o,O=C&&C.s70&&C.s70.off;return !!O&&O.indexOf(k)>=0}
+function s70List(type,budget){
+  var out=[],pend=0,now=Date.now(),T=gdTest();
+  var ok=function(it){
+    if(!it||it.p==null||it.p<S70P)return false;
+    if(it.s70am==null||it.s70am<S70CAP)return false;
+    if(hold231(it))return false;
+    try{if(agree377(it))return false}catch(e){}
+    return true;
+  };
+  if(type==='game'){
+    LG.forEach(function(l){if(S.gs&&S.gs!=='all'&&S.gs!==l[0])return;(S.feed[l[0]]||[]).forEach(function(g){
+      if(kind(g)!=='up'||!(g.start>now)||!T.ok(g)||g.start>now+7*864e5)return;
+      var d=ddCached(g);if(d===undefined){if(budget>0){budget--;try{d=ddFor(g)}catch(e){d=null}}else{pend++;return}}
+      if(!d||!d.mk)return;
+      var best=null;d.mk.forEach(function(b){
+        if(!b||!b.x||b.p==null||b.x.po==null||b.p<S70P||s70Off(g.lg+'|'+b.t))return;
+        var it=null;try{it=bbGame328(g,d,b)}catch(e){}if(!it)return;it.s70am=b.x.px;it.l=byP432(it.p);
+        if(ok(it)&&(!best||it.p>best.p))best=it;
+      });
+      if(best)out.push(best);
+    })});
+  }else{
+    var o=BP429.all,P=[],used={};BP429.all=1;try{P=propBets293(T)||[]}catch(e){}finally{BP429.all=o}
+    P.slice().sort(function(a,b){return b.p-a.p}).forEach(function(x){
+      if(!x||x.p<S70P||x.q==null||!x.g||!T.ok(x.g)||kind(x.g)!=='up'||!(x.g.start>now)||(x.pn&&used[x.pn])||s70Off(x.lg+'|'+x.cat+'|'+x.dir))return;
+      var it=null;try{it=bbProp328(x)}catch(e){}if(!it)return;it.s70am=x.am;
+      if(!ok(it))return;if(x.pn)used[x.pn]=1;out.push(it);
+    });
+  }
+  out.sort(function(a,b){return b.p-a.p||a.g.start-b.g.start});
+  return {l:out,pend:pend};
+}
+function s70Bets(){var o=REC408.o&&REC408.o.s70;return o?Object.keys(o).map(function(k){return o[k]}).filter(Boolean).sort(function(a,b){return b.st-a.st}):null}
+function s70Sum(L){
+  var D=L.filter(function(b){return b.res==='W'||b.res==='L'}),w=0,be=0,u=0;
+  D.forEach(function(b){if(b.res==='W')w++;be+=be227(b.pr)||0;u+=rec408Units(b)});
+  return {n:D.length,w:w,l:D.length-w,hit:D.length?w/D.length:null,be:D.length?be/D.length:null,u:u,wait:L.filter(function(b){return !b.res}).length};
+}
+function s70Line(type){
+  var L=s70Bets();if(!L)return '';var s=s70Sum(L.filter(function(b){return (b.type==='prop')===(type==='prop')}));
+  if(!s.n)return '<div class="src" style="margin:0 0 8px">Record: tracking started Dec 22; results show here once games finish'+(s.wait?' ('+s.wait+' waiting)':'')+'.</div>';
+  return '<div class="src" style="margin:0 0 8px">Record: <b>'+s.w+'-'+s.l+'</b> ('+pc231(s.hit)+'). Their prices need '+pc231(s.be)+' to break even.'+(s.n<100?' Too few to judge before about 100.':'')+'</div>';
+}
+function s70Body(type){
+  RC293={};_simWait293=false;
+  var R=s70List(type,8),sel=gdTest().sel,k=S.tab==='props'?'pgs':'gs';
+  var h=gsChips().replace(/data-k="gs"/g,'data-k="'+k+'"')+'<div class="chips" role="group" aria-label="Day">'+[['today','Today'],['tomorrow','Tomorrow'],['week','This week']].map(function(m){return '<button class="chip" data-act="set" data-k="gd" data-v="'+m[0]+'" aria-pressed="'+(sel===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>';
+  h+='<h3 style="margin:8px 0 4px">70% picks <span class="src" style="font-weight:400">('+R.l.length+')</span></h3>'+
+    '<p class="src" style="margin:0 0 8px">Bets with a 70% or better chance once DraftKings\u2019 price is counted in. Safer picks pay less, so each shows how often it has to win to break even.</p>'+s70Line(type);
+  /* the card's own "kept off" notes don't apply to this list */
+  var nc=NC377;NC377={};
+  if(R.l.length)h+=R.l.slice(0,20).map(function(it){
+    var c='';try{c=bbCard328(it)}catch(e){}
+    return c+'<p class="src" style="margin:-4px 4px 14px">Price '+pfmt227(it.s70am)+': has to win '+pc231(be227(it.s70am))+' of the time to break even.</p>'}).join('');
+  NC377=nc;
+  if(!R.l.length&&!R.pend&&!_simWait293)h+='<div class="card empty">No '+(type==='prop'?'props':'game lines')+' reach 70% for this day. That is normal; the list stays empty when nothing qualifies.</div>';
+  if(R.pend||_simWait293)h+='<p class="src" style="margin:4px 0 8px">Checking '+(R.pend?R.pend+' more game'+(R.pend>1?'s':''):'more props')+'\u2026</p>';
+  if(type==='prop')h+='<p class="src" style="margin:8px 0 0">NFL props are left out: DraftKings\u2019 prices for them don\u2019t reach the app.</p>';
+  retry293(S.tab,R.pend);
+  return h+'<div style="margin:12px 0"><button class="btn" data-act="refresh">Refresh scores</button></div>'+foot();
+}
+(function(){
+  var sw=function(k,on,L){return '<div class="chips" role="group" aria-label="View">'+L.map(function(x){return '<button class="chip" data-act="set" data-k="'+k+'" data-v="'+x[0]+'" aria-pressed="'+(on===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'};
+  var add=function(h,k){return String(h).replace('<button class="chip" data-act="set" data-k="'+k+'" data-v="parl"','<button class="chip" data-act="set" data-k="'+k+'" data-v="s70" aria-pressed="false">70% picks</button><button class="chip" data-act="set" data-k="'+k+'" data-v="parl"')};
+  var b0=vBest328;
+  vBest328=function(){
+    if(PV425.inner||S.tab!=='best')return b0.apply(this,arguments);
+    if(S.bb426!=='s70')return add(b0.apply(this,arguments),'bb426');
+    return '<h2>Best bets</h2>'+sw('bb426','s70',[['card','Picks'],['s70','70% picks'],['parl','Parlays']])+s70Body('game');
+  };
+  var v0=vBoard;
+  vBoard=function(){
+    if(S.pv425!=='s70')return add(v0.apply(this,arguments),'pv425');
+    var g0=S.gs;S.gs=S.pgs||'all';
+    try{return '<h2>Props</h2>'+sw('pv425','s70',[['best','Best props'],['s70','70% picks'],['parl','Parlays']])+s70Body('prop')}finally{S.gs=g0}
+  };
+  /* the record: 70% picks by type, sport and price */
+  var r0=rec430Body;
+  rec430Body=function(lg){
+    var h=r0.apply(this,arguments);
+    try{
+      var L=s70Bets();if(!L)return h;if(lg&&lg!=='all')L=L.filter(function(b){return b.lg===lg});
+      var row=function(n,A){var s=s70Sum(A);return s.n?'<tr><td>'+n+'</td><td>'+s.w+'-'+s.l+'</td><td><b>'+pc231(s.hit)+'</b></td><td>'+pc231(s.be)+'</td><td>'+rec408U(s.u)+'</td></tr>':''};
+      var A=s70Sum(L),t='<h3>70% picks</h3>';
+      if(!A.n)t+='<p class="src" style="margin:0 0 10px">Tracking started Dec 22. '+(A.wait?A.wait+' waiting on results.':'Results show here once games finish.')+'</p>';
+      else t+='<p class="src" style="margin:0 0 6px">Bets given a 70% or better chance. \u201cNeeds\u201d is how often their prices have to win to break even.'+(A.n<100?' Too few to judge before about 100.':'')+'</p><div class="tblwrap"><table><thead><tr><th></th><th>W-L</th><th>Hit</th><th>Needs</th><th>Units</th></tr></thead><tbody>'+
+        row('All',L)+row('Game lines',L.filter(function(b){return b.type!=='prop'}))+row('Props',L.filter(function(b){return b.type==='prop'}))+
+        (!lg||lg==='all'?['nfl','ncaafb','nba','ncaamb','nhl'].map(function(x){return row(esc(lgName(x)),L.filter(function(b){return b.lg===x}))}).join(''):'')+
+        row('Priced \u2212300 or longer',L.filter(function(b){return b.pr>=-300}))+row('Priced \u2212301 to \u2212500',L.filter(function(b){return b.pr<-300}))+'</tbody></table></div>';
+      var i=h.indexOf('<h3>');return i>=0?h.slice(0,i)+t+h.slice(i):h+t;
+    }catch(e){return h}
+  };
+  /* the check panel: how much the price counts, and how big disagreements have done */
+  var c0=window.cal444Html;
+  window.cal444Html=function(){
+    var h=c0.apply(this,arguments);
+    try{
+      var C=CAL444.o,M=C&&C.mkt&&C.mkt.g;if(!M)return h;var t='';
+      var ks=Object.keys(M).filter(function(k){return k.indexOf('|')>0&&M[k].n>=5}).sort(function(a,b){return M[b].n-M[a].n});
+      if(ks.length)t+='<h3 style="margin:14px 0 4px;font-size:14px">Winners, totals and props mixed with DraftKings\u2019 price</h3><p class="src" style="margin:0 0 6px">How much of each chance comes from the price, learned from results. The rest is Hitboard\u2019s own number.</p><div class="tblwrap"><table><thead><tr><th></th><th>Price</th><th>Picks</th><th>Hit</th></tr></thead><tbody>'+ks.map(function(k){var o=M[k],nm=/\|(ml|sp|tot)$/.test(k)?mktName444(k):pmName445(k);return '<tr><td>'+esc(nm)+'</td><td><b>'+pc231(o.w)+'</b></td><td>'+o.n+'</td><td>'+(o.hit!=null?pc231(o.hit):'\u2014')+'</td></tr>'}).join('')+'</tbody></table></div>';
+      var G=C.gap;if(G&&(G.big&&G.big.n||G.small&&G.small.n))t+='<h3 style="margin:14px 0 4px;font-size:14px">When Hitboard disagrees with the price</h3><p class="src" style="margin:0 0 6px">Winner picks by how far Hitboard\u2019s own chance was above the price\u2019s. Gaps of 10+ points stay off the card.</p><div class="tblwrap"><table><thead><tr><th>Gap</th><th>W-L</th><th>Hit</th><th>Needs</th></tr></thead><tbody>'+[['big','10+ points'],['small','Under 10 points'],['neg','Price higher']].map(function(q){var o=G[q[0]];return o&&o.n?'<tr><td>'+q[1]+'</td><td>'+o.w+'-'+(o.n-o.w)+'</td><td><b>'+pc231(o.w/o.n)+'</b></td><td>'+pc231(o.be)+'</td></tr>':''}).join('')+'</tbody></table></div>';
+      var i=h.lastIndexOf('<p class="src" style="margin:8px 0 0">');return i>=0?h.slice(0,i)+t+h.slice(i):h+t;
+    }catch(e){return h}
+  };
+  /* a held-back bet is not a result; say so plainly in Leans */
+  var k0=pick377;pick377=function(){var r=k0.apply(this,arguments);try{Object.keys(NC377).forEach(function(k){if(/^kept off by results: Hitboard\u2019s own /.test(NC377[k]))NC377[k]=NC377[k].replace('kept off by results: ','kept off: ')})}catch(e){}return r};
 })();
 
 })();
