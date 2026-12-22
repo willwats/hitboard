@@ -30,7 +30,7 @@ const graded = {}; (prevC.games || []).forEach(g => { if (g && g.gid && now - g.
 const pred = {};
 const pa = rd(path.join(OUT, 'pred_all.json'));
 // the score before any self-correction, so the corrections keep measuring the model itself
-if (pa && pa.games) Object.keys(pa.games).forEach(k => { const x = pa.games[k]; if (x && isFinite(x.pa) && isFinite(x.ph)) pred[k] = { gid: k, lg: x.lg, sid: x.sid, a: x.a, h: x.h, pa: x.pa - (x.sca || 0), ph: x.ph - (x.sch || 0), st: x.st }; });
+if (pa && pa.games) Object.keys(pa.games).forEach(k => { const x = pa.games[k]; if (x && isFinite(x.pa) && isFinite(x.ph)) pred[k] = { gid: k, lg: x.lg, sid: x.sid, a: x.a, h: x.h, pa: x.pa - (x.sca || 0) - (x.sxa || 0), ph: x.ph - (x.sch || 0) - (x.sxh || 0), st: x.st }; });
 const pl = rd(path.join(OUT, 'picks_log.json'));
 if (pl && pl.picks) Object.keys(pl.picks).forEach(k => {
   const x = pl.picks[k], m = x && (x.fm != null ? x.fm : x.rm); if (!x || !x.gid || pred[x.gid] || x.rt == null || m == null || !isFinite(x.rt) || !isFinite(m)) return;

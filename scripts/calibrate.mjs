@@ -159,8 +159,49 @@ const mktSp = {};
       brier: { own: brier(0), blend: brier(w) } };
   });
 }
+// 2.29: rest and recent form in the score, sized from results. For every final with a forecast Hitboard saved
+// (corrections.json games: pa/ph are the score before the self-correction and before these two adjustments), and each
+// team's games before it (season_results.json):
+//   hot  = the team's average margin over its last 5 games minus its season average (6+ games needed)
+//   b2b  = 1 when the team also played the day before (NBA and NHL; a game 3 to 38 hours before)
+// The home margin's miss (final minus forecast) is fitted on xf = -(hotH - hotA) (hot runs cooling off) and, NBA and NHL,
+// xr = b2bA - b2bH (tired team), least squares through zero. Each size is pulled toward its start with a fixed weight:
+//   form: start 0 (no change), weight of 100 games, kept 0 to 0.5 (share of the hot run taken back)
+//   rest: start NBA 1.5 points, NHL 0.2 goals, weight of 40 back-to-back games, kept 0 to 4 (NBA), 0 to 0.6 (NHL)
+const SIT = { formK0: 0, formN0: 100, formMax: .5, rest0: { nba: 1.5, nhl: .2 }, restN0: 40, restMax: { nba: 4, nhl: .6 } };
+const sit229 = {};
+{
+  const C = pick(path.join(OUT, 'corrections.json'), PREV && path.join(PREV, 'corrections.json')) || {};
+  const SR = pick(path.join(OUT, 'season_results.json'), PREV && path.join(PREV, 'season_results.json')) || {};
+  const H = {};
+  Object.values(SR.g || {}).forEach(g => { if (!g || g.sa == null || g.sh == null || !g.st) return; const m = g.sh - g.sa;
+    (H[g.lg + '|' + g.h] = H[g.lg + '|' + g.h] || []).push([g.st, m]); (H[g.lg + '|' + g.a] = H[g.lg + '|' + g.a] || []).push([g.st, -m]); });
+  Object.values(H).forEach(L => L.sort((x, y) => x[0] - y[0]));
+  const info = (lg, t, st) => { const L = (H[lg + '|' + t] || []).filter(x => x[0] < st - 3 * 36e5); if (L.length < 6) return null;
+    const avg = A => A.reduce((s, x) => s + x[1], 0) / A.length, last = L[L.length - 1][0];
+    return { hot: avg(L.slice(-5)) - avg(L), b2b: st - last <= 38 * 36e5 ? 1 : 0 }; };
+  const by = {};
+  (C.games || []).forEach(g => {
+    if (!g || !g.lg || !isFinite(g.pa) || !isFinite(g.ph) || g.sa == null || g.sh == null) return;
+    const A = info(g.lg, g.a, g.st), Hh = info(g.lg, g.h, g.st); if (!A || !Hh) return;
+    (by[g.lg] = by[g.lg] || []).push({ r: (g.sh - g.sa) - (g.ph - g.pa), xf: -(Hh.hot - A.hot), xr: (g.lg === 'nba' || g.lg === 'nhl') ? A.b2b - Hh.b2b : 0 });
+  });
+  Object.keys(by).sort().forEach(lg => {
+    const L = by[lg], rest = !!SIT.rest0[lg];
+    let a = 0, b = 0, c = 0, d = 0, e = 0; L.forEach(o => { a += o.xf * o.xf; b += o.xf * o.xr; c += o.xr * o.xr; d += o.xf * o.r; e += o.xr * o.r; });
+    let kf, kr = null;
+    if (rest && c > 0) { const det = a * c - b * b; kf = det ? (d * c - e * b) / det : d / a; kr = det ? (a * e - b * d) / det : e / c; } else kf = a > 0 ? d / a : 0;
+    const n = L.length, nr = L.filter(o => o.xr !== 0).length;
+    const f = Math.max(0, Math.min(SIT.formMax, (n * kf + SIT.formN0 * SIT.formK0) / (n + SIT.formN0)));
+    const o = { form: Math.round(1000 * f) / 1000, formFit: Math.round(1000 * kf) / 1000, n };
+    if (rest) { const k0 = SIT.rest0[lg], r = Math.max(0, Math.min(SIT.restMax[lg], (nr * (kr == null ? k0 : kr) + SIT.restN0 * k0) / (nr + SIT.restN0)));
+      Object.assign(o, { rest: Math.round(100 * r) / 100, restFit: kr == null ? null : Math.round(100 * kr) / 100, nRest: nr }); }
+    sit229[lg] = o;
+  });
+}
 const out = {
   at: new Date().toISOString(),
+  sit229,
   mkt: { sp: mktSp, w0: W0, wmax: WMAX },
   value,
   rule: 'A group is kept off the card once its results span 3+ game days and it has 30+ graded picks hitting under 55%, or 20+ hitting under 45%. It is also kept off when it is losing against its prices: 30+ picks hitting 4+ points under what the prices need, or 20+ hitting 8+ points under. It comes back once it recovers.',
@@ -185,4 +226,4 @@ const out = {
 };
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
-  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }), '| DraftKings spread share:', JSON.stringify(Object.fromEntries(Object.entries(mktSp).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))));
+  '| prop k ' + (propAdj ? propAdj.all : '-') + ' | props (' + propsFrom + '):', out.props.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '), '| off the card:', JSON.stringify(out.off), '| T-Rank share', JSON.stringify(trank), '| NBA blowout', JSON.stringify(bo), '| against the price:', JSON.stringify({ markets: out.off.valueMarkets, props: out.off.valueProps }), '| rest and form:', JSON.stringify(sit229), '| DraftKings spread share:', JSON.stringify(Object.fromEntries(Object.entries(mktSp).map(([k, o]) => [k, o.w + ' (' + o.n + ')']))));

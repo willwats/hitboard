@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.28, Dec 21';
+var BUILD='2.29, Dec 21';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -19410,9 +19410,11 @@ function hblPredict(g){
     var tr25=null;if(lg==='ncaamb'){try{var R25=tr25Pred(g);if(R25){var W25=tr25W(),bM=b0h-b0a,bT=b0h+b0a,nM=(1-W25.m)*bM+W25.m*R25.M,nT=(1-W25.t)*bT+W25.t*R25.T;
       tr25={a:R25.a,h:R25.h,M:R25.M,T:R25.T,wm:W25.m,wt:W25.t,bM:bM,bT:bT,rka:R25.A.rk,rkh:R25.H.rk};b0h=(nT+nM)/2;b0a=(nT-nM)/2}}catch(e){tr25=null}}
     var st=null;try{st=statAdj295(g,b0a,b0h)}catch(e){}
-    var pa=st?st.sa:b0a,ph=st?st.sh:b0h,lo=lg==='nhl'?.5:0;pa=Math.max(lo,pa);ph=Math.max(lo,ph);
+    var pa=st?st.sa:b0a,ph=st?st.sh:b0h,lo=lg==='nhl'?.5:0;
+    var sx229=null;if(lg==='ncaamb'){try{sx229=sit229(g);if(sx229){pa+=sx229.a;ph+=sx229.h}}catch(e){sx229=null}}
+    pa=Math.max(lo,pa);ph=Math.max(lo,ph);
     var mg=ph-pa,tot=ph+pa,ln=null;try{ln=lineFor(g)}catch(e){}
-    var o={a:pa,h:ph,base:{a:b0a,h:b0h},mg:mg,tot:tot,sdM:M.sdM,sdT:M.sdT,wind:wind,wt:wt,M:M,ia:ha,ih:hh,notes:st?st.notes:[],tr25:tr25};
+    var o={a:pa,h:ph,base:{a:b0a,h:b0h},mg:mg,tot:tot,sdM:M.sdM,sdT:M.sdT,wind:wind,wt:wt,M:M,ia:ha,ih:hh,notes:st?st.notes:[],tr25:tr25,sx:sx229};
     o.winH=Phi(mg/M.sdM);o.winA=1-o.winH;
     var cal=null;try{cal=hblCal(lg)}catch(e){}o.cal=cal;
     if(ln&&ln.pts!=null){var hl=ln.fav==='h'?-ln.pts:ln.pts;o.hl=hl;o.covH0=Phi((mg+hl)/M.sdM);o.covH=cal?.5+cal.sp.k*(o.covH0-.5):o.covH0;o.covA=1-o.covH}
@@ -19889,6 +19891,42 @@ function mxPump(){
 }
 setTimeout(function(){try{mxGrade();mxQueue();mxPump()}catch(e){}},6000);
 setInterval(function(){try{mxGrade();mxQueue();mxPump()}catch(e){}},90000);
+/* 2.29 (user: "Do all 3", after the Dec 21 spread review: hot runs cooled off in all five sports, and NHL teams on back-to-backs
+   did 1.5 goals worse than forecast). Two adjustments to the predicted score, each sized from results by the GitHub job
+   (calibration.json sit229; until it has a size, form 0 and rest NBA 1.5 points, NHL 0.2 goals):
+   - form: hot = a team's average margin over its last 5 games minus its season average (6+ games); the home margin moves by
+     -k x (hot home - hot away), so a share k of a hot or cold run is taken back toward the season level.
+   - rest (NBA, NHL): a team that also played the day before (back-to-back) loses r points (goals) of margin.
+   Capped (NBA and college basketball 4 points, football 3, NHL 0.6 goals). College basketball takes it in hblPredict; the
+   other sports in feedCalc, next to the self-correction. sit229Info is also logged with every pick (2.29 item 3). */
+var SIT229={k0:{form:0,rest:{nba:1.5,nhl:.2}},cap:{nba:4,ncaamb:4,nfl:3,ncaafb:3,nhl:.6}};
+function sit229K(lg){
+  var c=null;try{c=CAL444.o&&CAL444.o.sit229&&CAL444.o.sit229[lg]}catch(e){}
+  var f=c&&isFinite(c.form)?Math.max(0,Math.min(.5,+c.form)):SIT229.k0.form,r0=SIT229.k0.rest[lg];
+  var r=r0==null?0:(c&&isFinite(c.rest)?Math.max(0,+c.rest):r0);
+  return {form:f,rest:r,n:c?c.n:0};
+}
+function sit229Team(lg,id,st){
+  var L=[];try{L=qr27Rows(lg,id).filter(function(x){return x.t*1000<st-3*36e5})}catch(e){}
+  if(!L.length)return null;
+  var last=L[0].t*1000,o={n:L.length,rest:(st-last)/864e5,b2b:st-last<=38*36e5?1:0,hot:null,l5:null,sea:null};
+  if(L.length>=6){var mg=function(A){return A.reduce(function(a,x){return a+x.pf-x.pa},0)/A.length};o.l5=mg(L.slice(0,5));o.sea=mg(L);o.hot=o.l5-o.sea}
+  return o;
+}
+function sit229Info(g){
+  if(!g||HBL_LGS.indexOf(g.lg)<0||!g.start)return null;
+  var lg=g.lg,ia=null,ih=null;try{ia=hblTeam(lg,g,'a');ih=hblTeam(lg,g,'h')}catch(e){}
+  if(!ia||!ih)return null;
+  return {A:sit229Team(lg,ia,g.start),H:sit229Team(lg,ih,g.start)};
+}
+function sit229(g){
+  var I=sit229Info(g);if(!I||!I.A||!I.H)return null;
+  var lg=g.lg,K=sit229K(lg),cap=SIT229.cap[lg]||3,df=0,dr=0;
+  if(K.form&&I.A.hot!=null&&I.H.hot!=null)df=-K.form*(I.H.hot-I.A.hot);
+  if(K.rest&&(lg==='nba'||lg==='nhl'))dr=K.rest*(I.A.b2b-I.H.b2b);
+  var dm=Math.max(-cap,Math.min(cap,df+dr));if(Math.abs(dm)<(lg==='nhl'?.01:.05))return null;
+  return {a:-dm/2,h:dm/2,dm:dm,df:df,dr:dr,K:K,I:I};
+}
 /* Hitboard's predicted score: scoring averages + matchup model + learned ratings; players out, weather and learning on top */
 function feedCalc(g){
   var T=feedTeams(g);if(!T||T.missing)return null;
@@ -19899,6 +19937,7 @@ function feedCalc(g){
   try{var J=statAdj295(g,sa,sh);if(J){sa=J.sa;sh=J.sh}}catch(e){}
   var lw=0,LP=null;try{LP=hblPredict(g);if(LP&&isFinite(LP.a)&&isFinite(LP.h)){lw=hblW306(g);if(lw>0){sa=(1-lw)*sa+lw*LP.a;sh=(1-lw)*sh+lw*LP.h}}}catch(e){lw=0}
   var SC422=null;try{SC422=typeof sc422==='function'?sc422(g):null;if(SC422){sa+=SC422.a;sh+=SC422.h}}catch(e){SC422=null}
+  var SX229=null;try{if(g.lg!=='ncaamb'){SX229=sit229(g);if(SX229){sa+=SX229.a;sh+=SX229.h}}}catch(e){SX229=null}
   var ln=lineFor(g),mkH=(ln&&ln.mlP!=null)?ln.mlP:null;
   var wxa=g.lg==='nfl'?wxAdj(T.H.k,g.start):{adj:0,pu:0};
   if(lw>0&&LP&&LP.wt)wxa={adj:wxa.adj*(1-lw),pu:wxa.pu};
@@ -19919,7 +19958,7 @@ function feedCalc(g){
     bets.push({t:'tot',over:te>=0,num:ln.tt,mk:'Total',pick:(te>=0?'Over ':'Under ')+ln.tt,p:calibTotal(Phi(Math.abs(te)/T.sdT),te<0,wxa),conf:'low',why:'Hitboard’s own total is '+total.toFixed(1)+'; the listed total is '+ln.tt+'.'});
   }
   bets.forEach(function(b){b.p0=b.p;b.p=(g.lg==='nhl'&&b.t==='sp')?Math.max(.3,Math.min(.8,b.p+(LN.dp.sp||0))):learnP(LN,b.t,b.p);b.rm=rawM;b.fm=margin;b.rt=rawT;b.pmH=pModel;b.mkH=mkH;b.src=ln&&ln.srcs?ln.srcs.join(', '):null});
-  return {T:T,p:p,fp:null,ln:ln,total:total,margin:margin,bets:bets,LN:LN,noLine302:1,lw306:lw,parts309:{st:st0,mx:MXP,wm:wm,lp:LP,lw:lw,season:!!T.season309,sc:SC422}};
+  return {T:T,p:p,fp:null,ln:ln,total:total,margin:margin,bets:bets,LN:LN,noLine302:1,lw306:lw,parts309:{st:st0,mx:MXP,wm:wm,lp:LP,lw:lw,season:!!T.season309,sc:SC422,sx:SX229}};
 }
 /* the pick card says what the score is built from, with the biggest unit mismatches */
 (function(){
@@ -26942,6 +26981,57 @@ function calOff444(x){
   if(t&&lg&&(C.off.markets||[]).indexOf(lg+'|'+t)>=0){var m=(C.markets||{})[lg+'|'+t];return mktName444(lg+'|'+t)+' picks are '+(m?m.w+'-'+(m.n-m.w):'')+' so far'}
   return '';
 }
+/* 2.29: the game's reasons say what rest and form did to the score; every pick logs its form, rest and matchup (sx, mu) */
+function mu229(g){
+  try{
+    var lg=g.lg,R=qr27Ranks(lg);if(!R)return null;
+    var ids={a:hblTeam(lg,g,'a'),h:hblTeam(lg,g,'h')};
+    var rid=function(s){return lg==='ncaamb'?(s==='a'?g.aid:g.hid)||(TR25.o&&TR25.o.byAb&&TR25.o.byAb[s==='a'?g.a:g.h]):ids[s]};
+    var A=rid('a'),H=rid('h');if(!R.o[A]||!R.o[H])return null;
+    return [R.o[A],R.d[A],R.o[H],R.d[H],R.n];
+  }catch(e){return null}
+}
+function sx229Log(g){
+  var I=null;try{I=sit229Info(g)}catch(e){}if(!I)return null;
+  var r1=function(v){return v==null?null:Math.round(v*10)/10},X=null;try{X=sit229(g)}catch(e){}
+  return {ha:I.A?r1(I.A.hot):null,hh:I.H?r1(I.H.hot):null,ra:I.A?r1(I.A.rest):null,rh:I.H?r1(I.H.rest):null,ba:I.A?I.A.b2b:null,bh:I.H?I.H.b2b:null,dm:X?Math.round(X.dm*100)/100:0};
+}
+(function(){
+  var b0=ddBuild;
+  ddBuild=function(g){
+    var out=b0.apply(this,arguments);
+    try{
+      if(!out||!g)return out;
+      var X=sit229(g);if(!X)return out;
+      var u=g.lg==='nhl'?'goals':'points',f1=function(v){return Math.abs(v).toFixed(g.lg==='nhl'?2:1)},na=shortNm(g,'a'),nh=shortNm(g,'h'),L=[];
+      if(Math.abs(X.dr)>0){var tired=X.I.A.b2b&&!X.I.H.b2b?na:X.I.H.b2b&&!X.I.A.b2b?nh:null;
+        if(tired)L.push('Rest: '+tired+' played yesterday (second night of a back-to-back); that takes '+f1(X.dr)+' '+u+' off them in Hitboard\u2019s score, a size learned from how tired teams have done.')}
+      if(Math.abs(X.df)>=(g.lg==='nhl'?.02:.2)){
+        var d=function(nm,o){return nm+' '+(o.hot>=0?'+':'\u2212')+f1(o.hot)};
+        L.push('Recent form in the score: over their last 5 games '+d(na,X.I.A)+', '+d(nh,X.I.H)+' '+u+' a game against their season level. Hot and cold runs have tended to come back, so Hitboard takes back '+Math.round(X.K.form*100)+'% of the difference ('+f1(X.df)+' '+u+' toward '+(X.df>0?nh:na)+').');
+      }
+      if(L.length){var seen={};out.why=(out.why||[]).filter(function(s){return !/^(Rest|Recent form in the score): /.test(String(s))}).concat(L).filter(function(s){s=String(s);if(seen[s])return false;seen[s]=1;return true});out.sx229=X}
+    }catch(e){}
+    return out;
+  };
+  var s0=gSig319;gSig319=function(g){var k=s0(g);try{var X=sit229(g);k+='|sx:'+(X?Math.round(X.dm*100):0)}catch(e){}return k};
+})();
+/* 2.29: every upcoming spread and winner pick in the log gets its form and rest (sx) and matchup ranks (mu), refreshed until
+   kickoff so the last look before the game is what is kept. Runs 12 s after start and every 5 minutes, like the 2.10 tags. */
+function stamp229(){
+  var ch=false,now=Date.now();
+  (S.log||[]).forEach(function(x){
+    if(!x||x.res||(x.t!=='sp'&&x.t!=='ml')||!x.gid)return;
+    var g=null;try{g=find(x.gid)}catch(e){}if(!g||kind(g)!=='up'||!(g.start>now))return;
+    var a=null,b=null;try{a=sx229Log(g)}catch(e){}try{b=mu229(g)}catch(e){}
+    if(a&&JSON.stringify(a)!==JSON.stringify(x.sx||null)){x.sx=a;ch=true}
+    if(b&&JSON.stringify(b)!==JSON.stringify(x.mu||null)){x.mu=b;ch=true}
+  });
+  if(ch)try{saveLog()}catch(e){}
+  return ch;
+}
+setTimeout(function(){try{stamp229()}catch(e){}},12000);
+setInterval(function(){try{stamp229()}catch(e){}},5*60*1000);
 /* 2.28 (user: "Let's build it for the spread for games and monitor the outcome of that at the end of the week"): DraftKings'
    spread blended into Hitboard's spread chance. Hitboard's cover chance comes from its own margin against the line; z = invPhi(p)
    is that edge in steps of the usual miss. Blending Hitboard's margin with DraftKings' line, with DraftKings' share w, leaves

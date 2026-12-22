@@ -111,6 +111,8 @@ const res = await page.evaluate(() => {
     out[g.a + '@' + g.h + '|' + day(g.start)] = { a: o.a, h: o.h, pick: best, line: ln && ln.sp || null, total: ln && ln.tt != null ? ln.tt : null, start: g.start, at: now };
   });
   // the app logs every pick it shows for an upcoming game when it loads (trackPicks); keep the ones for games not started
+  // 2.29: form, rest and matchup on every upcoming pick, stamped now that the season's games are loaded
+  try { __hbEval('stamp229')(); } catch (e) {}
   const picks = {};
   (S.log || []).forEach(x => { if (x && x.k && x.st > now && x.res == null) picks[x.k] = x; });
   // every sport: Hitboard's pre-game score for games in the next 2 days (the self-correction compares these with the finals)
@@ -119,10 +121,11 @@ const res = await page.evaluate(() => {
     if (kind(g) !== 'up' || g.start < now || g.start > now + 2 * 864e5) return;
     try { dd(g); } catch (e) {}   // the score needs the game's breakdown worked out first (it was cached only for games on the card)
     let o = null; try { o = one(g); } catch (e) {}
-    let sc = null; try { const C = __hbEval('feedCalc')(g); sc = C && C.parts309 && C.parts309.sc; } catch (e) {}
+    let sc = null, sx = null; try { const C = __hbEval('feedCalc')(g); sc = C && C.parts309 && C.parts309.sc; sx = C && C.parts309 && C.parts309.sx; } catch (e) {}
+    if (lg === 'ncaamb') { try { const P0 = __hbEval('hblPredict')(g); sx = P0 && P0.sx || null; } catch (e) {} }
     // 2.5: college basketball, the learned score and T-Rank's score before they are blended (the GitHub job fits T-Rank's share)
     if (lg === 'ncaamb') { try { const P = __hbEval('hblPredict')(g), t = P && P.tr25; if (t) trl[g.id] = { st: g.start, a: g.a, h: g.h, sid: g.sid || null, bM: +t.bM.toFixed(2), bT: +t.bT.toFixed(2), tM: +t.M.toFixed(2), tT: +t.T.toFixed(2), wm: t.wm, wt: t.wt, at: now }; } catch (e) {} }
-    if (o && isFinite(o.a) && isFinite(o.h)) all[g.id] = { lg: g.lg, sid: g.sid || null, a: g.a, h: g.h, pa: Math.round(o.a * 10) / 10, ph: Math.round(o.h * 10) / 10, sca: sc ? Math.round(sc.a * 100) / 100 : 0, sch: sc ? Math.round(sc.h * 100) / 100 : 0, st: g.start, at: now };
+    if (o && isFinite(o.a) && isFinite(o.h)) all[g.id] = { lg: g.lg, sid: g.sid || null, a: g.a, h: g.h, pa: Math.round(o.a * 10) / 10, ph: Math.round(o.h * 10) / 10, sca: sc ? Math.round(sc.a * 100) / 100 : 0, sch: sc ? Math.round(sc.h * 100) / 100 : 0, sxa: sx ? Math.round(sx.a * 100) / 100 : 0, sxh: sx ? Math.round(sx.h * 100) / 100 : 0, st: g.start, at: now };
   }));
   return { out, picks, all, trl };
 });
