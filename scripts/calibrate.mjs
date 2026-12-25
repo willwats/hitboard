@@ -90,13 +90,15 @@ const propsFrom = PL.length ? 'all' : 'card';
 //   corrected = 0.5 + k * (stated - 0.5), with k fitted on the graded props (least squares), shrunk toward 1 (no change) with the
 //   weight of 300 props so one night cannot swing it, and fitted again per sport, stat and side, shrunk toward the overall k.
 const raw = x => (x.pr != null ? x.pr : x.p);
-const fitK = L => { let a = 0, b = 0; L.forEach(x => { const d = raw(x) - .5; a += ((x.res === 'W' ? 1 : 0) - .5) * d; b += d * d; }); return b > 0 ? a / b : 1; };
+// 2.39: props logged before the projection fix (no v) count a quarter: they were graded on projections that added missing teammates twice.
+const pw = x => (x.v >= 239 ? 1 : .25), wn = L => L.reduce((s, x) => s + pw(x), 0);
+const fitK = L => { let a = 0, b = 0; L.forEach(x => { const d = raw(x) - .5, w = pw(x); a += w * ((x.res === 'W' ? 1 : 0) - .5) * d; b += w * d * d; }); return b > 0 ? a / b : 1; };
 const clampK = k => Math.max(.1, Math.min(1.2, k));
 let propAdj = null;
 if (PL.length) {
-  const kAll = clampK((PL.length * fitK(PL) + 300 * 1) / (PL.length + 300));
+  const kAll = clampK((wn(PL) * fitK(PL) + 100 * .5) / (wn(PL) + 100));
   const grp = {}; PL.forEach(x => { (grp[x.lg + '|' + x.cat + '|' + x.dir] = grp[x.lg + '|' + x.cat + '|' + x.dir] || []).push(x); });
-  const groups = {}; Object.keys(grp).forEach(k => { const L = grp[k]; groups[k] = Math.round(1000 * clampK((L.length * fitK(L) + 100 * kAll) / (L.length + 100))) / 1000; });
+  const groups = {}; Object.keys(grp).forEach(k => { const L = grp[k]; groups[k] = Math.round(1000 * clampK((wn(L) * fitK(L) + 50 * kAll) / (wn(L) + 50))) / 1000; });
   propAdj = { all: Math.round(1000 * kAll) / 1000, groups, n: PL.length, days: new Set(PL.map(x => day(x.st))).size,
     before: { said: Math.round(1000 * PL.reduce((a, x) => a + raw(x), 0) / PL.length) / 1000, w: PL.filter(x => x.res === 'W').length } };
 }

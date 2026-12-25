@@ -175,6 +175,7 @@ try {
   let prevLog = {};
   if (PREV) { try { prevLog = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'props_log.json'), 'utf8')).props || {}; } catch (e) { log('capture: no previous props log'); } }
   const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55 || x.pc >= 0.55).map(x => ({ am: x.am, q: x.q, pc: x.pc, mw: x.mw, lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn,
+    v: 239, // 2.39: made after the projection fix (calibrate.mjs counts older props a quarter)
     pj: x.o && x.o.r && typeof x.o.r.proj === 'number' ? Math.round(x.o.r.proj * 100) / 100 : null, bo: x.o && x.o.r && x.o.r.bo25 != null ? Math.round(x.o.r.bo25 * 1000) / 1000 : null, bor: x.o && x.o.r && x.o.r.bo25r != null ? Math.round(x.o.r.bo25r * 1000) / 1000 : null }));
   propsLog = await page.evaluate(async ({ prevLog, items }) => {
     const E = __hbEval, find = E('find'), kind = E('kind'), now = Date.now(), L = {};
@@ -189,6 +190,7 @@ try {
       L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, pr: x.pr != null ? x.pr : x.p, l: x.l, st: g.start };
       // 2.31: DraftKings' real price (am; none for NFL props), the chance it implies (q), Hitboard's chance before the mix (pc), the price's share (mw)
       ['am', 'q', 'pc', 'mw'].forEach(f => { if (x[f] != null) L[k][f] = x[f]; });
+      if (x.v) L[k].v = x.v;
       if (x.pj != null) L[k].pj = x.pj; if (x.bo != null) L[k].bo = x.bo; if (x.bor != null) L[k].bor = x.bor;
     });
     // grade: one box score per finished game
