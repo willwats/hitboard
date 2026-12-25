@@ -167,6 +167,29 @@ try {
     return { at: new Date().toISOString(), items, dk };
   });
 } catch (e) { log('capture: props list failed', e.message); }
+// 2.41: every DraftKings prop line on the board, picked or not, with Hitboard's projection and its raw chance of the Over.
+// log-lines.mjs keeps and grades them. Rows: [lg, cat, name, team, sid, start, line, over price, under price, projection, over chance, usage, minutes]
+try {
+  const rows = await page.evaluate(() => {
+    const E = __hbEval, S = E('S'), kind = E('kind'), norm = E('normName'), now = Date.now(), out = [], M = {};
+    const r = (v, d) => v == null || !isFinite(v) ? null : Math.round(v * d) / d;
+    const need = {}; Object.keys(S.dk186 || {}).forEach(k => Object.keys((S.dk186[k] || {}).by || {}).forEach(q => { need[k.split('|')[0] + '|' + q.split('|')[0]] = 1; }));
+    Object.keys(need).forEach(k => { const [lg, cat] = k.split('|'); if (cat === 'td' || cat === 'hg') return; let R = []; try { R = E('pbRows')(lg, cat) || []; } catch (e) {} R.forEach(o => { if (o && o.r) M[k + '|' + norm(o.r.n)] = o; }); });
+    Object.keys(S.dk186 || {}).forEach(k => {
+      const [lg, sid] = k.split('|'), D = S.dk186[k]; if (!D || !D.by || now - D.at > 36e5) return;
+      const g = (S.feed[lg] || []).find(x => String(x.sid) === sid); if (!g || kind(g) !== 'up' || !(g.start > now)) return;
+      Object.keys(D.by).forEach(q => {
+        const v = D.by[q], cat = q.split('|')[0]; if (!v || v.ln == null || cat === 'td' || cat === 'hg') return;
+        const o = M[lg + '|' + cat + '|' + norm(v.n)], R = o && o.r; let pO = null, ro = null;
+        if (R) { try { pO = E('simPropP293')(lg, R, cat, v.ln, 'Over'); } catch (e) {} try { ro = E('role240')(lg, R.n, R.t, cat, g); } catch (e) {} }
+        out.push([lg, cat, v.n, R ? R.t : '', sid, g.start, v.ln, v.o == null ? null : v.o, v.u == null ? null : v.u, R ? r(R.proj, 100) : null, r(pO, 1000), ro ? r(ro.us, 10) : null, ro ? r(ro.mn, 10) : null]);
+      });
+    });
+    return out;
+  });
+  fs.writeFileSync(path.join(OUT, 'lines_now.tmp'), JSON.stringify(rows));
+  log('capture: every DraftKings prop line', rows.length, '·', rows.filter(x => x[10] != null).length, 'with a Hitboard chance');
+} catch (e) { log('capture: prop lines failed', e.message); }
 // v445: every prop Hitboard grades at 55%+ is logged before its game (the last pre-game read is kept) and graded from ESPN's box
 // score once the game is final, here in the app itself (the same box-score reading the phone uses to track props live).
 // props_log.json { at, props: { "<gid>|<cat>|<player>|<dir>": { lg, gid, sid, cat, n, t, dir, ln, p, l, st, res?, act? } } }

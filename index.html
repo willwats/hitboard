@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.40, Dec 25';
+var BUILD='2.41, Dec 25';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -19995,6 +19995,23 @@ function wxTag238(g,X){
   return '<div class="wx238" role="note" style="margin:8px 0;padding:8px 10px;border:1px solid var(--amber);border-radius:10px;font-size:13px;line-height:1.4"><b>Weather not included.</b> '+(k==='load'?'The forecast is still loading, so these numbers don\u2019t include it yet.':'The forecast couldn\u2019t be loaded, so these numbers don\u2019t include wind, rain or cold. Reopen this game later to try again.')+'</div>';
 }
 (function(){
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{var t=early241(it);if(!t)return h;var i=h.indexOf('<details');if(i<0)i=h.lastIndexOf('</div>');return h.slice(0,i)+t+h.slice(i)}catch(e){return h}
+  };
+})();
+/* 2.41: groups being tested (calibration.json tests). "Before" is what the backtest found; only "Since" counts as proof. */
+function tests241(){
+  var C=CAL444.o,L=C&&C.tests;if(!L||!L.length)return '';
+  var pc=function(w,n){return n?Math.round(100*w/n)+'%':'\u2014'};
+  var A=C.lines;
+  return '<div class="card" style="margin:0 0 10px"><b style="font-size:15px">Groups being tested</b><p class="src" style="margin:4px 0 8px">These looked good in the results through Dec 24. That is how they were found, so only the \u201cSince\u201d column shows whether they hold up.</p>'+
+    '<div class="tblwrap"><table><thead><tr><th></th><th>Before</th><th>Since</th><th>Needs</th></tr></thead><tbody>'+L.map(function(t){
+      return '<tr><td>'+esc(t.name)+'<div class="src">'+esc(t.verdict)+'</div></td><td>'+t.b.w+'-'+(t.b.n-t.b.w)+'<div class="src">'+pc(t.b.w,t.b.n)+'</div></td><td><b>'+(t.n?t.w+'-'+(t.n-t.w):'0-0')+'</b><div class="src">'+pc(t.w,t.n)+'</div></td><td>'+Math.round(100*t.need)+'%</td></tr>'}).join('')+'</tbody></table></div>'+
+    (A&&A.n?'<p class="src" style="margin:8px 0 0">'+A.n.toLocaleString()+' DraftKings prop lines graded so far, picked or not. Hitboard learns from all of them.</p>':'')+'</div>';
+}
+(function(){
   /* the same note, short, on Best bets and prop cards */
   var b0=bbCard328;
   bbCard328=function(it){
@@ -20618,7 +20635,7 @@ function vBest328__base(){
     if(!d)return;
     var any=0,seen37=0;(d.mk&&d.mk.length?d.mk:d.best?[d.best]:[]).forEach(function(b){
       if(!b||b.score==null)return;seen37=1;
-      if(b.p==null||!isFinite(b.p)||b.p<MINP430||(d.ml24&&b.t==='ml'))return;
+      if(b.p==null||!isFinite(b.p)||b.p<minP241({t:b.t,lg:g.lg})||(d.ml24&&b.t==='ml'))return;
       var it;try{it=bbGame328(g,d,b)}catch(e){return}
       it.l=byP432(b.p);any=1;if(gradeRank(it.l)>=B)top.push(it);else close.push(it);
     });
@@ -22727,7 +22744,7 @@ function pqLegs365(kind){
     if(kind==='props')L=propBets293(T).filter(function(x){return S.bbAnyLine328||(x.o&&x.o.ln&&x.o.ln.base==='dk')});
     else L=gameBets293(T,'b',budget).filter(function(x){return x.b&&(kind==='lines'?(/^(sp|ml|tot)$/.test(S.bbt)?x.b.t===S.bbt:/^(sp|ml|tot)$/.test(x.b.t)):x.b.t==='sp')&&x.leg});
   }catch(e){L=[]}
-  L=L.filter(function(x){return !!gate430(x)});
+  L=L.filter(function(x){return x&&(x.p==null||x.p>=MINP430)&&!!gate430(x)});
   L.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||b.sum-a.sum||b.p-a.p});
   var used={},pl={},top=[];
   L.forEach(function(x){if(top.length>=8||!x.leg||used[x.gid])return;if(x.pn&&pl[x.pn])return;used[x.gid]=1;if(x.pn)pl[x.pn]=1;top.push(x)});
@@ -24549,7 +24566,7 @@ S.bbt=S.bbt||'all';
       var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||conf374(c)-conf374(a)||c.sum-a.sum||a.g.start-c.g.start};L.sort(by);
       var nm={sp:'spread',ml:'moneyline',tot:'total'}[cur];
       var body='<h3 style="margin:8px 0 4px">Every '+nm+' pick</h3><p class="src" style="margin:0 0 8px">Hitboard’s '+nm+' pick for each game, best grade first. ★ marks a bet that is on the Best bets card; only those count in the record. Tap a bet’s game for the full breakdown before you bet.</p>';
-      if(lo430)body+='<p class="src" style="margin:0 0 8px">'+lo430+' pick'+(lo430>1?'s':'')+' left out: Hitboard gives '+(lo430>1?'them':'it')+' under 55%.</p>';
+      if(lo430)body+='<p class="src" style="margin:0 0 8px">'+lo430+' pick'+(lo430>1?'s':'')+' left out: Hitboard gives '+(lo430>1?'them':'it')+' under 55%'+(cur==='tot'?' (53% in college basketball)':'')+'.</p>';
       if(L.length)body+=L.map(function(it){var on=cardK[it.gid+'|'+it.pick];return (on?'<div class="src" style="margin:0 0 2px 2px;color:var(--good,#5bd08a)"><b>★ On the Best bets card</b></div>':'')+bbCard328(it)}).join('');
       else if(!pend)body+='<div class="card empty">No '+nm+' picks for these games'+(none?' (no line posted yet)':'')+'. Try Tomorrow, This week or another sport.</div>';
       if(pend)body+='<p class="src" style="margin:4px 0 8px">Grading '+pend+' more game'+(pend>1?'s':'')+'…</p>';
@@ -25109,13 +25126,26 @@ function undoToast426(txt){
    and day buttons, the card at C or better, leans with the reason they missed, its own record from GitHub). Props keeps All props and
    Parlays. Each record line counts only its own kind: Best bets game lines, Best props player props. */
 var MINP430=.55;
+/* 2.41 (user: "Do all but 4"): college basketball totals make the card from 53%, not 55%: 210-167 (56%) on every one Hitboard picked through
+   Dec 24, and as good at 53-55% as above it. GitHub puts the bar back to 55% (off.ct53) if the 53-55% ones stop winning. */
+function isCbbTot241(x){var t=x&&((x.b&&x.b.t)||(x.x&&x.x.t)||x.t);return !!x&&t==='tot'&&((x.g&&x.g.lg)||x.lg)==='ncaamb'}
+function minP241(x){return isCbbTot241(x)&&!(CAL444.o&&CAL444.o.off&&CAL444.o.off.ct53)?.53:MINP430}
+/* "bet early" on those cards: they hit 57% at the first line and 54% at the last one (Dec 12-24) */
+function early241(it){
+  try{
+    if(!isCbbTot241(it)||kind(it.g)!=='up')return '';
+    var L=(S.log||[]).filter(function(x){return x.gid===it.gid&&x.t==='tot'})[0],n0=L&&(L.num0!=null?L.num0:L.num),b=it.x||{},nw=b.num,ln='';
+    if(n0!=null&&nw!=null&&L.over===b.over&&Math.abs(nw-n0)>=.5)ln=' First seen at '+n0+', now '+nw+((b.over?nw<n0:nw>n0)?', a better number than before.':', so some of the edge is gone.');
+    return '<div class="src early241" style="margin:6px 0"><b style="color:var(--hit)">Bet early:</b> college totals have done better at the first line than at the last one.'+ln+'</div>';
+  }catch(e){return ''}
+}
 /* v433 (user: "Game lines, spreads and totals should do the same. They should not look at the price for the picks or do the check"):
    every pick, game line or prop, is graded by Hitboard's chance that it hits (80%+ A+, 75 A, 70 A-, 66 B+, 62 B, 58 B-, 55 C+,
    under 55 C) and needs 55% or more to make a card, a list or a parlay. The price is shown for reference only. */
 function byP432(p){return p>=.8?'A+':p>=.75?'A':p>=.7?'A-':p>=.66?'B+':p>=.62?'B':p>=.58?'B-':p>=.55?'C+':'C'}
 function gate430(x){
   if(!x||x.p==null||!isFinite(x.p))return x;
-  if(x.p<MINP430)return null;
+  if(x.p<minP241(x))return null;
   var pr=x.pr;if(pr!=null&&isFinite(pr)&&pr!==0)x.edge430=x.p-(pr<0?-pr/(-pr+100):100/(pr+100));
   var l2=byP432(x.p);if(l2!==x.l){x.l=l2;if(x.leg)x.leg.mk='Grade '+l2}
   return x;
@@ -25252,7 +25282,7 @@ var vBest328__below2=vBest328;
 var vBest328__steps2=[
   function(g){
     return {post:function(h){
-      try{h=h.replace('no player in doubt,','Hitboard gives it 55% or better (graded by that chance: A+ is 80% or more; the price is shown but not used), no player in doubt,')}catch(e){}
+      try{h=h.replace('no player in doubt,','Hitboard gives it 55% or better, 53% for college basketball totals (graded by that chance: A+ is 80% or more; the price is shown but not used), no player in doubt,')}catch(e){}
       return h;
     }};
   },
@@ -25298,7 +25328,7 @@ function rec430Body(lg){
   if(!L)return '<div class="card empty">The record is kept on GitHub and has not loaded yet. It needs a connection'+(window.claude?', and this claude.ai copy cannot reach GitHub, so open the phone app to see it':'')+'.</div>';
   var G=L.filter(function(b){return b.type!=='prop'}),P=L.filter(function(b){return b.type==='prop'});
   var h='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px">'+tile430('Game lines','Best bets card: spreads, winners, totals',G)+tile430('Player props','Props › Best props card',P)+'</div>';
-  h+='<p class="src" style="margin:0 0 10px">Only bets that were on a card count here, at the price shown, 1 unit each. A bet at −110 needs 52.4% to break even. From Dec 16 a bet needs Hitboard’s chance at 55% or more to make a card.</p>';
+  h+='<p class="src" style="margin:0 0 10px">Only bets that were on a card count here, at the price shown, 1 unit each. A bet at −110 needs 52.4% to break even. From Dec 16 a bet needs Hitboard’s chance at 55% or more to make a card (college basketball totals: 53%, from Dec 25).</p>';
   var D=L.filter(function(b){return b.res==='W'||b.res==='L'||b.res==='P'});
   var row=function(lab,A){var t=rec408Sum(A);return t.n||t.p?'<tr><td>'+lab+'</td><td>'+rec408Wl(t)+'</td><td>'+rec408Pc(t)+'</td><td>'+rec408U(t.u)+'</td></tr>':''};
   /* 2.21 (user: the props part had no breakdown by sport): game lines and props each get their own table, by Hitboard's chance and by sport; props also by stat. */
@@ -26232,7 +26262,7 @@ function pfmt227(a){a=Math.round(+a);return a>0?'+'+a:String(a)}
 function valOff227(x){
   if(!x||x.p==null)return '';
   var be=be227(x.pr);
-  if(be!=null){
+  if(be!=null&&!isCbbTot241(x)){ /* 2.41: college totals go by hit rate alone */
     if(+x.pr<PCAP227)return 'the price '+pfmt227(x.pr)+' is shorter than '+PCAP227;
     if(x.p<be+PMARG227)return 'Hitboard\u2019s '+Math.round(x.p*100)+'% is '+(x.p<be?'below':'too close to')+' the '+Math.round(be*100)+'% a '+pfmt227(x.pr)+' price needs to break even';
   }
@@ -26255,7 +26285,7 @@ function valOff227(x){
   /* 2. the card */
   var p0=pick377;
   pick377=function(top,close,by){
-    var off=[],keep=function(L){return (L||[]).filter(function(x){var w='';try{if(x&&x.p!=null&&x.p>=MINP430)w=calOff444(x)}catch(e){}if(w){off.push([x,w]);return false}return true})};
+    var off=[],keep=function(L){return (L||[]).filter(function(x){var w='';try{if(x&&x.p!=null&&x.p>=minP241(x))w=calOff444(x)}catch(e){}if(w){off.push([x,w]);return false}return true})};
     var r=p0.call(this,keep(top),keep(close),by);
     try{off.forEach(function(o){NC377[o[0].gid+'|'+o[0].pick]='kept off by results: '+o[1];r.rest.push(o[0])});if(off.length&&by)r.rest.sort(by)}catch(e){}
     return r;
@@ -27500,6 +27530,10 @@ function hold231(x){
    chance. It is now the likeliest game line in the next 36 hours that passes every Best bets check, is named as Hitboard's own, opens
    its game when tapped, and is left out when nothing passes. Every grade on a game line follows its chance, as on the cards (v433). */
 (function(){var d0=ddLetter293;ddLetter293=function(b){return b&&b.p!=null&&isFinite(b.p)?byP432(b.p):d0.apply(this,arguments)}})();
+/* 2.41: the groups being tested come first on How the app is doing */
+(function(){
+  var c0=window.cal444Html;window.cal444Html=function(){var h=c0.apply(this,arguments);try{return tests241()+h}catch(e){return h}};
+})();
 function top232(){
   var best=null,now=Date.now();
   try{LG.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){

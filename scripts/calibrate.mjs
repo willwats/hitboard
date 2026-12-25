@@ -95,11 +95,20 @@ const pw = x => (x.v >= 239 ? 1 : .25), wn = L => L.reduce((s, x) => s + pw(x), 
 const fitK = L => { let a = 0, b = 0; L.forEach(x => { const d = raw(x) - .5, w = pw(x); a += w * ((x.res === 'W' ? 1 : 0) - .5) * d; b += w * d * d; }); return b > 0 ? a / b : 1; };
 const clampK = k => Math.max(.1, Math.min(1.2, k));
 let propAdj = null;
-if (PL.length) {
-  const kAll = clampK((wn(PL) * fitK(PL) + 100 * .5) / (wn(PL) + 100));
-  const grp = {}; PL.forEach(x => { (grp[x.lg + '|' + x.cat + '|' + x.dir] = grp[x.lg + '|' + x.cat + '|' + x.dir] || []).push(x); });
+// 2.41: every DraftKings line with a Hitboard chance teaches the correction, not only the props at 55%+ (log-lines.mjs). Each line counts
+// once, on the side Hitboard favored; lines already in the props log are skipped.
+const LINES = [];
+{ const dirs = [PREV, OUT].filter(Boolean), F = {}; dirs.forEach(d => { try { fs.readdirSync(d).forEach(f => { if (/^lines_\d{4}-\d\d\.json$/.test(f)) F[f] = path.join(d, f); }); } catch (e) {} });
+  Object.keys(F).sort().slice(-3).forEach(f => { const o = rd(F[f]); ((o && o.L) || []).forEach(r => LINES.push(r)); }); }
+const nmL = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, ''), inLog = new Set(PL.map(x => [x.sid, x.cat, nmL(x.n), x.dir].join('|')));
+const LL = LINES.filter(r => r[13] != null && r[13] !== .5 && r[16] !== r[9]).map(r => { const ov = r[13] > .5; return { lg: r[0], cat: r[1], n: r[2], sid: r[4], st: r[5], dir: ov ? 'Over' : 'Under', pr: ov ? r[13] : 1 - r[13], res: (r[16] > r[9]) === ov ? 'W' : 'L', v: 241 }; })
+  .filter(x => !inLog.has([x.sid, x.cat, nmL(x.n), x.dir].join('|')));
+const FL = PL.concat(LL);
+if (FL.length) {
+  const kAll = clampK((wn(FL) * fitK(FL) + 100 * .5) / (wn(FL) + 100));
+  const grp = {}; FL.forEach(x => { (grp[x.lg + '|' + x.cat + '|' + x.dir] = grp[x.lg + '|' + x.cat + '|' + x.dir] || []).push(x); });
   const groups = {}; Object.keys(grp).forEach(k => { const L = grp[k]; groups[k] = Math.round(1000 * clampK((wn(L) * fitK(L) + 50 * kAll) / (wn(L) + 50))) / 1000; });
-  propAdj = { all: Math.round(1000 * kAll) / 1000, groups, n: PL.length, days: new Set(PL.map(x => day(x.st))).size,
+  propAdj = { all: Math.round(1000 * kAll) / 1000, groups, n: FL.length, lines: LL.length, days: new Set(FL.map(x => day(x.st))).size,
     before: { said: Math.round(1000 * PL.reduce((a, x) => a + raw(x), 0) / PL.length) / 1000, w: PL.filter(x => x.res === 'W').length } };
 }
 const adjP = x => { if (!propAdj) return raw(x); const k = propAdj.groups[x.lg + '|' + x.cat + '|' + x.dir] != null ? propAdj.groups[x.lg + '|' + x.cat + '|' + x.dir] : propAdj.all; return .5 + k * (raw(x) - .5); };
@@ -253,8 +262,24 @@ Object.values(pg.picks || {}).forEach(x => {
   if (!x || x.t !== 'ml' || (x.res !== 'W' && x.res !== 'L')) return; const own = ownOf(x), q = qOf(x), pr = mlPr(x); if (own == null || q == null || impA(pr) == null) return;
   vAdd(gapA, own - q >= .1 ? 'big' : own >= q ? 'small' : 'neg', x, pr); });
 const gap = Object.fromEntries(Object.entries(gapA).map(([k, o]) => [k, vFin(o)]));
+// 2.41: groups that looked good in the Dec 25 backtest, scored again from Dec 26 on. b = the backtest's own record (how they were found).
+const T0 = Date.parse('2026-12-26T05:00:00Z');
+const tests = [], tAdd = (k, name, b, R) => {
+  const D = R.filter(x => x.st >= T0 && (x.res === 'W' || x.res === 'L')), n = D.length, w = D.filter(x => x.res === 'W').length, I = D.map(x => impA(x.px)).filter(v => v != null);
+  const need = I.length >= 10 ? I.reduce((s, v) => s + v, 0) / I.length : b.need, se = n ? Math.sqrt(need * (1 - need) / n) : 1, z = n ? (w / n - need) / se : 0;
+  tests.push({ k, name, b: { w: b.w, n: b.n }, w, n, need: Math.round(1000 * need) / 1000, priced: I.length,
+    verdict: n < 100 ? 'Too early: ' + n + ' of 100 results' : z >= 1.64 ? 'Holding up' : w / n >= need ? 'Ahead, not proven' : z <= -1.64 ? 'Not holding up' : 'Behind what it needs' });
+};
+const PG = Object.values(pg.picks || {}).filter(Boolean);
+tAdd('cbbtot', 'College basketball totals', { w: 210, n: 377, need: .524 }, PG.filter(x => x.lg === 'ncaamb' && x.t === 'tot'));
+tAdd('nbasp', 'NBA spreads', { w: 50, n: 80, need: .524 }, PG.filter(x => x.lg === 'nba' && x.t === 'sp'));
+tAdd('nbareb', 'NBA rebound Unders (every line)', { w: 419, n: 729, need: .543 }, LINES.filter(r => r[0] === 'nba' && r[1] === 'nreb' && r[16] !== r[9]).map(r => ({ st: r[5], px: r[11], res: r[16] < r[9] ? 'W' : 'L' })));
+// the lower bar for college totals goes back to 55% if the ones it lets in (53-55%) stop winning
+const CT = PG.filter(x => x.lg === 'ncaamb' && x.t === 'tot' && x.st >= T0 && x.p >= .53 && x.p < .55 && (x.res === 'W' || x.res === 'L')), ct53 = CT.length >= 40 && CT.filter(x => x.res === 'W').length / CT.length < .5;
 const out = {
   at: new Date().toISOString(),
+  tests,
+  lines: { n: LINES.length, used: LL.length },
   gap,
   sit229,
   mkt: { sp: mktSp, w0: W0, wmax: WMAX, g: mktG },
@@ -270,7 +295,7 @@ const out = {
   clv,
   trank,
   bo,
-  off: { bands: G.filter(g => off(B[g])), markets: Object.keys(M).filter(k => off(M[k])),
+  off: { ct53, bands: G.filter(g => off(B[g])), markets: Object.keys(M).filter(k => off(M[k])),
          props: propsFrom === 'all' ? G.filter(g => off(P[g])) : [],
          // 2.26: kept off by side (Over or Under), so a losing Under does not take a winning Over off with it
          propSides: Object.keys(PS).filter(k => off(PS[k])),

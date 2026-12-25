@@ -44,6 +44,7 @@ jobs:
           git show origin/data:props.json > "$RUNNER_TEMP/prev/props.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props.json"
           git show origin/data:props_log.json > "$RUNNER_TEMP/prev/props_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props_log.json"
           git show origin/data:games.json > "$RUNNER_TEMP/prev/games.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/games.json"
+          for f in $(git ls-tree --name-only origin/data 2>/dev/null | grep '^lines_.*\.json$' | sort | tail -4); do git show "origin/data:$f" > "$RUNNER_TEMP/prev/$f" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/$f"; done
           git show origin/data:trank_log.json > "$RUNNER_TEMP/prev/trank_log.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/trank_log.json"
       # 2.5: college basketball ratings from Bart Torvik's T-Rank (barttorvik.com), matched to ESPN's team ids
       - name: T-Rank ratings
@@ -76,6 +77,10 @@ jobs:
       - name: Grade the Best bets record
         continue-on-error: true
         run: '[ -f "$RUNNER_TEMP/out/record.json" ] && node scripts/grade-record.mjs "$RUNNER_TEMP/out/record.json" || echo "no record yet"'
+      # 2.41: every DraftKings prop line, picked or not, kept and graded so Hitboard learns from all of them
+      - name: Log and grade every prop line
+        continue-on-error: true
+        run: node scripts/log-lines.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
       - name: Build data files
         run: node --max-old-space-size=4096 scripts/build-data.mjs "$RUNNER_TEMP/out"
         env:
