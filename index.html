@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.39, Dec 25';
+var BUILD='2.40, Dec 25';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -11505,6 +11505,12 @@ function pbSheet__base(s){
   return h+'<div class="actions"><button class="btn" data-act="pfopen" data-n="'+esc(s.n)+'" data-lg="'+lg+'" data-team="'+esc(s.team)+'">Full profile</button></div>';
 }
 var pbSheet__steps=[
+  /* 2.40: his role, first thing in the prop window */
+  function(s){
+    return {post:function(h){
+      try{var R=roleHtml240(role240(s.lg,s.n,s.team,s.cat));if(!R)return h;var i=h.indexOf('<h3');return i>=0?h.slice(0,i)+'<div class="card" style="padding:10px 12px;margin:8px 0">'+R+'</div>'+h.slice(i):h}catch(e){return h}
+    }};
+  },
   /* pbCard step moved into the merged pbCard */
   function(s){
     return {post:function(h){
@@ -27529,6 +27535,40 @@ function posTxt232(lg,n,t,g,cat,own){
   if(!M[p]&&own)p=String(own).toUpperCase();
   return M[p]||'';
 }
+/* 2.40 (user: "Can we add usage rate for props so we know the players role?"): each player's role on every prop. Basketball: minutes and
+   usage rate (his share of the team's shots, free throws and turnovers while he plays); hockey: ice time and power-play time, both from
+   the last 10 box scores (pl_*.json); NFL: his share of the team's targets or carries. Shown and logged only: on 2,141 lines from
+   Dec 16-25, usage did not predict the result beyond DraftKings' price, so it does not move the chance. */
+function role240(lg,n,t,cat,g){
+  try{
+    var r1=function(v){return Math.round(v)},pl;
+    if(lg==='nfl'){
+      var kd=cat==='recp'?'rec':cat,d=uDeep270(n,t,kd);if(!d||!(d.vol>0))return null;
+      if(kd==='pass')return {k:'Passer',txt:r1(d.vol)+' attempts a game',us:null,vol:d.vol};
+      _u270.c||(_u270.c={});var U=uTeam270(nt(d.t),kd),sh=d._sh270;if(!U||!(sh>0))return null;
+      var qb=d.pos==='QB';
+      return {k:kd==='rec'?(sh>=.24?'Top target':sh>=.16?'Regular target':sh>=.09?'Part-time target':'Small role'):qb?'Running quarterback':(sh>=.6?'Lead back':sh>=.35?'Shares carries':'Backup back'),
+        txt:r1(sh*100)+'% of team '+(kd==='rec'?'targets':'carries')+' · '+d.vol.toFixed(1)+' a game',us:sh*100,vol:d.vol};
+    }
+    if(!/^(nba|ncaamb|nhl)$/.test(lg))return null;
+    if(!g){var G=gameOf336(lg,t);if(!G)return null;g=G[0]}
+    var ab=function(x){return dlAb(lg,x)},side=ab(t)===ab(g.a)?'a':ab(t)===ab(g.h)?'h':null;if(!side)return null;
+    var T=plTeam336(g,side);pl=plFind336(T,n);if(!pl||!(pl.g>=2))return null;
+    if(lg==='nhl'){
+      var D=/D/.test(pl.pos||''),mm=function(m){var a=Math.floor(m),b=Math.round((m-a)*60);if(b===60){a++;b=0}return a+':'+(b<10?'0':'')+b};
+      return {k:D?(pl.toi>=22?'Top-pair defenseman':pl.toi>=18?'Second-pair defenseman':'Third-pair defenseman'):(pl.toi>=18?'Top-line minutes':pl.toi>=15?'Middle-six minutes':'Limited minutes'),
+        txt:mm(pl.toi)+' ice time'+(pl.pp>=.5?' · '+mm(pl.pp)+' on the power play':' · no power play'),us:pl.pp,mn:pl.toi,l3:pl.t3&&Math.abs(pl.t3-pl.toi)>=1.5?'Last 3 games: '+mm(pl.t3)+(pl.t3>pl.toi?' ▲':' ▼'):''};
+    }
+    if(pl.usg==null)return null;
+    var rot=Object.keys(T.p).map(function(q){return T.p[q]}).filter(function(q){return q.g>=2&&q.mn>=15&&q.usg!=null}).sort(function(a,b){return b.usg-a.usg}),rk=rot.indexOf(pl)+1;
+    var up=pl.m3!=null&&(Math.abs(pl.m3-pl.mn)>=3||(pl.u3!=null&&Math.abs(pl.u3-pl.usg)>=4));
+    return {k:pl.mn<18?'Bench role':pl.usg>=27?'Main option':pl.usg>=21?'Second option':pl.usg>=16?'Supporting role':'Low-usage role',
+      txt:r1(pl.mn)+' min · '+r1(pl.usg)+'% usage'+(rk>0&&rk<=3?' ('+['1st','2nd','3rd'][rk-1]+' on the team)':''),us:pl.usg,mn:pl.mn,
+      l3:up?'Last 3 games: '+r1(pl.m3)+' min'+(pl.u3!=null?', '+r1(pl.u3)+'% usage':'')+((pl.m3-pl.mn)/3+((pl.u3||pl.usg)-pl.usg)/4>0?' ▲':' ▼'):''};
+  }catch(e){return null}
+}
+function roleHtml240(R){return R?'<div class="role240" style="margin-top:2px;font-size:13.5px"><b>'+esc(R.k)+'</b> · '+esc(R.txt)+(R.l3?'<div class="src">'+esc(R.l3)+'</div>':'')+'</div>':''}
+function roleOf240(x){try{var r=x.o.r;return role240(x.lg,r.n,r.t,x.cat||x.o.cat,x.g||find(x.gid))}catch(e){return null}}
 function propPos232(x){try{var r=x.o.r;return posTxt232(x.lg,r.n,r.t,x.g||find(x.gid),x.cat,r.pos)}catch(e){return ''}}
 (function(){
   var b0=bbCard328;
@@ -27536,8 +27576,8 @@ function propPos232(x){try{var r=x.o.r;return posTxt232(x.lg,r.n,r.t,x.g||find(x
     var h=b0.apply(this,arguments);
     try{
       if(!it||it.type!=='prop'||!it.px||!it.px.o)return h;
-      var p=propPos232(it.px),a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);if(!p||i<0)return h;
-      return h.slice(0,i)+'<div style="margin-top:2px;font-size:14px;font-weight:600">'+esc(p)+' · '+esc(it.px.o.r.t||'')+'</div>'+h.slice(i);
+      var p=propPos232(it.px),a='<div class="src" style="margin-top:2px">',i=h.indexOf(a),R=roleHtml240(roleOf240(it.px));if((!p&&!R)||i<0)return h;
+      return h.slice(0,i)+(p?'<div style="margin-top:2px;font-size:14px;font-weight:600">'+esc(p)+' · '+esc(it.px.o.r.t||'')+'</div>':'')+R+h.slice(i);
     }catch(e){return h}
   };
   var c0=pbCard;

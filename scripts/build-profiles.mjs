@@ -97,20 +97,24 @@ function plBox(lg, j, id) {
   if (hoops) {
     const tMin = rows.reduce((z, r) => z + r.mn, 0), tPoss = rows.reduce((z, r) => z + r.fga + .44 * r.fta + r.to, 0);
     rows.forEach(r => { const x = T.p[r.nm] || (T.p[r.nm] = { pos: r.pos, g: 0, mn: 0, pu: 0, tp: 0, tm: 0, pts: 0, reb: 0, ast: 0, tpm: 0 });
+      (x.rc = x.rc || []).push([r.mn, r.fga + .44 * r.fta + r.to, tPoss, tMin]); // 2.40: game by game, for the last-3 trend
       x.g++; x.mn += r.mn; x.pu += r.fga + .44 * r.fta + r.to; x.tp += tPoss; x.tm += tMin; x.pts += r.pts; x.reb += r.reb; x.ast += r.ast; x.tpm += r.tpm; });
   } else {
     rows.forEach(r => { const x = T.p[r.nm] || (T.p[r.nm] = { pos: r.pos, g: 0, toi: 0, pp: 0, gl: 0, as: 0, sog: 0 });
+      (x.rc = x.rc || []).push(r.toi);
       x.g++; x.toi += r.toi; x.pp += r.pp; x.gl += r.g; x.as += r.a; x.sog += r.s; });
   }
 }
 function plOut(lg) {
   const src = PL[lg]; if (!src || !Object.keys(src).length) return null;
   const r1 = v => Math.round(v * 10) / 10, out = {};
+  const l3 = x => { const L = (x.rc || []).slice(-3); if (L.length < 3) return {}; if (lg === 'nhl') return { t3: r1(L.reduce((a, v) => a + v, 0) / 3) };
+    const s = i => L.reduce((a, v) => a + v[i], 0); return { m3: r1(s(0) / 3), u3: s(0) > 0 && s(2) > 0 ? r1(100 * s(1) * (s(3) / 5) / (s(0) * s(2))) : null }; };
   Object.values(src).forEach(T => {
     const p = {};
     Object.entries(T.p).forEach(([nm, x]) => {
-      if (lg === 'nhl') p[nm] = { pos: x.pos, g: x.g, toi: r1(x.toi / x.g), pp: r1(x.pp / x.g), gl: Math.round(x.gl / x.g * 100) / 100, as: Math.round(x.as / x.g * 100) / 100, sog: r1(x.sog / x.g) };
-      else p[nm] = { pos: x.pos, g: x.g, mn: r1(x.mn / x.g), usg: x.mn > 0 && x.tp > 0 ? r1(100 * x.pu * (x.tm / 5) / (x.mn * x.tp)) : null, pts: r1(x.pts / x.g), reb: r1(x.reb / x.g), ast: r1(x.ast / x.g), tpm: r1(x.tpm / x.g) };
+      if (lg === 'nhl') p[nm] = { pos: x.pos, g: x.g, toi: r1(x.toi / x.g), pp: r1(x.pp / x.g), gl: Math.round(x.gl / x.g * 100) / 100, as: Math.round(x.as / x.g * 100) / 100, sog: r1(x.sog / x.g), ...l3(x) };
+      else p[nm] = { pos: x.pos, g: x.g, mn: r1(x.mn / x.g), usg: x.mn > 0 && x.tp > 0 ? r1(100 * x.pu * (x.tm / 5) / (x.mn * x.tp)) : null, pts: r1(x.pts / x.g), reb: r1(x.reb / x.g), ast: r1(x.ast / x.g), tpm: r1(x.tpm / x.g), ...l3(x) };
     });
     out[T.ab || T.id] = { id: T.id, nm: T.nm, n: T.n, p };
   });

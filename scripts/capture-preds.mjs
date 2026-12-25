@@ -154,7 +154,8 @@ try {
     const items = L.filter(x => x && x.gid && x.o && x.o.ln && x.o.ln.base === 'dk' && keep(x)).map(x => {
       const o = x.o, r = o.r || {}, ln = o.ln;
       const leg = cp(x.leg); if (leg) { if (leg.pro) leg.pro = leg.pro.slice(0, 1); if (leg.con) leg.con = leg.con.slice(0, 1); if (leg.p != null) leg.p = rnd(leg.p, 1000); }
-      return { lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
+      let ro = null; try { ro = E('roleOf240')(x); } catch (e) {} // 2.40: usage (share of the offense, or power-play time) and minutes, logged to test later
+      return { us: ro && ro.us != null ? rnd(ro.us, 10) : undefined, mn: ro && ro.mn != null ? rnd(ro.mn, 10) : undefined, lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
         o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
              r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt } : null, bo25: r.bo25 != null ? rnd(r.bo25, 1000) : undefined, bo25r: r.bo25r != null ? rnd(r.bo25r, 1000) : undefined } },
         leg };
@@ -175,6 +176,7 @@ try {
   let prevLog = {};
   if (PREV) { try { prevLog = JSON.parse(fs.readFileSync(path.join(path.dirname(PREV), 'props_log.json'), 'utf8')).props || {}; } catch (e) { log('capture: no previous props log'); } }
   const items = ((propsOut && propsOut.items) || []).filter(x => x.p >= 0.55 || x.pc >= 0.55).map(x => ({ am: x.am, q: x.q, pc: x.pc, mw: x.mw, lg: x.lg, gid: x.gid, cat: x.cat, n: x.o && x.o.r && x.o.r.n, t: x.o && x.o.r && x.o.r.t, dir: x.dir, ln: x.o && x.o.ln && x.o.ln.v, p: x.p, pr: x.pr, l: x.l, pn: x.pn,
+    us: x.us, mn: x.mn,
     v: 239, // 2.39: made after the projection fix (calibrate.mjs counts older props a quarter)
     pj: x.o && x.o.r && typeof x.o.r.proj === 'number' ? Math.round(x.o.r.proj * 100) / 100 : null, bo: x.o && x.o.r && x.o.r.bo25 != null ? Math.round(x.o.r.bo25 * 1000) / 1000 : null, bor: x.o && x.o.r && x.o.r.bo25r != null ? Math.round(x.o.r.bo25r * 1000) / 1000 : null }));
   propsLog = await page.evaluate(async ({ prevLog, items }) => {
@@ -190,7 +192,7 @@ try {
       L[k] = { lg: x.lg, gid: x.gid, sid: g.sid || null, cat: x.cat, n: x.n, t: x.t || '', dir: x.dir, ln: x.ln, p: x.p, pr: x.pr != null ? x.pr : x.p, l: x.l, st: g.start };
       // 2.31: DraftKings' real price (am; none for NFL props), the chance it implies (q), Hitboard's chance before the mix (pc), the price's share (mw)
       ['am', 'q', 'pc', 'mw'].forEach(f => { if (x[f] != null) L[k][f] = x[f]; });
-      if (x.v) L[k].v = x.v;
+      if (x.v) L[k].v = x.v; if (x.us != null) L[k].us = x.us; if (x.mn != null) L[k].mn = x.mn;
       if (x.pj != null) L[k].pj = x.pj; if (x.bo != null) L[k].bo = x.bo; if (x.bor != null) L[k].bor = x.bor;
     });
     // grade: one box score per finished game
