@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.37, Dec 25';
+var BUILD='2.38, Dec 25';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -20660,6 +20660,39 @@ pbRows=function(){
   simWx276=function(g){var o=sw.apply(this,arguments);try{if(o&&o.k!=='roof'&&o.k!=='none'){var x=wx317(g);if(x){o.rec=x.rec;o.k+='|r'+Math.round(x.rec*100)}}else if(o)o.rec=1}catch(e){}return o};
   try{SIM_CAT276.recp.wx='rec'}catch(e){}
 })();
+/* 2.38 (user: "have a label that says the simulation couldn't run with the weather if it was unable"): football at an open stadium
+   whose forecast is missing. 'load' = still on its way, 'none' = could not be read, '' = weather counted or not a factor. With X,
+   it answers for that simulation run; without, for what the picks and props use now. */
+function noWx238(g,X){
+  try{
+    if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb')||kind(g)==='final')return '';
+    var i=wxInfo(g);if(i&&i.roof&&i.roof!=='open')return '';
+    var w=X&&X.I?X.I.wx:simWx276(g);if(w&&w.k!=='none')return '';
+    if(!i)return 'none';
+    if(i.pending)return S.geo[i.pending]===0?'none':'load';
+    var c=S.wx[i.key];if(!c||c.st==='load')return 'load';
+    return c.st==='ok'&&wxFor(i.key,g.start)?'load':'none';
+  }catch(e){return ''}
+}
+function wxTag238(g,X){
+  var k=noWx238(g,X);if(!k)return '';
+  return '<div class="wx238" role="note" style="margin:8px 0;padding:8px 10px;border:1px solid var(--amber);border-radius:10px;font-size:13px;line-height:1.4"><b>Simulated without weather.</b> '+(k==='load'?'The forecast is still loading, so these numbers don\u2019t include it yet.':'The forecast couldn\u2019t be loaded, so these numbers don\u2019t include wind, rain or cold. Reopen this game later to try again.')+'</div>';
+}
+(function(){
+  /* the same note, short, on Best bets and prop cards */
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{
+      var g=it&&it.g;if(!g||(g.lg!=='nfl'&&g.lg!=='ncaafb'))return h;
+      var G=GD437.o&&GD437.o.games&&GD437.o.games[g.id],gh=it.type==='prop'?!!(it.px&&it.px.gh436):!!(G&&it.d&&G.d===it.d),no;
+      if(gh)no=!!(G&&G.nw);else{no=noWx238(g)==='none';if(noWx238(g))try{wxLazy(g)}catch(e){}}
+      if(!no)return h;
+      var i=h.indexOf('<details');if(i<0)i=h.lastIndexOf('</div>');
+      return h.slice(0,i)+'<div class="src wx238" style="margin:6px 0"><b style="color:var(--amber)">Weather not included:</b> the forecast couldn\u2019t be loaded.</div>'+h.slice(i);
+    }catch(e){return h}
+  };
+})();
 function simBuilt318(g,X){
   var L=[],na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh};
   try{if((g.lg==='nfl'||g.lg==='ncaafb')&&X.I&&X.I.wx&&X.I.wx.txt)L.push('<b>Weather:</b> '+esc(X.I.wx.txt))}catch(e){}
@@ -22113,7 +22146,7 @@ function simCard337(g,X){
   var N=X.N,pct=simPct276,two=simTwo276,na=nick282(g,'a'),nh=nick282(g,'h'),football=g.lg==='nfl'||g.lg==='ncaafb',hockey=g.lg==='nhl',fl=X.fl||{};
   var wa=X.wa/N,wh=X.wh/N,ti=X.tie/N,W=two(wa,wh),fx=function(v){return hockey?v.toFixed(1):String(Math.round(v))};
   var h=css337()+'<div class="card" style="padding:14px">';
-  h+='<div class="s7-k">Average score · '+N.toLocaleString()+' simulated games</div>';
+  h+='<div class="s7-k">Average score · '+N.toLocaleString()+' simulated games</div>'+wxTag238(g,X);
   h+='<div class="s7-score"'+((na+nh).length>20?' style="font-size:'+((na+nh).length>26?18:21)+'px"':'')+'><div>'+esc(na)+' '+fx(X.sa)+'</div><div style="text-align:right">'+esc(nh)+' '+fx(X.sh)+'</div></div>';
   h+='<div class="s7-bar"><div style="width:'+(wa*100).toFixed(1)+'%;background:var(--muted);opacity:.75"></div>'+(ti>=.003?'<div style="width:'+(ti*100).toFixed(1)+'%;background:var(--amber)"></div>':'')+'<div style="flex:1;background:var(--ink)"></div></div>';
   h+='<div class="s7-bl"><span>'+esc(na)+' win '+W[0]+'%</span><span>'+esc(nh)+' win '+W[1]+'%</span></div>';

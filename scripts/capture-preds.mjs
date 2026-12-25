@@ -233,7 +233,7 @@ try {
       let d; try { d = E('ddCached')(g); if (d === undefined) d = E('ddFor')(g); } catch (e) { d = null; }
       if (!d || !d.mk || !d.mk.length) continue;
       let c = null; try { c = JSON.parse(JSON.stringify(d)); } catch (e) { c = null; } if (!c) continue;
-      out[g.id] = { sig: E('sig437')(g), d: c }; n++;
+      out[g.id] = { sig: E('sig437')(g), d: c }; try { if (E('noWx238')(g)) out[g.id].nw = 1; } catch (e) {} n++; // 2.38: nw = made without the weather forecast
       if (n % 20 === 0) await new Promise(r => setTimeout(r, 0));
     }
     return { at: new Date().toISOString(), games: out };
