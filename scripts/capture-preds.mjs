@@ -168,7 +168,7 @@ try {
   });
 } catch (e) { log('capture: props list failed', e.message); }
 // 2.41: every DraftKings prop line on the board, picked or not, with Hitboard's projection and its raw chance of the Over.
-// log-lines.mjs keeps and grades them. Rows: [lg, cat, name, team, sid, start, line, over price, under price, projection, over chance, usage, minutes]
+// log-lines.mjs keeps and grades them. Rows: [lg, cat, name, team, sid, start, line, over price, under price, projection, over chance, usage, minutes, Hitboard's own projection, outside projection]
 try {
   const rows = await page.evaluate(() => {
     const E = __hbEval, S = E('S'), kind = E('kind'), norm = E('normName'), now = Date.now(), out = [], M = {};
@@ -182,7 +182,7 @@ try {
         const v = D.by[q], cat = q.split('|')[0]; if (!v || v.ln == null || cat === 'td' || cat === 'hg') return;
         const o = M[lg + '|' + cat + '|' + norm(v.n)], R = o && o.r; let pO = null, ro = null;
         if (R) { try { pO = E('simPropP293')(lg, R, cat, v.ln, 'Over'); } catch (e) {} try { ro = E('role240')(lg, R.n, R.t, cat, g); } catch (e) {} }
-        out.push([lg, cat, v.n, R ? R.t : '', sid, g.start, v.ln, v.o == null ? null : v.o, v.u == null ? null : v.u, R ? r(R.proj, 100) : null, r(pO, 1000), ro ? r(ro.us, 10) : null, ro ? r(ro.mn, 10) : null]);
+        out.push([lg, cat, v.n, R ? R.t : '', sid, g.start, v.ln, v.o == null ? null : v.o, v.u == null ? null : v.u, R ? r(R.proj, 100) : null, r(pO, 1000), ro ? r(ro.us, 10) : null, ro ? r(ro.mn, 10) : null, R ? r(R.own242, 100) : null, R ? r(R.fp242, 10) : null]);
       });
     });
     return out;

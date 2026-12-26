@@ -276,8 +276,16 @@ tAdd('nbasp', 'NBA spreads', { w: 50, n: 80, need: .524 }, PG.filter(x => x.lg =
 tAdd('nbareb', 'NBA rebound Unders (every line)', { w: 419, n: 729, need: .543 }, LINES.filter(r => r[0] === 'nba' && r[1] === 'nreb' && r[16] !== r[9]).map(r => ({ st: r[5], px: r[11], res: r[16] < r[9] ? 'W' : 'L' })));
 // the lower bar for college totals goes back to 55% if the ones it lets in (53-55%) stop winning
 const CT = PG.filter(x => x.lg === 'ncaamb' && x.t === 'tot' && x.st >= T0 && x.p >= .53 && x.p < .55 && (x.res === 'W' || x.res === 'L')), ct53 = CT.length >= 40 && CT.filter(x => x.res === 'W').length / CT.length < .5;
+// 2.42: how much outside fantasy projections count in a player's projection. For every graded line with both numbers, the share that would have
+// missed least (least squares), pulled toward the start (67%) with the weight of 100 lines, kept 20 to 100%.
+const fan = {};
+{ const by = {}; LINES.forEach(r => { if (r[17] > 0 && r[18] > 0 && r[18] >= .3 * r[17] && r[16] != null) (by[r[0] + '|' + r[1]] = by[r[0] + '|' + r[1]] || []).push(r); });
+  Object.keys(by).sort().forEach(k => { const L = by[k]; let a = 0, b = 0; L.forEach(r => { const d = r[18] - r[17]; a += (r[16] - r[17]) * d; b += d * d; });
+    const f = b > 0 ? a / b : .67, w = Math.max(.2, Math.min(1, (L.length * Math.max(0, Math.min(1, f)) + 100 * .67) / (L.length + 100))), ms = g => Math.round(100 * L.reduce((s, r) => s + Math.abs(g(r) - r[16]), 0) / L.length) / 100;
+    fan[k] = { w: Math.round(100 * w) / 100, n: L.length, fit: Math.round(100 * f) / 100, miss: { own: ms(r => r[17]), out: ms(r => r[18]), line: ms(r => r[9]) } }; }); }
 const out = {
   at: new Date().toISOString(),
+  fan,
   tests,
   lines: { n: LINES.length, used: LL.length },
   gap,

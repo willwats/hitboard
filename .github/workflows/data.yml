@@ -50,6 +50,10 @@ jobs:
       - name: T-Rank ratings
         continue-on-error: true
         run: node scripts/trank.mjs "$RUNNER_TEMP/out"
+      # 2.42: outside fantasy projections (NFL, NBA), mixed into Hitboard's own
+      - name: Fantasy projections
+        continue-on-error: true
+        run: node scripts/build-fantasy.mjs "$RUNNER_TEMP/out"
       - name: Install headless browser
         continue-on-error: true
         run: |

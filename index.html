@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.41, Dec 25';
+var BUILD='2.42, Dec 25';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -8463,11 +8463,6 @@ var spRows__steps=[
   },
   function(lg,cat){
     return {post:function(rows){
-      if(lg==='nfl'&&cat!=='kick'){try{rows.forEach(function(x){
-    var me=nt(x.t),p=(x.gk||'').split('@'),opp=p[0]===me?p[1]:p[0];
-    x.fx=fxFor(x.n,x.t,opp);
-    fxBlend(x,cat);
-  })}catch(e){}}
       return rows;
     }};
   },
@@ -9130,66 +9125,16 @@ pmDef=function(b){
 
 setTimeout(function(){try{dvLoad()}catch(e){}},4000);
 
-/* v144: Week 8 outside rankings and projections shown beside my own numbers. Fixed data for Week 8 only; hidden after Monday night. */
-var YH={"RB":[["J. Gibbs","DET","MIN"],["B. Robinson","ATL","TB"],["K. Walker III","KC","DEN"],["J. Williams","DAL","ARI"],["J. Cook III","BUF","BAL"],["D. Henry","BAL","BUF"],["K. Williams","LAR","LAC"],["C. Hubbard","CAR","GB"],["J. Jacobs","GB","CAR"],["J. Warren","PIT","CLE"],["B. Allen","NYJ","LV"],["B. Irving","TB","ATL"],["B. Tuten","JAC","IND"],["C. Brown","CIN","TEN"],["R. Stevenson","NE","MIA"],["A. Jeanty","LV","NYJ"],["J. Taylor","IND","JAC"],["D. Swift","CHI","SEA"],["O. Gordon II","MIA","NE"],["S. Barkley","PHI","WAS"],["T. Pollard","TEN","CIN"],["J. Love","ARI","DAL"],["Q. Judkins","CLE","PIT"],["B. Corum","LAR","LAC"],["R. White","WAS","PHI"],["J. Mason","MIN","DET"],["J. Coleman","DEN","KC"],["R. Dowdle","PIT","CLE"],["Z. Charbonnet","SEA","CHI"],["A. Jones Sr.","MIN","DET"],["O. Hampton","LAC","LAR"],["J.K. Dobbins","DEN","KC"],["M. Washington Jr.","LV","NYJ"],["S. Perine","CIN","TEN"],["E. Wilson","SEA","CHI"],["K. Gainwell","TB","ATL"],["T. Allgeier","ARI","DAL"],["J. Price","SEA","CHI"],["C. Rodriguez Jr.","JAC","IND"],["D. Sampson","CLE","PIT"],["B. Knight","ARI","DAL"],["J. Hill","BAL","BUF"],["K. Mitchell","LAC","LAR"],["M. Lloyd","GB","CAR"],["C. Kiner","NE","MIA"],["K. Vidal","LAC","LAR"],["R. Johnson","CHI","SEA"],["S. McGowan","IND","JAC"],["E. Johnson","KC","DEN"],["E. Mitchell","PHI","WAS"]],"WR":[["J. Smith-Njigba","SEA","CHI"],["P. Nacua","LAR","LAC"],["C. Lamb","DAL","ARI"],["J. Chase","CIN","TEN"],["Z. Flowers","BAL","BUF"],["A. St. Brown","DET","MIN"],["D. London","ATL","TB"],["C. Watson","GB","CAR"],["J. Jefferson","MIN","DET"],["T. Higgins","CIN","TEN"],["P. Washington","JAC","IND"],["G. Pickens","DAL","ARI"],["M. Golden","GB","CAR"],["T. McMillan","CAR","GB"],["J. Coker","CAR","GB"],["G. Wilson","NYJ","LV"],["DJ Moore","BUF","BAL"],["L. Burden III","CHI","SEA"],["M. Wilson","ARI","DAL"],["S. Diggs","WAS","PHI"],["DK Metcalf","PIT","CLE"],["J. Williams","DET","MIN"],["O. Cooper Jr.","NYJ","LV"],["L. McConkey","LAC","LAR"],["T. Tucker","LV","NYJ"],["M. Lemon","PHI","WAS"],["D. Boston","CLE","PIT"],["G. Bernard","PIT","CLE"],["KC Concepcion Jr.","CLE","PIT"],["C. Godwin Jr.","TB","ATL"],["J. Waddle","DEN","KC"],["R. Odunze","CHI","SEA"],["W. Robinson","TEN","CIN"],["K. Allen","IND","JAC"],["J. Addison","MIN","DET"],["A. Williams","WAS","PHI"],["R. Rice","KC","DEN"],["M. Washington","MIA","NE"],["J. Downs","IND","JAC"],["J. Meyers","JAC","IND"],["R. Flournoy","DAL","ARI"],["X. Worthy","KC","DEN"],["K. Shakir","BUF","BAL"],["D. Douglas","NE","MIA"],["K. Bourne","ARI","DAL"],["C. Douglas","MIA","NE"],["J. Lane","BAL","BUF"],["K. Coleman","BUF","BAL"],["C. Sutton","DEN","KC"],["D. Cooper","PHI","WAS"],["C. Kupp","SEA","CHI"],["T. Hurst III","TB","ATL"],["J. Dotson","ATL","TB"],["K. Mumpfield","LAR","LAC"],["Q. Johnston","LAC","LAR"],["T. Johnson","TB","ATL"],["T. Hunter","JAC","IND"],["R. Bateman","BAL","BUF"],["T. Harris","LAC","LAR"],["T. Burks","WAS","PHI"]],"TE":[["T. McBride","ARI","DAL"],["B. Bowers","LV","NYJ"],["T. Kraft","GB","CAR"],["C. Loveland","CHI","SEA"],["D. Goedert","PHI","WAS"],["S. LaPorta","DET","MIN"],["D. Kincaid","BUF","BAL"],["T. Kelce","KC","DEN"],["K. Pitts Sr.","ATL","TB"],["H. Henry","NE","MIA"],["T. Warren","IND","JAC"],["T.J. Hockenson","MIN","DET"],["B. Strange","JAC","IND"],["C. Okonkwo","WAS","PHI"],["H. Fannin Jr.","CLE","PIT"],["T. Higbee","LAR","LAC"],["P. Freiermuth","PIT","CLE"],["M. Andrews","BAL","BUF"],["M. Taylor","NYJ","LV"],["AJ Barner","SEA","CHI"],["M. Gesicki","CIN","TEN"],["M. Mayer","LV","NYJ"],["C. Parkinson","LAR","LAC"],["D. Waller","CAR","GB"],["E. Raridon","NE","MIA"],["C. Otton","TB","ATL"],["J. Ferguson","DAL","ARI"],["G. Dulcich","MIA","NE"],["D. Washington","PIT","CLE"],["K. Sadiq","NYJ","LV"],["E. Engram","DEN","KC"],["T. Tremble","CAR","GB"],["G. Helm","TEN","CIN"],["O. Gadsden II","LAC","LAR"],["C. Kolar","LAC","LAR"],["E. Higgins","ARI","DAL"],["D. Allen","LAR","LAC"],["D. Knox","BUF","BAL"],["N. Gray","KC","DEN"],["W. Mallory","IND","JAC"]],"QB":[["J. Allen","BUF","BAL"],["J. Burrow","CIN","TEN"],["L. Jackson","BAL","BUF"],["D. Maye","NE","MIA"],["D. Prescott","DAL","ARI"],["T. Lawrence","JAC","IND"],["J. Daniels","WAS","PHI"],["J. Love","GB","CAR"],["M. Stafford","LAR","LAC"],["J. Brissett","ARI","DAL"],["J. Goff","DET","MIN"],["K. Murray","MIN","DET"],["C. Williams","CHI","SEA"],["B. Young","CAR","GB"],["P. Mahomes II","KC","DEN"],["K. Cousins","LV","NYJ"],["S. Darnold","SEA","CHI"],["B. Mayfield","TB","ATL"],["A. Rodgers","PIT","CLE"],["G. Smith","NYJ","LV"],["M. Willis","MIA","NE"],["M. Penix Jr.","ATL","TB"],["Bo Nix","DEN","KC"],["D. Watson","CLE","PIT"],["T. McKee","PHI","WAS"],["J. Herbert","LAC","LAR"],["C. Ward","TEN","CIN"],["D. Jones","IND","JAC"]]};
-var RWP=[["QB","Josh Allen","BUF","BAL",259.98,37.26,0,0,0.93,0,23.9],["QB","Dak Prescott","DAL","ARI",300.86,14.84,0,0,0.06,0,22.01],["QB","Joe Burrow","CIN","TEN",294.69,15.19,0,0,0.2,0,21.83],["QB","Drake Maye","NE","MIA",253.0,38.31,0,0,0.24,0,20.42],["QB","Lamar Jackson","BAL","BUF",246.38,40.27,0,0,0.21,0,20.04],["QB","Trevor Lawrence","JAX","IND",249.46,19.17,0,0,0.23,0,19.31],["QB","Jayden Daniels","WAS","PHI",187.12,47.88,0,0,0.48,0,18.09],["QB","Jacoby Brissett","ARI","DAL",241.4,12.06,0,0,0.09,0,18.08],["QB","Bryce Young","CAR","GB",240.67,21.96,0,0,0.23,0,17.4],["QB","Kirk Cousins","LV","NYJ",229.16,7.56,0,0,0.07,0,16.77],["RB","Jahmyr Gibbs","DET","MIN",0,81.53,4.48,32.94,1.02,0.23,18.93],["RB","Bijan Robinson","ATL","TB",0,104.52,3.51,28.05,0.6,0.27,18.35],["RB","Kenneth Walker","KC","DEN",0,94.3,3.52,25.09,0.68,0.22,17.29],["RB","Kyren Williams","LAR","LAC",0,80.75,2.94,21.83,0.94,0.16,16.84],["RB","Javonte Williams","DAL","ARI",0,77.89,2.63,17.84,1.01,0.22,16.94],["RB","Chase Brown","CIN","TEN",0,74.32,3.47,24.38,0.56,0.25,14.61],["RB","James Cook","BUF","BAL",0,91.73,1.81,13.87,0.79,0.11,15.95],["RB","Jonathan Taylor","IND","JAX",0,69.94,2.12,16.58,0.89,0.06,14.33],["RB","Braelon Allen","NYJ","LV",0,80.59,2.27,15.86,0.62,0.12,14.02],["RB","Derrick Henry","BAL","BUF",0,78.73,1.22,10.41,0.93,0.08,14.9],["WR","Jaxon Smith-Njigba","SEA","CHI",0,2.48,7.3,120.69,0.02,0.91,17.91],["WR","CeeDee Lamb","DAL","ARI",0,1.06,6.71,107.89,0.0,0.72,15.25],["WR","Puka Nacua","LAR","LAC",0,3.24,7.36,107.3,0.04,0.52,14.45],["WR","Ja'Marr Chase","CIN","TEN",0,1.43,5.94,86.91,0.01,0.84,14.0],["WR","Zay Flowers","BAL","BUF",0,1.28,5.69,91.05,0.01,0.58,12.78],["WR","Justin Jefferson","MIN","DET",0,0.48,6.26,83.42,0.01,0.5,11.43],["WR","Garrett Wilson","NYJ","LV",0,0.8,5.77,74.93,0.01,0.58,11.1],["WR","Amon-Ra St. Brown","DET","MIN",0,1.43,5.65,70.4,0.01,0.63,11.05],["WR","Tee Higgins","CIN","TEN",0,0.36,4.62,86.71,0.0,0.45,11.45],["WR","Christian Watson","GB","CAR",0,0.62,4.18,74.83,0.01,0.69,11.78],["TE","Trey McBride","ARI","DAL",0,0.58,7.61,67.4,0.01,0.69,10.99],["TE","Brock Bowers","LV","NYJ",0,0.98,6.21,71.47,0.01,0.62,10.99],["TE","Travis Kelce","KC","DEN",0,0.0,4.33,54.94,0.0,0.29,7.22],["TE","Hunter Henry","NE","MIA",0,0.0,4.27,49.51,0.0,0.33,6.93],["TE","Tucker Kraft","GB","CAR",0,0.0,4.34,48.02,0.0,0.29,6.56],["TE","Sam LaPorta","DET","MIN",0,0.24,4.11,47.72,0.0,0.3,6.64],["TE","Harold Fannin","CLE","PIT",0,0.35,3.83,39.8,0.01,0.45,6.77],["TE","Dalton Kincaid","BUF","BAL",0,0.0,3.94,52.01,0.0,0.22,6.53],["TE","Dallas Goedert","PHI","WAS",0,0.0,3.48,40.48,0.0,0.42,6.63],["TE","Brenton Strange","JAX","IND",0,0.0,3.82,45.23,0.0,0.28,6.23]];
-var FX_END=Date.UTC(2026,10,3,13,0,0);
 function fxKey(n,t){
   var w=String(n||'').toLowerCase().replace(/\./g,'').split(/\s+/).filter(function(x){return x&&!/^(jr|sr|ii|iii|iv|v)$/.test(x)});
   if(!w.length)return '';
   return w[0].charAt(0)+'|'+w[w.length-1].replace(/[^a-z]/g,'')+'|'+nt(String(t||'').toUpperCase());
 }
-var FXY={},FXR={};
-Object.keys(YH).forEach(function(pos){YH[pos].forEach(function(r,i){FXY[fxKey(r[0],r[1])]={pos:pos,rank:i+1,of:YH[pos].length,opp:nt(r[2])}})});
-RWP.forEach(function(r){FXR[fxKey(r[1],r[2])]={pos:r[0],opp:nt(r[3]),pass:r[4],rush:r[5],rec:r[6],recy:r[7],rtd:r[8],ctd:r[9],pts:r[10]}});
-function fxFor(name,team,opp){
-  if(Date.now()>FX_END)return null;
-  var k=fxKey(name,team),y=FXY[k],r=FXR[k];
-  if(y&&opp&&y.opp!==opp)y=null;
-  if(r&&opp&&r.opp!==opp)r=null;
-  if(!y&&!r)return null;
-  var a=[];
-  if(y)a.push('Fantasy rank this week: '+y.pos+y.rank+' of '+y.of+' listed');
-  if(r){
-    var f1=function(v){return v.toFixed(1)},p=[];
-    if(r.pos==='QB')p.push(Math.round(r.pass)+' passing yds',Math.round(r.rush)+' rushing yds',f1(r.rtd)+' rushing TD');
-    else{if(r.rush>=10)p.push(Math.round(r.rush)+' rushing yds');p.push(f1(r.rec)+' catches for '+Math.round(r.recy)+' yds',f1(r.rtd+r.ctd)+' TD')}
-    a.push('Projected for this game: '+p.join(', '));
-  }
-  return a.join('. ');
-}
 var spRows102=spRows;
 /* spRows step moved into the merged spRows */
 
-/* blend outside projections into mine and nudge the matchup grade */
-function fxBlend(x,cat){
-  if(Date.now()>FX_END)return;
-  var me=nt(x.t),p=(x.gk||'').split('@'),opp=p[0]===me?p[1]:p[0],r=FXR[fxKey(x.n,x.t)];
-  if(!r||r.opp!==opp)return;
-  var ext=null,mine=x.proj;
-  if(cat==='rush'&&r.pos!=='QB')ext=r.rush;
-  else if(cat==='rec'&&r.pos!=='QB')ext=r.recy;
-  else if(cat==='recp'&&r.pos!=='QB')ext=r.rec;
-  else if(cat==='pass'&&r.pos==='QB')ext=r.pass;
-  else if(cat==='td'){var pe=1-Math.exp(-(r.rtd+r.ctd));if(mine!=null){x.proj=(mine+pe)/2;x.sort=x.proj;x.projTxt=Math.round(x.proj*100)+'%';x.blend=true}return}
-  if(ext==null||!(mine>0))return;
-  var avg=parseFloat(String(x.avgTxt||'').replace(/[^0-9.]/g,''));
-  var nv=(mine+ext)/2;x.proj=nv;x.sort=nv;x.blend=true;
-  x.projTxt=cat==='recp'?nv.toFixed(1):String(Math.round(nv));
-  if(avg>0){var op=Math.max(-15,Math.min(15,(ext/avg-1)*100)),base=x.pct==null?0:x.pct;x.pct=(base+op)/2;x.mg=mgGrade(x.pct)}
-}
-
-
-
 var spCard102=spCard;
 /* spCard step moved into the merged spCard */
-var pmDef102=pmDef;
-pmDef=function(b){
-  var o=pmDef102(b);
-  try{if(b.lg==='nfl'&&b.opp){var nm=b.nm||b.name||(b.p&&b.p.name),tm=b.tm||b.team||(b.p&&b.p.team);var l=fxFor(nm,tm,nt(b.opp));if(l)o=(o||[]).concat([l+'.'])}}catch(e){}
-  return o;
-};
-
 /* v147: prediction ledger for every sport. Saves each prop projection before kickoff, settles it from the box score, learns from the results, and starts from what earlier games already show. */
 var TRK={p:{},g:{}};
 try{var _t=JSON.parse(localStorage.getItem('hb.trk.v1')||'null');if(_t&&_t.p){TRK=_t;if(!TRK.g)TRK.g={};Object.keys(TRK.p).forEach(function(k){if(!TRK.p[k].lg)TRK.p[k].lg='nfl'})}}catch(e){}
@@ -15093,7 +15038,7 @@ var spRows187=spRows;
 var propWhy187=propWhy185;
 propWhy185=function(g,o,dir){
   var W=propWhy187.apply(this,arguments);
-  try{(o.r.tend&&o.r.tend.txt||[]).forEach(function(x){var good=(x.s>0)===(dir==='Over');var arr=good?W.hit:W.miss;if(arr.indexOf(x.t)<0)arr.unshift(x.t)});W.hit=W.hit.slice(0,5);W.miss=W.miss.slice(0,4)}catch(e){}
+  try{(o.r.tend&&o.r.tend.txt||[]).forEach(function(x){var good=((x.fp!=null&&o.ln&&o.ln.v!=null?x.fp-o.ln.v:x.s)>0)===(dir==='Over');var arr=good?W.hit:W.miss;if(arr.indexOf(x.t)<0)arr.unshift(x.t)});W.hit=W.hit.slice(0,5);W.miss=W.miss.slice(0,4)}catch(e){}
   return W;
 };
 /* the projected score: a passing offense facing a depleted secondary scores more */
@@ -17708,7 +17653,9 @@ function why284(g,d,X,e){
   if(win==='h'&&!g.neutral)W.push('Home '+(g.lg==='nhl'?'ice':/nba|ncaamb/.test(g.lg)?'court':'field')+' is worth '+({nfl:'about 2 points',ncaafb:'about 2.5 points',nba:'about 2.5 points',ncaamb:'about 3.5 points',nhl:'a few points of win chance'})[g.lg]+'.');
   var pw=oML&&oML.p!=null?oML.p:(X?(win==='h'?X.wh:X.wa)/X.N:null);
   if(pw!=null&&pw<.58)W.push('It is close: Hitboard gives the '+esc(nm(win))+' '+Math.round(pw*100)+'%, so treat it as a lean.');
-  h+=sub284('Why the '+esc(nm(win))+' should win')+ul284(u284(W).slice(0,5));
+  var dg242=!oML&&kind(g)==='up'&&dog242(g,win);
+  if(dg242)W.unshift('The '+esc(nm(win))+' are the underdog, so Hitboard makes no winner pick here'+(oSP&&sideOfPick284(g,oSP)===win?' and takes the points instead: <b>'+esc(oSP.pick)+'</b>.':'.'));
+  h+=sub284(dg242?'Why Hitboard likes the '+esc(nm(win)):'Why the '+esc(nm(win))+' should win')+ul284(u284(W).slice(0,5));
   /* spread */
   if(oSP){var cs=sideOfPick284(g,oSP),num=oSP.x&&oSP.x.num!=null?+oSP.x.num:(/[+-]\d+(?:\.\d+)?/.test(oSP.pick||'')?+(/[+-]\d+(?:\.\d+)?/.exec(oSP.pick)[0]):null),C=[];
     if(num!=null){var sp=Math.abs(num),unit=g.lg==='nhl'?'goals':'points',u1=unit.replace(/s$/,'');
@@ -19786,9 +19733,10 @@ function card316(g,d,budget){
         if(HP){src='hbp';var hw=HP.h>=HP.a?'h':'a';L=[{t:'ml',side:hw,pick:(hw==='h'?g.h:g.a)+' to win'}];P0={a:HP.a,h:HP.h}}}
     }
     if(L.length){
+      var nw242=!L.some(function(x){return x.t==='ml'})&&L.some(function(x){return x.t==='sp'&&+x.num>0});
       var live=k==='live',mlx=L.filter(function(x){return x.t==='ml'})[0];
       if(!live&&P0){var w2=P0.h>=P0.a?'h':'a';if(!mlx||mlx.side===w2)h+='<div class="src" style="margin-top:6px">Hitboard predicted: <b>'+esc(nm(w2)+' '+fs(w2==='h'?P0.h:P0.a)+', '+nm(w2==='h'?'a':'h')+' '+fs(w2==='h'?P0.a:P0.h))+'</b></div>'}
-      h+='<div style="margin-top:6px;font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:4px">'+L.map(function(x){
+      h+='<div style="margin-top:6px;font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:4px">'+(nw242?row('Winner','No pick','<span class="src">underdog, took the points</span>'):'')+L.map(function(x){
         var r=x.res?(x.res==='W'?'w':x.res==='L'?'l':'p'):null;if(!r){try{r=pickStat316(g,x)}catch(e){r=null}}
         var tag=r==='w'?'<span class="ok256">✓ '+(live?'on track':'hit')+'</span>':r==='l'?'<span class="no256">✗ '+(live?'behind':'missed')+'</span>':r==='p'?'<span class="src">push'+(live?' right now':'')+'</span>':'<span class="src">—</span>';
         return row(MKN256[x.t]||'',x.pick,tag)}).join('')+'</div>';
@@ -27533,6 +27481,71 @@ function hold231(x){
 /* 2.41: the groups being tested come first on How the app is doing */
 (function(){
   var c0=window.cal444Html;window.cal444Html=function(){var h=c0.apply(this,arguments);try{return tests241()+h}catch(e){return h}};
+})();
+/* 2.42 (user: "Make that change"): no winner pick on an underdog. Through Dec 24 those went 22-39, and taking every favorite would have beaten
+   Hitboard's winner picks 70% to 66%. The predicted score stays Hitboard's own; when it has the underdog ahead, the pick is the points. */
+function dog242(g,side){
+  try{
+    var m=(g&&g.dk&&g.dk.ml)||{},a=am231(side==='h'?m.h:m.a),b=am231(side==='h'?m.a:m.h);
+    if(a!=null&&b!=null)return a>0&&b<0;
+    var l=lineFor(g);return !!(l&&l.fav&&l.pts>=1&&l.fav!==side);
+  }catch(e){return false}
+}
+(function(){
+  var p0=picksFor;
+  picksFor=function(g){
+    var b=p0.apply(this,arguments);
+    try{
+      if(!b||kind(g)!=='up')return b;
+      var o=b.filter(function(x){return !(x&&x.t==='ml'&&x.side&&dog242(g,x.side))});
+      if(o.length===b.length)return b;
+      /* a winner pick the phone saved for this game before the line made him the underdog goes too */
+      for(var i=(S.log||[]).length-1;i>=0;i--){var q=S.log[i];if(q&&q.gid===g.id&&q.t==='ml'&&!q.res)S.log.splice(i,1)}
+      return o;
+    }catch(e){return b}
+  };
+  var s0=gSig319;gSig319=function(g){return s0(g)+'|w242'};
+})();
+/* 2.42 (user: fantasy projections come close to what players do): outside projections, read on GitHub (build-fantasy.mjs), are mixed into
+   Hitboard's own for NFL and NBA props. Dec 16-24, same props: they missed NBA points by 5.6 against Hitboard's 7.4 (before the 2.39 fix).
+   The share starts at two thirds and is learned per stat from every graded line (calibration.json fan). */
+var FAN242={o:null,busy:0},FANI242={nfl:{pass:0,rush:1,rec:2,recp:3},nba:{npts:0,nreb:1,nast:2,ntpm:3}};
+try{var f242=localStorage.getItem('hb.fan242');if(f242)FAN242.o=JSON.parse(f242)}catch(e){}
+function fanLoad242(){
+  if(FAN242.busy||typeof fetch!=='function'||window.claude)return;FAN242.busy=1;
+  fetch(HBD_URL333+'fantasy.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+    FAN242.busy=0;if(!o||!o.at)return;var ch=!FAN242.o||FAN242.o.at!==o.at;FAN242.o=o;try{localStorage.setItem('hb.fan242',JSON.stringify(o))}catch(e){}
+    if(ch){try{_grC={};_pp293={}}catch(e){}if(!S.sheet)try{softRender()}catch(e){}}
+  }).catch(function(){FAN242.busy=0});
+}
+setTimeout(fanLoad242,1500);setInterval(fanLoad242,60*60000);
+function fan242(lg,cat,n,t){
+  try{
+    var O=FAN242.o,i=FANI242[lg]&&FANI242[lg][cat];if(!O||!O[lg]||i==null||Date.now()-Date.parse(O.at)>18*36e5)return null;
+    var g=simGameFor276(lg,t);if(!g||!g.start)return null;
+    var v=O[lg][String(normName(n)||'').normalize('NFD').replace(/[^a-z]/g,'')+'|'+new Date(+g.start-5*36e5).toISOString().slice(0,10)];return v&&v[i]>0?v[i]:null;
+  }catch(e){return null}
+}
+function fanW242(lg,cat){var F=CAL444.o&&CAL444.o.fan,o=F&&F[lg+'|'+cat];return o&&isFinite(o.w)?Math.max(.2,Math.min(1,o.w)):.67}
+(function(){
+  var sr=spRows;
+  spRows=function(lg,cat){
+    var rows=sr.apply(this,arguments);
+    if(!FANI242[lg]||FANI242[lg][cat]==null)return rows;
+    try{(rows||[]).forEach(function(r){
+      if(!r||r.fp242!=null||!(r.proj>0))return;
+      var f=fan242(lg,cat,r.n,r.t);if(f==null)return;
+      r.fp242=f;r.own242=r.proj;
+      if(f<r.proj*.3)return; /* far below his usual: more likely he may not play than a real projection */
+      var w=fanW242(lg,cat),x=f;
+      /* the outside number already has the weather in it, and Hitboard's weather step comes after this one */
+      if(lg==='nfl'){try{var W=wxPropF317(lg,r.t,cat);if(W&&W.f>0)x=f/W.f}catch(e){}}
+      var p=(1-w)*r.proj+w*x,d=function(v){return v>=20?String(Math.round(v)):v.toFixed(1)};
+      r.tend=r.tend||{pct:0,txt:[]};r.tend.txt=[{fp:f,s:f>=r.own242?1:-1,t:'Fantasy projections have him at '+d(f)+'; Hitboard\u2019s own number is '+d(r.own242)+'. Together: '+d(p)+'.'}].concat(r.tend.txt||[]);
+      r.proj=p;r.sort=p;r.projTxt=d(p);
+    })}catch(e){}
+    return rows;
+  };
 })();
 function top232(){
   var best=null,now=Date.now();

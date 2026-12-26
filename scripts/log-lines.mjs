@@ -5,7 +5,7 @@
 //   writes <out-dir>/lines_open.json      { at, L: { "<lg>|<sid>|<cat>|<player>": row } }   lines whose games are not graded yet
 //          <out-dir>/lines_<yyyy-mm>.json { at, L: [ row ] }                                graded, one file a month
 //   row: [lg, cat, name, team, sid, start, first line, first over price, first under price, last line, over price, under price,
-//         projection, Hitboard's raw chance of the Over at the last line, usage, minutes, result]
+//         projection, Hitboard's raw chance of the Over at the last line, usage, minutes, result, Hitboard's own projection, outside projection (2.42)]
 //   A player who did not play is dropped.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,9 +20,9 @@ const month = st => new Date(st - 5 * 36e5).toISOString().slice(0, 7);
 const open = (PREV && rd(path.join(PREV, 'lines_open.json')) || {}).L || {};
 let added = 0;
 (rd(path.join(OUT, 'lines_now.tmp')) || []).forEach(r => {
-  const [lg, cat, n, t, sid, st, ln, o, u, pj, pO, us, mn] = r; if (!(st > now - 36e5)) return;
+  const [lg, cat, n, t, sid, st, ln, o, u, pj, pO, us, mn, own, fp] = r; if (!(st > now - 36e5)) return;
   const k = [lg, sid, cat, norm(n)].join('|'), old = open[k]; if (!old) added++;
-  open[k] = [lg, cat, n, t, sid, st, old ? old[6] : ln, old ? old[7] : o, old ? old[8] : u, ln, o, u, pj, pO, us, mn, null];
+  open[k] = [lg, cat, n, t, sid, st, old ? old[6] : ln, old ? old[7] : o, old ? old[8] : u, ln, o, u, pj, pO, us, mn, null, own == null ? null : own, fp == null ? null : fp];
 });
 try { fs.unlinkSync(path.join(OUT, 'lines_now.tmp')); } catch (e) {}
 const games = {}; Object.keys(open).forEach(k => { const r = open[k]; if (now - r[5] > 2.5 * 36e5) (games[r[0] + '|' + r[4]] = games[r[0] + '|' + r[4]] || []).push(k); });
