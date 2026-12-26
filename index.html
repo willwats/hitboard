@@ -1837,7 +1837,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.42, Dec 25';
+var BUILD='2.43, Dec 26';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -5763,7 +5763,7 @@ function defLearn(lg,kind0,opp){
 }
 function pxAdj(p){
   var b=pxAdj0(p),l=p.opp?defLearn(p.lg,p.kind,p.opp):0;
-  return Math.max(-15,Math.min(15,b+l));
+  return Math.max(-15,Math.min(15,b+l))*(p.lg==='nba'?.5:1); /* 2.43: half for the NBA, see defTeam243 */
 }
 /* sync finished games into the log; deep=true goes back to the season start */
 function dlogSync(deep){
@@ -8371,7 +8371,7 @@ function spCats(lg){return (SP_CATS[lg]||(PXK[lg]||[])).concat([['pl','Parlays']
 function spTag(r){return r<=.9?['lo','tough']:r>=1.1?['hi','soft']:['mid','average']}
 function spDefNfl(kd,opp){
   if(!opp||!TS[opp])return null;
-  var dm=kd==='rush'?'drush':'dpass',own=defAllow179(opp,kd,mv(opp,dm)),ref=defLg179(kd,leagueAvg(dm)),rk=defRank179(opp,kd,mrank(opp,dm)),n=Object.keys(TS).length,t=spTag(1+defPctNfl(opp,kd)/50);
+  var dm=kd==='rush'?'drush':'dpass',own=defAllow179(opp,kd,mv(opp,dm)),ref=defLg179(kd,leagueAvg(dm)),rk=defRank179(opp,kd,mrank(opp,dm)),n=Object.keys(TS).length,t=spTag(1+(defPctNfl(opp,kd)+defTeam243(opp,kd))/50);
   return {txt:opp+' allows '+hbF0(own)+' '+(kd==='rush'?'rushing':'passing')+' yards a game · '+ordn(rk)+' of '+n,tag:t};
 }
 /* merged spRows (2.0): the base, then 16 steps that used to be separate layers, in the order they ran.
@@ -12431,7 +12431,7 @@ function spRowsLog(lg,cat){
     [[g.a,g.h,0],[g.h,g.a,1]].forEach(function(s){
       var t=dlAb(lg,s[0]),o=dlAb(lg,s[1]),pl=byTeam[t]||[];
       var b=al.by[o],pct=0,def=null;
-      if(b&&b.n>=3&&al.avg){var f=(b.s/b.n)/al.avg;pct=Math.max(-12,Math.min(12,(f-1)*100*.8));
+      if(b&&b.n>=3&&al.avg){var f=(b.s/b.n)/al.avg;pct=Math.max(-12,Math.min(12,(f-1)*100*.8))*(lg==='nba'||lg==='nfl'?.5:1);
         def={txt:o+' allows '+fmt106(b.s/b.n)+' '+C.names[i].toLowerCase()+' a game to opposing players · '+(f>=1.05?'soft':f<=.95?'tough':'average'),tag:f<=.95?['lo','tough']:f>=1.05?['hi','soft']:['mid','average']}}
       pl=pl.slice().sort(function(a,b){return b.a5-a.a5}).slice(0,6);
       if(SP_ONLY&&!SP_ONLY[t]&&!SP_ONLY[o])return;
@@ -14233,16 +14233,20 @@ function defLg179(kind,fb){var s=null,A=defAll179();Object.keys(A).some(function
 function defRank179(opp,kind,fb){var s=defSt179(opp,kind);return s&&s.n>=3&&s.rk?s.rk:fb}
 
 var defInj179;
-function defPctRaw239(opp,kind){
+/* 2.43 (user: "let's make the adjustments to reflect" the matchup): two seasons replayed game by game, each from earlier games only. At half
+   the old strength (35, was 70) the opponent's defense lowered the miss more in every NFL stat both seasons; the same for the NBA in pxAdj.
+   What a team gives up by position (RB, WR, TE; guards, forwards, centers) added nothing on top of that, so it stays a note. */
+function defTeam243(opp,kind){
   var s=defSt179(opp,kind),pct;
-  if(s&&s.rn>=3&&s.adj!=null){var w=s.rn/(s.rn+2);pct=Math.max(-15,Math.min(15,(s.adj-1)*w*70))}
+  if(s&&s.rn>=3&&s.adj!=null){var w=s.rn/(s.rn+2);return Math.max(-10,Math.min(10,(s.adj-1)*w*35))}
   else{
     var dm=kind==='rush'?'drush':'dpass';pct=0;
     try{if(TS[opp]){var f=mv(opp,dm)/leagueAvg(dm);pct=Math.max(-12,Math.min(12,(f-1)*50))}}catch(e){}
-    pct=Math.max(-15,Math.min(15,pct+defLearn('nfl',kind,opp)));
+    pct=.5*Math.max(-15,Math.min(15,pct+defLearn('nfl',kind,opp)));
   }
-  return pct+defInj179(opp,kind).pct;
+  return pct;
 }
+function defPctRaw239(opp,kind){return defTeam243(opp,kind)+defInj179(opp,kind).pct}
 /* 2.39: measured against the league. Every team has hurt defenders by December, so the raw number made the average defense 12% soft
    and nearly every NFL projection too high (Dec 25). The league's average is taken off, so an average defense changes nothing. */
 var DPM239={};
