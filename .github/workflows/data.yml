@@ -1,4 +1,4 @@
-# Hitboard nightly data job: GitHub runs this on its own servers every hour from 5 am to 11 pm Eastern (and any time from
+# Hitboard nightly data job: GitHub runs this on its own servers every hour, day and night (and any time from
 # the Actions tab). GitHub skips many scheduled starts (only 4 of about 16 ran overnight Dec 16-17), so since v450 each run
 # starts the next one itself an hour later (the "next" job below); the schedule below only restarts the chain if it stops.
 # It builds small team-ratings files (scripts/build-data.mjs), saves Hitboard's pre-game NFL scores, every pick and the
@@ -127,7 +127,7 @@ jobs:
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push origin data
-  # v450: start the next run at the next :23, every hour from 5 am to 11 pm Eastern, unless a run is already waiting.
+  # v450: start the next run at the next :23, every hour, unless a run is already waiting.
   # (GitHub lets a run start another with workflow_dispatch; scheduled starts are unreliable.)
   next:
     needs: build
@@ -139,12 +139,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          H=$(date -u +%H); H=$((10#$H))
-          if [ $H -ge 5 ] && [ $H -lt 9 ]; then echo "overnight: the morning schedule restarts the chain"; exit 0; fi
+          # 2.46: runs all night too. It used to stop from midnight to 5 am and wait for the morning schedule, which GitHub often
+          # skips (Dec 25 and 26 it had not restarted by 9:45 am or noon), so the app had no fresh props or picks in the morning.
           now=$(date -u +%s); target=$(( now/3600*3600 + 23*60 )); [ $target -le $((now+120)) ] && target=$((target+3600))
           echo "waiting $(( (target-now)/60 )) minutes"; sleep $((target-now))
-          H=$(date -u +%H); H=$((10#$H))
-          if [ $H -ge 5 ] && [ $H -lt 9 ]; then echo "overnight now"; exit 0; fi
           waiting=$(gh run list -R "$GITHUB_REPOSITORY" -w data.yml -L 10 --json status,databaseId -q "[.[]|select(.databaseId!=${GITHUB_RUN_ID})|select(.status!=\"completed\")]|length")
           if [ "$waiting" != "0" ]; then echo "a run is already waiting ($waiting)"; exit 0; fi
           gh workflow run data.yml -R "$GITHUB_REPOSITORY" --ref main && echo "next run started"

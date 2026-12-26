@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.45, Dec 26';
+var BUILD='2.46, Dec 26';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24522,19 +24522,21 @@ S.bbt=S.bbt||'all';
       var lgs=LG.filter(function(l){return !S.gs||S.gs==='all'||S.gs===l[0]});
       var up=[];lgs.forEach(function(l){(S.feed[l[0]]||[]).forEach(function(g){if(kind(g)==='up')up.push(g)})});
       up=up.filter(function(g){return sel==='today'?dayKey(g.start)===k0:sel==='tomorrow'?dayKey(g.start)===dayKey(now+864e5):g.start<now+7*864e5});
-      var L=[],pend=0,none=0,lo430=0;
+      var L=[],pend=0,none=0,lo430=0,LO=[];
       up.forEach(function(g){
         var d=ddCached(g);if(d===undefined){pend++;return}
         var m=d&&d.mk&&d.mk.filter(function(x){return x.t===cur})[0];
         if(!m||m.score==null){none++;return}
-        try{var it2=bbGame328(g,d,m);if(it2&&!gate430(it2)){lo430++;return}L.push(it2)}catch(e){}
+        try{var it2=bbGame328(g,d,m);if(it2&&!gate430(it2)){lo430++;if(it2.p!=null&&isFinite(it2.p)){it2.l=byP432(it2.p);LO.push(it2)}return}L.push(it2)}catch(e){}
       });
       var by=function(a,c){return gradeRank(c.l)-gradeRank(a.l)||conf374(c)-conf374(a)||c.sum-a.sum||a.g.start-c.g.start};L.sort(by);
       var nm={sp:'spread',ml:'moneyline',tot:'total'}[cur];
       var body='<h3 style="margin:8px 0 4px">Every '+nm+' pick</h3><p class="src" style="margin:0 0 8px">Hitboard’s '+nm+' pick for each game, best grade first. ★ marks a bet that is on the Best bets card; only those count in the record. Tap a bet’s game for the full breakdown before you bet.</p>';
-      if(lo430)body+='<p class="src" style="margin:0 0 8px">'+lo430+' pick'+(lo430>1?'s':'')+' left out: Hitboard gives '+(lo430>1?'them':'it')+' under 55%'+(cur==='tot'?' (53% in college basketball)':'')+'.</p>';
+      if(lo430&&!LO.length)body+='<p class="src" style="margin:0 0 8px">'+lo430+' pick'+(lo430>1?'s':'')+' left out: Hitboard gives '+(lo430>1?'them':'it')+' under 55%'+(cur==='tot'?' (53% in college basketball)':'')+'.</p>';
       if(L.length)body+=L.map(function(it){var on=cardK[it.gid+'|'+it.pick];return (on?'<div class="src" style="margin:0 0 2px 2px;color:var(--good,#5bd08a)"><b>★ On the Best bets card</b></div>':'')+bbCard328(it)}).join('');
-      else if(!pend)body+='<div class="card empty">No '+nm+' picks for these games'+(none?' (no line posted yet)':'')+'. Try Tomorrow, This week or another sport.</div>';
+      else if(!pend)body+='<div class="card empty">'+(LO.length?'No '+nm+' reaches '+(cur==='tot'?'55% (53% in college basketball)':'55%')+' for these games. Every one is listed below.':'No '+nm+' picks for these games'+(none?' (no line posted yet)':'')+'. Try Tomorrow, This week or another sport.')+'</div>';
+      /* 2.46 (user: "there aren't any spreads or total options yet"): the rest used to be only counted; now they are listed, likeliest first */
+      if(LO.length){LO.sort(function(a,c){return c.p-a.p||a.g.start-c.g.start});body+='<h3 style="margin:16px 0 4px">Under '+(cur==='tot'?'55% (53% in college basketball)':'55%')+' ('+LO.length+')</h3><p class="src" style="margin:0 0 8px">Which side Hitboard leans in every other game. These are close to a coin flip, so they never go on the card. A bet at −110 needs 52.4% to break even.</p>'+LO.slice(0,40).map(bbCard328).join('')}
       if(pend)body+='<p class="src" style="margin:4px 0 8px">Grading '+pend+' more game'+(pend>1?'s':'')+'…</p>';
       var s1=h.indexOf('<h3 style="margin:8px 0 4px">'),s2=h.indexOf('<p class="src" style="margin:10px 0 0">',s1);
       if(s1>=0&&s2>s1)h=h.slice(0,s1)+body+h.slice(s2);
@@ -25624,7 +25626,7 @@ var DKOLD237=3*36e5;
 var PJ436={o:null,busy:0,used:0};
 function pj436Load(){
   if(PJ436.busy||typeof fetch!=='function'||window.claude)return;PJ436.busy=1;
-  fetch(HBD_URL333+'props.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
+  fetch(HBD_URL333+'props.json?h='+Math.floor(Date.now()/3e5)).then(function(r){return r.ok?r.json():null}).then(function(o){
     PJ436.busy=0;if(!o||!o.items)return;var fresh=!PJ436.o||PJ436.o.at!==o.at;PJ436.o=o;if(!fresh)return;
     /* 2.37 (user: Sutton receptions 1.5 here, 2.5 on DraftKings): saved lines are only a stand-in. They used to count as read 10
        minutes ago, so the phone kept them up to 30 minutes and GitHub's own job saved them again every hour without ever asking
@@ -25638,10 +25640,32 @@ function pj436Load(){
     try{if(!S.sheet&&S.tab==='props')softRender()}catch(e){}
   }).catch(function(){PJ436.busy=0});
 }
-setTimeout(pj436Load,800);setInterval(pj436Load,60*60000);
+setTimeout(pj436Load,300);
+/* 2.46: GitHub saves a new list about every hour; ask every 5 minutes once the one here is an hour old, and when the app comes back */
+function pj246(){if(!PJ436.o||Date.now()-Date.parse(PJ436.o.at)>60*60000)pj436Load()}
+setInterval(pj246,5*60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(pj246,500)});
+function ghFresh246(){return !navigator246()&&!!PJ436.o&&!!(PJ436.o.items||[]).length&&Date.now()-Date.parse(PJ436.o.at)<2*36e5}
+function navigator246(){try{return !!window.claude||RDY244.off}catch(e){return true}}
 (function(){
   var pb=propBets293;
   propBets293=function(T){
+    /* 2.46 (user: "Can the props be loaded on the GitHub so it's pushed automatically to the app"): while GitHub's list is under 2 hours old it
+       is the list. It used to be a stand-in until the phone had worked out its own, a minute or two later, and then the cards changed. */
+    if(ghFresh246()){
+      var G=[],now6=Date.now(),B6=gradeRank('C');PJ436.used=Date.parse(PJ436.o.at);
+      PJ436.o.items.forEach(function(x){
+        var g=find(x.gid);if(!g||kind(g)!=='up'||!(g.start>now6))return;
+        if(S.gs&&S.gs!=='all'&&S.gs!==g.lg)return;
+        try{if(T&&T.ok&&!T.ok(g))return}catch(e){}
+        if(!BP429.all&&gradeRank(x.l)<B6)return;
+        try{if(isOutInj({lg:x.lg,n:x.o.r.n,t:x.o.r.t}))return}catch(e){}
+        var y={};for(var k in x)y[k]=x[k];y.g=g;y.gh436=1;
+        /* DraftKings' line moved after GitHub graded it: the card stays and says so */
+        try{var lv=dkFor186(x.lg,x.cat,x.pn);if(lv&&lv.ln!=null&&+lv.ln!==+x.o.ln.v)y.mv246=+lv.ln}catch(e){}
+        G.push(y);
+      });
+      return G.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
+    }
     var L=pb.apply(this,arguments);PJ436.used=0;
     try{
       if((L&&L.length)||!PJ436.o||navigator.webdriver)return L;
@@ -25665,7 +25689,7 @@ setTimeout(pj436Load,800);setInterval(pj436Load,60*60000);
   vBprops428=function(){
     var h=vp.apply(this,arguments);
     try{if(PJ436.used){var t=new Date(PJ436.used).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-      h=h.replace('<p class="src" style="margin:0 0 8px">Player props graded','<div class="src" style="margin:0 0 8px"><b>From GitHub’s read at '+esc(t)+'.</b> The app’s own numbers replace it once they are ready.</div><p class="src" style="margin:0 0 8px">Player props graded')}}catch(e){}
+      h=h.replace('<p class="src" style="margin:0 0 8px">Player props graded','<div class="src" style="margin:0 0 8px"><b>Updated '+esc(t)+'.</b> '+(ghFresh246()?'New props come in about every hour.':'The app’s own numbers replace it once they are ready.')+'</div><p class="src" style="margin:0 0 8px">Player props graded')}}catch(e){}
     return h;
   };
 })();
@@ -27720,6 +27744,13 @@ function rdyTxt244(W){
   return W.map(function(l){var n='';try{n=rdyNeed244(l)}catch(e){}return '<div>'+esc(lgName(l))+': '+(n?'loading '+n:'checking the picks')+'…</div>'}).join('');
 }
 /* Props also wait for DraftKings' prop lines, read when the screen opens; once they are in, later re-reads don't hide anything */
+/* 2.46: GitHub's props list is ready to show: it was worked out with everything loaded, so it only needs the games, today's injuries and the
+   grade checks. Anytime TD and Kickers are the phone's own boards and still wait. */
+function rdyGh246(){
+  if(!ghFresh246()||!S.feedAt||!CAL444.o)return false;
+  if(S.pgs==='nfl'&&S.pstc&&/^(atd|kick)$/.test(S.pstc.nfl||''))return false;
+  return Date.now()-RDY244.t0>25000||['nfl','nba','nhl'].every(function(l){return rdyNeed244(l)!=='injuries'});
+}
 function rdyPx244(){return RDY244.off||!!RDY244.px}
 function rdyBox244(sport,cards){
   var W=rdyWait244(sport);
@@ -27749,7 +27780,8 @@ function rdyTick244(){
   });
   /* the note goes away once the late data is in */
   Object.keys(RDY244.late).forEach(function(l){if(RDY244.late[l]){try{if(!rdyNeed244(l)){RDY244.late[l]=false;RDY244.ep[l]++;ch=true}else open++}catch(e){}}});
-  if(!RDY244.px&&S.tab==='props'&&!rdyWait244(S.pgs).length){
+  var gh=rdyGh246();if(gh!==!!RDY244.gh){RDY244.gh=gh;if(S.tab==='props')ch=true}
+  if(!gh&&!RDY244.px&&S.tab==='props'&&!rdyWait244(S.pgs).length){
     var n=NET244,quiet=!n.busy.dk&&Date.now()-(n.last.dk||0)>2000;
     /* and until every player's chance is worked out (a few are done per pass) and the list comes out the same twice */
     var done=false;RDY244.pq=(RDY244.pq||0)+1;
@@ -27762,7 +27794,7 @@ function rdyTick244(){
   }
   if(ch)rdyDraw244();
   try{var E=document.querySelectorAll('[data-rdy244]');for(var i=0;i<E.length;i++){var t=rdyTxt244(rdyWait244(E[i].getAttribute('data-rdy244')))||'Player props: loading DraftKings’ lines and checking each player…';if(E[i].innerHTML!==t)E[i].innerHTML=t}}catch(e){}
-  clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,open?(S.tab==='props'&&!RDY244.px&&!rdyWait244(S.pgs).length?800:2500):15000);
+  clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,S.tab==='props'&&!RDY244.gh&&!RDY244.px&&(ghFresh246()||!rdyWait244(S.pgs).length)?800:open?2500:15000);
 }
 (function(){
   /* a sport the screen is waiting for counts as in focus, so its season ratings load now */
@@ -27781,7 +27813,7 @@ function rdyTick244(){
   autoRecordProps=hold(autoRecordProps);
   /* a list screen: its buttons stay, its cards wait */
   var cut=function(h,sport,px){
-    if(typeof h!=='string')return h;
+    if(typeof h!=='string'||(px||PV425.inner)&&rdyGh246())return h;
     if(!rdyWait244(sport).length&&(!px||rdyPx244())){var L=rdyLate244(sport);if(!L)return h;var j=at(h);return h.slice(0,j)+L+h.slice(j)}
     return h.slice(0,at(h))+rdyBox244(sport,3);
   };
@@ -27790,7 +27822,7 @@ function rdyTick244(){
     if(i>=0)return i+6;var q=h.lastIndexOf('<h3',e);return q>=0?q:e;
   };
   var vb=vBest328;vBest328=function(){return cut(vb.apply(this,arguments),S.gs)};
-  var vo=vBoard;vBoard=function(){var h=vo.apply(this,arguments);if(S.tab!=='props')return h;if(!rdyPx244()){clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,1500)}return cut(h,S.pgs,1)};
+  var vo=vBoard;vBoard=function(){var h=vo.apply(this,arguments);if(S.tab!=='props')return h;if(typeof h==='string'&&rdyGh246())h=h.replace(/<div class="src" style="margin:0 0 8px"><b>(Loading prop lines…|Building prop projections…)<\/b><\/div>/,'');if(!rdyPx244()&&!rdyGh246()){clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,1500)}return cut(h,S.pgs,1)};
   var vg=vGames;vGames=function(){
     var h=vg.apply(this,arguments);if(typeof h!=='string')return h;
     var W=rdyWait244(S.gs),i=h.indexOf('<h3 style="margin:16px 0 8px">');if(i<0)return h;
@@ -27811,7 +27843,12 @@ function rdyTick244(){
     try{['nfl','nba','nhl'].forEach(function(l){loadInj(l)})}catch(e){}
     rdyDraw244();clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,2500);
   });
-  RDY244.tm=setTimeout(rdyTick244,3000);
+  RDY244.tm=setTimeout(rdyTick244,2000);
+  var bc=bbCard328;bbCard328=function(it){
+    var h=bc.apply(this,arguments);
+    try{var x=it&&it.px;if(!x||x.mv246==null)return h;var a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);if(i<0)return h;
+      return h.slice(0,i)+'<div style="margin-top:4px;font-size:13.5px;color:var(--warn,#e0b04c)"><b>DraftKings has moved this line to '+esc(x.mv246)+'.</b> Hitboard’s chance is for '+esc(x.o.ln.v)+'.</div>'+h.slice(i)}catch(e){return h}
+  };
 })();
 
 })();
