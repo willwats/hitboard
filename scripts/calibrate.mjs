@@ -274,6 +274,21 @@ const PG = Object.values(pg.picks || {}).filter(Boolean);
 tAdd('cbbtot', 'College basketball totals', { w: 210, n: 377, need: .524 }, PG.filter(x => x.lg === 'ncaamb' && x.t === 'tot'));
 tAdd('nbasp', 'NBA spreads', { w: 50, n: 80, need: .524 }, PG.filter(x => x.lg === 'nba' && x.t === 'sp'));
 tAdd('nbareb', 'NBA rebound Unders (every line)', { w: 419, n: 729, need: .543 }, LINES.filter(r => r[0] === 'nba' && r[1] === 'nreb' && r[16] !== r[9]).map(r => ({ st: r[5], px: r[11], res: r[16] < r[9] ? 'W' : 'L' })));
+// 2.47: every spread pick, watched from Dec 26 (user: "Let's start monitoring the spreads"). b = before, s = since. Nothing is changed by this;
+// the off-the-card rules and the learned DraftKings share (mkt.sp) work as before. mv = DraftKings' line after the pick: toward it, against it, same.
+const SPR = PG.filter(x => x.t === 'sp' && (x.res === 'W' || x.res === 'L')).map(x => {
+  const m = /^(\S+)\s+([+-]?\d+(?:\.\d+)?)$/.exec(x.pick || ''), side = x.side || (m && m[1] === x.h ? 'h' : m && m[1] === x.a ? 'a' : null);
+  return { lg: x.lg, st: x.st, res: x.res, side, num: x.num != null ? x.num : m ? +m[2] : null, px: x.px, num0: x.num0, cl: x.cl }; });
+const wl = L => ({ w: L.filter(x => x.res === 'W').length, n: L.length });
+const spRow = (name, L, need0) => {
+  const s = wl(L.filter(x => x.st >= T0)), b = wl(L.filter(x => x.st < T0)), I = L.map(x => impA(x.px)).filter(v => v != null), need = I.length >= 5 ? I.reduce((a, v) => a + v, 0) / I.length : need0;
+  const z = s.n ? (s.w / s.n - need) / Math.sqrt(need * (1 - need) / s.n) : 0, mv = [0, 0, 0];
+  L.forEach(x => { if (x.num0 == null || x.cl == null) return; const d = x.num0 - x.cl; mv[d > 0 ? 0 : d < 0 ? 1 : 2]++; });
+  return { name, b, s, need: Math.round(1000 * need) / 1000, mv, verdict: s.n < 50 ? 'Too early: ' + s.n + ' of 50 results' : z >= 1.64 ? 'Working' : z <= -1.64 ? 'Not working: time to change it' : s.w / s.n >= need ? 'Ahead, not proven' : 'Behind, not proven' };
+};
+const NOH = SPR.filter(x => x.lg !== 'nhl' && x.num != null && x.side), cut = (name, f) => { const r = spRow(name, NOH.filter(f), .524); delete r.verdict; return r; };
+const spw = { from: T0, lg: [['nfl', 'NFL'], ['ncaafb', 'College football'], ['nba', 'NBA'], ['ncaamb', 'College basketball'], ['nhl', 'NHL (+1.5 / -1.5)']].map(([k, n]) => Object.assign({ k }, spRow(n, SPR.filter(x => x.lg === k), k === 'nhl' ? .68 : .524))),
+  cuts: [cut('Underdogs', x => x.num > 0), cut('Favorites', x => x.num < 0), cut('Home side', x => x.side === 'h'), cut('Away side', x => x.side === 'a'), cut('Line of 3 or less', x => Math.abs(x.num) <= 3), cut('Line of 3.5 to 7', x => Math.abs(x.num) > 3 && Math.abs(x.num) <= 7), cut('Line over 7', x => Math.abs(x.num) > 7)] };
 // the lower bar for college totals goes back to 55% if the ones it lets in (53-55%) stop winning
 const CT = PG.filter(x => x.lg === 'ncaamb' && x.t === 'tot' && x.st >= T0 && x.p >= .53 && x.p < .55 && (x.res === 'W' || x.res === 'L')), ct53 = CT.length >= 40 && CT.filter(x => x.res === 'W').length / CT.length < .5;
 // 2.42: how much outside fantasy projections count in a player's projection. For every graded line with both numbers, the share that would have
@@ -287,6 +302,7 @@ const out = {
   at: new Date().toISOString(),
   fan,
   tests,
+  spw,
   lines: { n: LINES.length, used: LL.length },
   gap,
   sit229,
