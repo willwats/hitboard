@@ -284,6 +284,20 @@ details.more{margin-top:16px;border-top:1px solid rgba(128,128,128,.3)}details.m
     });
   };
 })();
+/* 2.45: which data requests are still out (injuries per sport, Hitboard's own files on GitHub), so picks can wait for them (RDY244) */
+var NET244={busy:{},last:{},done:{}};
+(function(){
+  if(typeof window==='undefined'||typeof window.fetch!=='function')return;
+  var f0=window.fetch;
+  window.fetch=function(input){
+    var p=f0.apply(this,arguments);
+    try{
+      var u=typeof input==='string'?input:(input&&input.url)||'',m=/sports\/([a-z-]+\/[a-z-]+)\/injuries/.exec(u),k=m?m[1]:/\/propBets/.test(u)?'dk':/willwats\/hitboard\/data\//.test(u)?'gh':null;
+      if(k&&p&&p.then){NET244.busy[k]=(NET244.busy[k]||0)+1;var e=function(){NET244.busy[k]--;NET244.last[k]=Date.now();NET244.done[k]=Date.now()};p.then(e,e)}
+    }catch(e){}
+    return p;
+  };
+})();
 /* v447: while the app is starting, the screen is drawn once, at the end (older versions each redrew it as they loaded) */
 var BOOT447=true;
 /* v384: cloud data pulled on the previous load is applied here, before any code reads localStorage */
@@ -1837,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.44, Dec 26';
+var BUILD='2.45, Dec 26';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -12588,7 +12602,7 @@ function dtRead(lg,only,done){
 }
 /* all leagues, one after another, then again as new games appear */
 function dtAll(){
-  var order=['ncaafb','nfl','nba','ncaamb'],i=0;
+  var order=['nfl','nba','ncaafb','ncaamb'],i=0; /* 2.45: pro leagues first (was college football), so their picks are ready sooner on a new phone */
   var go=function(){
     if(i>=order.length){return}
     var lg=order[i++];
@@ -27671,6 +27685,133 @@ function propPos232(x){try{var r=x.o.r;return posTxt232(x.lg,r.n,r.t,x.g||find(x
       return h.slice(0,i)+esc(r.t)+' · '+esc(p)+' · '+h.slice(i+t.length);
     }catch(e){return h}
   };
+})();
+
+
+/* 2.45 (user, Dec 26: "make that fix so I don't see it until it's finished loading"): picks used to show while data was still coming in, and
+   about 20 games changed a pick in the first 45 seconds (season ratings, injuries, box scores and Hitboard's GitHub files arrive one by one).
+   A sport's picks, scores and props now stay hidden until its data is in and two checks in a row give the same picks and scores. After two
+   minutes they show anyway, with a note. Coming back after 30+ minutes away starts the wait again. Nothing half-loaded is saved to the log.
+   Off for GitHub's own run, which waits for the network by itself. */
+var RDY244={ok:{},late:{},ep:{},sig:{},t0:Date.now(),calc:0,CAP:120000,px:0,off:!!window.claude};
+try{if(navigator.webdriver&&!localStorage.getItem('hb.rdy244t'))RDY244.off=true}catch(e){}
+function rdyUp244(lg){var now=Date.now(),hz=lg==='nfl'?7*864e5:lg==='ncaafb'?5*864e5:2*864e5;return (S.feed[lg]||[]).filter(function(g){return kind(g)==='up'&&g.start>now&&g.start<now+hz}).sort(function(a,b){return a.start-b.start})}
+/* what a sport is still waiting for; '' when everything is in */
+function rdyNeed244(lg){
+  var now=Date.now(),age=now-RDY244.t0,q=function(k){return !NET244.busy[k]&&now-(NET244.last[k]||0)>1500};
+  if(!S.feedAt||!S.feed[lg])return 'scores and lines';
+  if(!rdyUp244(lg).length)return '';
+  if(lg==='nfl'||lg==='nba'||lg==='nhl'){if(!S.inj||!S.inj[lg]||!(NET244.done[ESPN[lg]]>=RDY244.t0)||!q(ESPN[lg]))return 'injuries'}
+  if(age<5000||!q('gh'))return 'team and player data';
+  if(HBL_LGS.indexOf(lg)>=0){if(!HBL.idbReady)return 'season ratings';if(!HBL.fails&&!(now-(hblLat345()[lg]||0)<3*36e5))return 'season ratings'}
+  if(lg==='ncaamb')return ''; /* its picks come from the season ratings and T-Rank, not from box scores */
+  if(MX_LGS.indexOf(lg)>=0){if(age<7500||Object.keys(MX.qset).some(function(k){return k.indexOf(lg+'|')===0}))return 'matchups'}
+  if(DL_LG[lg]){
+    var T=dtTeams(lg),n={},thin;Object.keys(S.dlog).forEach(function(k){var g=S.dlog[k];if(g.lg===lg&&g.s)g.s.forEach(function(x){n[x.t]=(n[x.t]||0)+1})});
+    thin=T.filter(function(t){return (n[t.k]||0)<({nfl:10,nba:15,ncaafb:8}[lg]||3)});
+    if(thin.length&&(S.dtBusy||thin.some(function(t){return !S.dtTried[lg+'|'+t.k]})))return 'box scores';
+  }
+  return '';
+}
+function rdyG244(g){return RDY244.off||!g||kind(g)!=='up'||!!RDY244.ok[g.lg]}
+/* leagues a screen is waiting for */
+function rdyWait244(sport){if(RDY244.off)return [];return LG.map(function(l){return l[0]}).filter(function(l){return l!=='mlb'&&(!sport||sport==='all'||sport===l)&&!RDY244.ok[l]&&(!S.feedAt||rdyUp244(l).length>0)})}
+function rdyTxt244(W){
+  return W.map(function(l){var n='';try{n=rdyNeed244(l)}catch(e){}return '<div>'+esc(lgName(l))+': '+(n?'loading '+n:'checking the picks')+'…</div>'}).join('');
+}
+/* Props also wait for DraftKings' prop lines, read when the screen opens; once they are in, later re-reads don't hide anything */
+function rdyPx244(){return RDY244.off||!!RDY244.px}
+function rdyBox244(sport,cards){
+  var W=rdyWait244(sport);
+  return '<div class="card" role="status" style="margin:0 0 10px"><b>Loading the latest data</b><div class="src" style="margin-top:4px">Picks show up once everything is in, so they don’t change on you.</div><div class="src" data-rdy244="'+esc(sport||'all')+'" style="margin-top:6px">'+(W.length?rdyTxt244(W):'Player props: loading DraftKings’ lines and checking each player…')+'</div></div>'+(cards&&window.sk446?sk446(cards):'');
+}
+function rdyLate244(sport){
+  var L=LG.map(function(l){return l[0]}).filter(function(l){return RDY244.late[l]&&(!sport||sport==='all'||sport===l)});
+  return L.length?'<p class="src" style="margin:0 0 8px">Some '+L.map(function(l){return esc(lgName(l))}).join(', ')+' data is still loading, so those picks may change.</p>':'';
+}
+function rdyDraw244(){try{if(S.sheet){if(S.sheet.type==='fgame')renderSheet()}else if(/^(games|best|props)$/.test(S.tab))render()}catch(e){}}
+function rdyTick244(){
+  if(RDY244.off)return;
+  var open=0,ch=false,age=Date.now()-RDY244.t0;
+  LG.forEach(function(l){
+    var lg=l[0];if(lg==='mlb'||RDY244.ok[lg])return;
+    try{
+      var G=rdyUp244(lg);if(!S.feedAt||!G.length){if(!S.feedAt||age<RDY244.CAP)open++;return}
+      var need=rdyNeed244(lg),late=age>RDY244.CAP;
+      if(need==='season ratings'&&!HBL.busy&&hblDue340())hblLoad(false);
+      if(need&&!late){open++;RDY244.sig[lg]=null;return}
+      /* fresh numbers for the soonest games, compared with the last check */
+      RDY244.ep[lg]=(RDY244.ep[lg]||0)+1;RDY244.calc++;var sg;
+      try{sg=G.slice(0,12).map(function(g){var d=ddFor(g);return g.id+':'+(d&&d.pred?Math.round(d.pred.a*2)+'-'+Math.round(d.pred.h*2):'')+':'+((d&&d.mk)||[]).map(function(m){return m.pick}).join()}).join('|')}finally{RDY244.calc--}
+      if(sg===RDY244.sig[lg]||late){RDY244.ok[lg]=Date.now();RDY244.late[lg]=late&&!!need;ch=true}
+      else{RDY244.sig[lg]=sg;open++}
+    }catch(e){if(age>RDY244.CAP){RDY244.ok[lg]=Date.now();ch=true}else open++}
+  });
+  /* the note goes away once the late data is in */
+  Object.keys(RDY244.late).forEach(function(l){if(RDY244.late[l]){try{if(!rdyNeed244(l)){RDY244.late[l]=false;RDY244.ep[l]++;ch=true}else open++}catch(e){}}});
+  if(!RDY244.px&&S.tab==='props'&&!rdyWait244(S.pgs).length){
+    var n=NET244,quiet=!n.busy.dk&&Date.now()-(n.last.dk||0)>2000;
+    /* and until every player's chance is worked out (a few are done per pass) and the list comes out the same twice */
+    var done=false;RDY244.pq=(RDY244.pq||0)+1;
+    if(quiet&&(n.done.dk>=RDY244.t0||RDY244.pq>2)){
+      var g0=S.gs;S.gs=S.pgs||'all';
+      try{var PB=propBets293(gdTest())||[],sg2=PB.map(function(x){return x.pick+x.l}).sort().join('|');done=!_pp293.wait&&sg2===RDY244.ps;RDY244.ps=_pp293.wait?null:sg2}catch(e){done=RDY244.pq>8}finally{S.gs=g0}
+    }
+    if(!RDY244.pt)RDY244.pt=Date.now();
+    if(done||Date.now()-RDY244.pt>60000){RDY244.px=Date.now();ch=true}else open++;
+  }
+  if(ch)rdyDraw244();
+  try{var E=document.querySelectorAll('[data-rdy244]');for(var i=0;i<E.length;i++){var t=rdyTxt244(rdyWait244(E[i].getAttribute('data-rdy244')))||'Player props: loading DraftKings’ lines and checking each player…';if(E[i].innerHTML!==t)E[i].innerHTML=t}}catch(e){}
+  clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,open?(S.tab==='props'&&!RDY244.px&&!rdyWait244(S.pgs).length?800:2500):15000);
+}
+(function(){
+  /* a sport the screen is waiting for counts as in focus, so its season ratings load now */
+  var hf=hbFocus345;hbFocus345=function(lg){if(hf(lg))return true;try{return rdyWait244(S.tab==='props'?S.pgs:S.gs).indexOf(lg)>=0}catch(e){return false}};
+  var s0=gSig319;gSig319=function(g){return s0(g)+'|e'+(RDY244.ep[g.lg]||0)};
+  var f0=ddFor;ddFor=function(g){if(!RDY244.calc&&!rdyG244(g))return undefined;return f0.apply(this,arguments)};
+  var c0=ddCached;ddCached=function(g){
+    if(!RDY244.calc&&!rdyG244(g))return undefined;
+    var v=c0.apply(this,arguments);
+    /* GitHub's hourly copy is a stand-in from before; showing it and then the phone's own would be another change */
+    try{if(v&&!RDY244.off&&GD437.o&&GD437.o.games[g.id]&&GD437.o.games[g.id].d===v)return undefined}catch(e){}
+    return v;
+  };
+  var hold=function(f){var T=0;return function(){var t=this,a=arguments;if(rdyWait244('all').length){if(!T)T=setTimeout(function(){T=0;hold1()},5000);return}return f.apply(t,a);function hold1(){try{f===tp0?trackPicks():autoRecordProps()}catch(e){}}}};
+  var tp0=trackPicks;trackPicks=hold(tp0);
+  autoRecordProps=hold(autoRecordProps);
+  /* a list screen: its buttons stay, its cards wait */
+  var cut=function(h,sport,px){
+    if(typeof h!=='string')return h;
+    if(!rdyWait244(sport).length&&(!px||rdyPx244())){var L=rdyLate244(sport);if(!L)return h;var j=at(h);return h.slice(0,j)+L+h.slice(j)}
+    return h.slice(0,at(h))+rdyBox244(sport,3);
+  };
+  var at=function(h){
+    var c=h.search(/class="(gc256|card)/),e=c>=0?h.lastIndexOf('<',c):h.length,k=h.lastIndexOf('class="chips"',e),i=k>=0?h.indexOf('</div>',k):-1;
+    if(i>=0)return i+6;var q=h.lastIndexOf('<h3',e);return q>=0?q:e;
+  };
+  var vb=vBest328;vBest328=function(){return cut(vb.apply(this,arguments),S.gs)};
+  var vo=vBoard;vBoard=function(){var h=vo.apply(this,arguments);if(S.tab!=='props')return h;if(!rdyPx244()){clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,1500)}return cut(h,S.pgs,1)};
+  var vg=vGames;vGames=function(){
+    var h=vg.apply(this,arguments);if(typeof h!=='string')return h;
+    var W=rdyWait244(S.gs),i=h.indexOf('<h3 style="margin:16px 0 8px">');if(i<0)return h;
+    if(!W.length)return h.slice(0,i)+rdyLate244(S.gs)+h.slice(i);
+    h=h.replace(/<p class="src" style="margin:-4px 0 8px">Building Hitboard’s picks for [^<]*<\/p>/,'');
+    return h.slice(0,i)+rdyBox244(S.gs,0)+h.slice(i);
+  };
+  var fs=feedSheet;feedSheet=function(g){
+    var h=fs.apply(this,arguments);
+    if(rdyG244(g)||typeof h!=='string')return h;
+    var i=h.indexOf('<div class="chips" role="navigation"');return (i>=0?h.slice(0,i):'')+'<div style="margin-top:12px">'+rdyBox244(g.lg,2)+'</div>';
+  };
+  /* back after 30+ minutes: injuries are read again and picks wait for them */
+  var hid=0;document.addEventListener('visibilitychange',function(){
+    if(document.hidden){hid=Date.now();return}
+    if(!hid||Date.now()-hid<30*60000||RDY244.off)return;
+    hid=0;RDY244.t0=Date.now();RDY244.ok={};RDY244.late={};RDY244.sig={};RDY244.px=0;RDY244.pq=0;RDY244.pt=0;RDY244.ps=null;
+    try{['nfl','nba','nhl'].forEach(function(l){loadInj(l)})}catch(e){}
+    rdyDraw244();clearTimeout(RDY244.tm);RDY244.tm=setTimeout(rdyTick244,2500);
+  });
+  RDY244.tm=setTimeout(rdyTick244,3000);
 })();
 
 })();
