@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.49, Dec 27';
+var BUILD='2.50, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -12463,9 +12463,9 @@ var spRows141=spRows;
 /* the game window lists the props for the game even when none were saved before */
 function gpRows(g){
   var lg=g.lg,ab=function(x){return lg==='nfl'?nt(String(x||'').toUpperCase()):dlAb(lg,x)},ta=ab(g.a),th=ab(g.h),out=[];
-  SP_ONLY={};SP_ONLY[ta]=1;SP_ONLY[th]=1;
+  SP_ONLY={};SP_ONLY[ta]=1;SP_ONLY[th]=1;var gp0=GP250;GP250=g;
   try{pbCats(lg).forEach(function(c){pbRows(lg,c[0]).forEach(function(o){var t=ab(o.r.t);if(t!==ta&&t!==th)return;var G=gradeBest(lg,o.cat,o.r,o);o.gs=G?G.sum:-99;o.gr=G;out.push(o)})})}catch(e){}
-  SP_ONLY=null;
+  SP_ONLY=null;GP250=gp0;
   return out.sort(function(a,b){return b.gs-a.gs});
 }
 var gbxProps141=gbxProps;
@@ -14838,10 +14838,39 @@ DKCAT186.ncaamb=DKCAT186.nba;
 function dkCat186(lg,s){var L=DKCAT186[lg]||[];for(var i=0;i<L.length;i++){if(/combo|\+|&|alt|1st|2nd|3rd|first|last|quarter|half|period|longest|milestone|\band\b|,|team|double|triple|exact|\d\+/i.test(s))return null;if(L[i][0].test(s))return L[i][1]}return null}
 function numIn186(o,keys){for(var i=0;i<keys.length;i++){var v=o&&o[keys[i]];if(v!=null&&typeof v==='object')v=v.value!=null?v.value:v.american!=null?v.american:v.displayValue;var n=parseFloat(v);if(isFinite(n))return n}return null}
 
-function dkFor186(lg,cat,name){
+/* 2.50: the line of ONE game. With sid, that game's line only; without, the line of the first of his games that has not started. It used to be
+   whichever game's lines were read last, so a line could come from another game. */
+function dkFor186(lg,cat,name,sid){
   var key=cat+'|'+normName(name),best=null;
-  Object.keys(S.dk186).forEach(function(k){if(k.indexOf(lg+'|')!==0)return;var x=S.dk186[k].by[key];if(x&&(!best||S.dk186[k].at>best.at))best={at:S.dk186[k].at,x:x}});
+  if(sid!=null){var D=S.dk186[lg+'|'+sid];return D&&D.by&&D.by[key]||null}
+  var st={};(S.feed[lg]||[]).forEach(function(g){if(g&&g.sid)st[lg+'|'+g.sid]=kind(g)==='up'?g.start:0});
+  Object.keys(S.dk186).forEach(function(k){if(k.indexOf(lg+'|')!==0)return;var x=S.dk186[k].by[key];if(!x)return;var t=st[k];if(t===0)return;if(t==null)t=9e15;if(!best||t<best.t)best={t:t,x:x}});
   return best?best.x:null;
+}
+/* 2.50 (user: "make sure the correct opponent is being showed and that right props are being showed"): one place decides which game a prop
+   belongs to, for every screen. The log-based rows hold a projection for every game in the next 8 days; screens took the first one they
+   found and set it against the next game. GP250 is the game whose page is being drawn, otherwise it is the team's next game. */
+var GP250=null;
+function ab250(lg,x){return lg==='nfl'?nt(String(x||'').toUpperCase()):dlAb(lg,x)}
+function inG250(g,t){return ab250(g.lg,g.a)===t||ab250(g.lg,g.h)===t}
+function vs250(g,team,opp){var t=ab250(g.lg,team),o=ab250(g.lg,opp),a=ab250(g.lg,g.a),h=ab250(g.lg,g.h);return !!t&&!!o&&((t===a&&o===h)||(t===h&&o===a))}
+function rows250(lg,cat,R){
+  var N={},seen={},out=[];
+  R.forEach(function(o){
+    var r=o&&o.r;if(!r)return;var t=ab250(lg,r.t),g=GP250&&GP250.lg===lg&&inG250(GP250,t)?GP250:null;
+    if(!g){if(!(t in N)){var b=null;(S.feed[lg]||[]).forEach(function(q){if(kind(q)==='up'&&inG250(q,t)&&(!b||q.start<b.start))b=q});N[t]=b}g=N[t]}
+    if(!g){if(!(S.feed[lg]||[]).length)out.push(o);return}
+    if(!vs250(g,r.t,o.opp))return;
+    var k=t+'|'+normName(r.n);if(seen[k])return;seen[k]=1;
+    var q={};for(var z in o)q[z]=o[z];q.gid=g.id;
+    if(!(q.ln&&q.ln.own)){
+      var d=dkFor186(lg,cat,r.n,g.sid),was=q.ln&&q.ln.v,wd=q.ln&&q.ln.base==='dk';
+      if(d&&d.ln>0)q.ln={v:d.ln,own:false,base:'dk',o:d.o,u:d.u};else if(wd)try{q.ln=pbLine186(lg,cat,r.n,r.proj)}catch(e){return}
+      if(q.ln&&q.ln.v!==was)try{var c=pbCalc(lg,cat,r.n,q.ln.v,q.opp,false);q.c=c;q.rate=c&&c.l10.n>=5?c.l10.h.o/c.l10.n:null;q.st=pbStreak(c)}catch(e){}
+    }
+    out.push(q);
+  });
+  return out;
 }
 /* load lines for the next day's games in the background, and whenever a game is opened */
 function dkSweep186(){
@@ -18159,9 +18188,9 @@ function propBets293(T){
       rows.forEach(function(o){
         try{
           if(!o||!o.r||!o.ln||!(o.ln.v>0))return;
-          var gid=feedGidFor(lg,o.r.t);if(!gid)return;var g=find(gid);if(!g||kind(g)!=='up'||!(g.start>now)||!T.ok(g))return;
+          var gid=o.gid||feedGidFor(lg,o.r.t);if(!gid)return;var g=find(gid);if(!g||kind(g)!=='up'||!(g.start>now)||!T.ok(g))return;
           /* 2.49: a player can also have a projection for his NEXT game; it was being set against this game's line (Dec 27: 8 NFL, 18 NBA props) */
-          if(/^(nfl|nba|nhl)$/.test(lg)&&o.opp&&o.opp!==g.a&&o.opp!==g.h)return;
+          if(!vs250(g,o.r.t,o.opp))return;
           try{if(isOutInj({lg:lg,n:o.r.n,t:o.r.t}))return}catch(e){}
           var cat=o.cat||cc[0],G=gradeBest(lg,cat,o.r,o);if(!G||!G.letter||!rcOk292(G.letter))return;
           var lab=String(cc[1]||cat).toLowerCase(),pick=o.r.n+' '+G.dir+' '+o.ln.v+' '+lab,PP=rcPropP292(lg,cat,o,G.dir,G.letter);
@@ -25599,8 +25628,10 @@ function dkEv434(u){
   pbRows=function(lg,cat){
     if(arguments.length>2)return pr.apply(this,arguments);
     var sig=(S.feedAt||0)+'|'+Object.keys(S.dk186||{}).length+'|'+Object.keys(S.dk186||{}).reduce(function(a,k){return Math.max(a,S.dk186[k].at||0)},0)+'|'+Math.floor(Date.now()/60000);
-    var k=lg+'|'+cat,c=PC[k];if(c&&c.sig===sig)return c.v;
-    var v=pr.apply(this,arguments);PC[k]={sig:sig,v:v};return v;
+    /* 2.50: a game page's shorter list has its own entry; it used to replace the full list for up to a minute */
+    var k=lg+'|'+cat+'|'+(GP250?GP250.id:'')+'|'+(SP_ONLY?Object.keys(SP_ONLY).sort().join(','):''),c=PC[k];if(c&&c.sig===sig)return c.v;
+    var v=pr.apply(this,arguments);if(Array.isArray(v)&&/^(nfl|nba|nhl|ncaafb|ncaamb)$/.test(lg))v=rows250(lg,cat,v);
+    if(Object.keys(PC).length>80)PC={};PC[k]={sig:sig,v:v};return v;
   };
 })();
 
@@ -25665,6 +25696,11 @@ function altP249(A,v){
   for(var i=0;i<A.length;i++){if(A[i][0]===v)return A[i][1];if(A[i][0]>v){var a=A[i-1],b=A[i];return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0])}}
   return null;
 }
+/* 2.50: GitHub checks every prop against ESPN's schedule, rosters and injuries and DraftKings' board (scripts/verify-props.mjs) before saving */
+function chk250(){
+  var c=PJ436.o&&PJ436.o.chk;if(!c)return '';
+  return esc(c.ok)+' props passed the game, opponent, player and line check'+(c.removed?'; '+esc(c.removed)+' failed and were removed':'')+(c.unchecked?'; '+esc(c.unchecked)+' could not be checked':'')+'. ';
+}
 function reline249(x,lv){
   var was=+x.o.ln.v,v=+lv.ln,pr=altP249(x.alt,v);if(pr==null)return null;
   var y={},k,sw=function(t){return typeof t==='string'?t.replace(' '+x.dir+' '+was+' ',' '+x.dir+' '+v+' '):t};
@@ -25697,10 +25733,12 @@ function navigator246(){try{return !!window.claude||RDY244.off}catch(e){return t
         if(S.gs&&S.gs!=='all'&&S.gs!==g.lg)return;
         try{if(T&&T.ok&&!T.ok(g))return}catch(e){}
         try{if(isOutInj({lg:x.lg,n:x.o.r.n,t:x.o.r.t}))return}catch(e){}
-        if(/^(nfl|nba|nhl)$/.test(x.lg)&&x.o.opp&&x.o.opp!==g.a&&x.o.opp!==g.h)return;
+        if(!vs250(g,x.o.r.t,x.o.opp))return;
+        /* DraftKings' lines for this game were read after GitHub's list and he is not in them: DraftKings took the prop down */
+        var D5=S.dk186[g.lg+'|'+g.sid];if(D5&&D5.at>PJ436.used&&!dkFor186(x.lg,x.cat,x.pn,g.sid))return;
         var y={};for(var k in x)y[k]=x[k];
         /* DraftKings' line moved after GitHub graded it: graded again at the new line (2.49); without the numbers for that, the card says so */
-        try{var lv=dkFor186(x.lg,x.cat,x.pn);if(lv&&lv.ln!=null&&+lv.ln!==+x.o.ln.v)y=reline249(x,lv)||(y.mv246=+lv.ln,y)}catch(e){}
+        try{var lv=dkFor186(x.lg,x.cat,x.pn,g.sid);if(lv&&lv.ln!=null&&+lv.ln!==+x.o.ln.v)y=reline249(x,lv)||(y.mv246=+lv.ln,y)}catch(e){}
         y.g=g;y.gh436=1;
         if(!BP429.all&&gradeRank(y.l)<B6)return;
         G.push(y);
@@ -25730,7 +25768,7 @@ function navigator246(){try{return !!window.claude||RDY244.off}catch(e){return t
   vBprops428=function(){
     var h=vp.apply(this,arguments);
     try{if(PJ436.used){var t=new Date(PJ436.used).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-      h=h.replace('<p class="src" style="margin:0 0 8px">Player props graded','<div class="src" style="margin:0 0 8px"><b>Updated '+esc(t)+'.</b> '+(ghFresh246()?'New props come in about every hour.':'The app’s own numbers replace it once they are ready.')+'</div><p class="src" style="margin:0 0 8px">Player props graded')}}catch(e){}
+      h=h.replace('<p class="src" style="margin:0 0 8px">Player props graded','<div class="src" style="margin:0 0 8px"><b>Updated '+esc(t)+'.</b> '+(ghFresh246()?chk250()+'New props come in about every hour.':'The app’s own numbers replace it once they are ready.')+'</div><p class="src" style="margin:0 0 8px">Player props graded')}}catch(e){}
     return h;
   };
 })();
