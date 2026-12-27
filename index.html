@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.56, Dec 27';
+var BUILD='2.57, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -20063,9 +20063,9 @@ function tests241(){
   var C=CAL444.o,L=C&&C.tests;if(!L||!L.length)return '';
   var pc=function(w,n){return n?Math.round(100*w/n)+'%':'\u2014'};
   var A=C.lines;
-  return '<div class="card" style="margin:0 0 10px"><b style="font-size:15px">Groups being tested</b><p class="src" style="margin:4px 0 8px">These looked good in the results through Dec 24. That is how they were found, so only the \u201cSince\u201d column shows whether they hold up.</p>'+
+  return '<div class="card" style="margin:0 0 10px"><b style="font-size:15px">Groups being tested</b><p class="src" style="margin:4px 0 8px">These looked good in past results. That is how they were found, so only the \u201cSince\u201d column, which counts new games, shows whether they hold up. Each gets a verdict after 100 results.</p>'+
     '<div class="tblwrap"><table><thead><tr><th></th><th>Before</th><th>Since</th><th>Needs</th></tr></thead><tbody>'+L.map(function(t){
-      return '<tr><td>'+esc(t.name)+'<div class="src">'+esc(t.verdict)+'</div></td><td>'+t.b.w+'-'+(t.b.n-t.b.w)+'<div class="src">'+pc(t.b.w,t.b.n)+'</div></td><td><b>'+(t.n?t.w+'-'+(t.n-t.w):'0-0')+'</b><div class="src">'+pc(t.w,t.n)+'</div></td><td>'+Math.round(100*t.need)+'%</td></tr>'}).join('')+'</tbody></table></div>'+
+      return '<tr><td>'+esc(t.name)+(t.note?'<div class="src">'+esc(t.note)+'</div>':'')+'<div class="src">'+esc(t.verdict)+'</div></td><td>'+t.b.w+'-'+(t.b.n-t.b.w)+'<div class="src">'+pc(t.b.w,t.b.n)+'</div></td><td><b>'+(t.n?t.w+'-'+(t.n-t.w):'0-0')+'</b><div class="src">'+pc(t.w,t.n)+'</div></td><td>'+Math.round(100*t.need)+'%</td></tr>'}).join('')+'</tbody></table></div>'+
     (A&&A.n?'<p class="src" style="margin:8px 0 0">'+A.n.toLocaleString()+' DraftKings prop lines graded so far, picked or not. Hitboard learns from all of them.</p>':'')+'</div>';
 }
 (function(){

@@ -264,16 +264,21 @@ Object.values(pg.picks || {}).forEach(x => {
 const gap = Object.fromEntries(Object.entries(gapA).map(([k, o]) => [k, vFin(o)]));
 // 2.41: groups that looked good in the Dec 25 backtest, scored again from Dec 26 on. b = the backtest's own record (how they were found).
 const T0 = Date.parse('2026-12-26T05:00:00Z');
-const tests = [], tAdd = (k, name, b, R) => {
-  const D = R.filter(x => x.st >= T0 && (x.res === 'W' || x.res === 'L')), n = D.length, w = D.filter(x => x.res === 'W').length, I = D.map(x => impA(x.px)).filter(v => v != null);
+const tests = [], tAdd = (k, name, b, R, note, from = T0) => {
+  const D = R.filter(x => x.st >= from && (x.res === 'W' || x.res === 'L')), n = D.length, w = D.filter(x => x.res === 'W').length, I = D.map(x => impA(x.px)).filter(v => v != null);
   const need = I.length >= 10 ? I.reduce((s, v) => s + v, 0) / I.length : b.need, se = n ? Math.sqrt(need * (1 - need) / n) : 1, z = n ? (w / n - need) / se : 0;
-  tests.push({ k, name, b: { w: b.w, n: b.n }, w, n, need: Math.round(1000 * need) / 1000, priced: I.length,
+  tests.push({ k, name, note, from, b: { w: b.w, n: b.n }, w, n, need: Math.round(1000 * need) / 1000, priced: I.length,
     verdict: n < 100 ? 'Too early: ' + n + ' of 100 results' : z >= 1.64 ? 'Holding up' : w / n >= need ? 'Ahead, not proven' : z <= -1.64 ? 'Not holding up' : 'Behind what it needs' });
 };
 const PG = Object.values(pg.picks || {}).filter(Boolean);
 tAdd('cbbtot', 'College basketball totals', { w: 210, n: 377, need: .524 }, PG.filter(x => x.lg === 'ncaamb' && x.t === 'tot'));
 tAdd('nbasp', 'NBA spreads', { w: 50, n: 80, need: .524 }, PG.filter(x => x.lg === 'nba' && x.t === 'sp'));
 tAdd('nbareb', 'NBA rebound Unders (every line)', { w: 419, n: 729, need: .543 }, LINES.filter(r => r[0] === 'nba' && r[1] === 'nreb' && r[16] !== r[9]).map(r => ({ st: r[5], px: r[11], res: r[16] < r[9] ? 'W' : 'L' })));
+// 2.57 (user: "Test with college basketball so we have something to track"): the other side of college basketball spread picks that Hitboard's own
+// chance (before DraftKings' line is mixed in) had at 55%+. A pick that lost counts as a win here; pushes are left out. The price of the other side
+// is not saved, so it is judged at -110. Never on a card, never counted in a record.
+tAdd('cbbspx', 'College basketball spreads, opposite side', { w: 80, n: 145, need: .524 }, PG.filter(x => x.lg === 'ncaamb' && x.t === 'sp' && ownOf(x) >= .55)
+  .map(x => ({ st: x.st, res: x.res === 'W' ? 'L' : x.res === 'L' ? 'W' : x.res })), 'The team Hitboard did not pick, when it liked its own side at 55% or more. Tracking only, never on the card.', Date.parse('2026-12-27T20:00:00Z'));
 // 2.47: every spread pick, watched from Dec 26 (user: "Let's start monitoring the spreads"). b = before, s = since. Nothing is changed by this;
 // the off-the-card rules and the learned DraftKings share (mkt.sp) work as before. mv = DraftKings' line after the pick: toward it, against it, same.
 const SPR = PG.filter(x => x.t === 'sp' && (x.res === 'W' || x.res === 'L')).map(x => {
