@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.52, Dec 27';
+var BUILD='2.53, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -14985,15 +14985,19 @@ function inactLoad187(g){
   return Promise.all([['a',g.aid,g.a],['h',g.hid,g.h]].map(function(s){
     if(!s[1])return null;
     return Promise.all([getJson(base+s[1]+'/roster?limit=200'),rosIds186('nfl',s[1])]).then(function(r){
-      var j=r[0],out=[],st=[],seen=0;
+      var j=r[0],out=[],st=[],seen=0,nOff=0,nOn=0,act={};
       var walk=function(o){if(Array.isArray(o)){o.forEach(walk);return}if(!o||typeof o!=='object')return;
         var ref=o.athlete&&o.athlete.$ref;
-        if(ref&&(o.active!=null||o.didNotPlay!=null||o.starter!=null)){seen++;
+        if(ref&&(o.active!=null||o.didNotPlay!=null||o.starter!=null)){seen++;if(o.active===false)nOff++;else if(o.active===true)nOn++;
           var id=aidOf186(ref),nm=id&&S.aid186['nfl|'+id],pos=id&&S.apos186['nfl|'+id]||'';
-          if(nm){if(o.active===false)out.push({n:nm,pos:pos});if(o.starter===true)st.push({n:nm,pos:pos})}}
+          if(nm){if(o.active===false)out.push({n:nm,pos:pos});else if(o.active===true)act[normName(nm)]=1;if(o.starter===true)st.push({n:nm,pos:pos})}}
         Object.keys(o).forEach(function(k2){if(o[k2]&&typeof o[k2]==='object')walk(o[k2])})};
       walk(j);
-      if(seen>=20&&(out.length||st.length)&&ok266(out,seen))S.inact[nt(s[2])]={at:Date.now(),gid:g.id,out:out,start:st};else if(seen>=20&&!ok266(out,seen))delete S.inact[nt(s[2])];
+      /* 2.53 (user: "Bucky Irving shouldn't be listed since he's out"): ESPN fills in the starters hours before the inactive list, with every player
+         marked inactive or with no mark. That counted as "posted" and turned every player ruled out back to active. The list is real only when a
+         few players are inactive and most of the roster is active. */
+      var real=nOff>=1&&nOff<=12&&nOn>=35&&ok266(out,seen);
+      if(real)S.inact[nt(s[2])]={at:Date.now(),gid:g.id,out:out,start:st,act:act,real:1};else if(seen>=20)delete S.inact[nt(s[2])];
     }).catch(function(){});
   })).then(function(){mergeInact187();try{_grC={};_d179K='';_s179K=''}catch(e){}try{if(S.sheet)renderSheet();else softRender()}catch(e){}});
 }
@@ -15001,8 +15005,9 @@ function inactLoad187(g){
 function ok266(out,seen){if(!out||!out.length)return true;var qb=out.filter(function(p){return /^QB$/i.test(p.pos||'')}).length;return out.length<=10&&out.length<seen/4&&qb<=2}
 function mergeInact187(){
   var I=S.inj.nfl||(S.inj.nfl={at:Date.now(),by:{},idx:{}});if(!I.by)I.by={};if(!I.idx)I.idx={};
+  Object.keys(I.by).forEach(function(t){(I.by[t]||[]).forEach(function(x){if(x.cleared){x.st=x.st0;x.cleared=0}})});
   Object.keys(S.inact).forEach(function(t){
-    var X=S.inact[t];if(Date.now()-X.at>8*3600e3||!ok266(X.out,99))return;
+    var X=S.inact[t];if(!X.real)return;if(Date.now()-X.at>8*3600e3||!ok266(X.out,99))return;
     var L=I.by[t]||(I.by[t]=[]);
     X.out.forEach(function(p){
       var hit=L.filter(function(x){return normName(x.n)===normName(p.n)})[0];
@@ -15014,11 +15019,11 @@ function mergeInact187(){
        final word. A player listed Out, Doubtful or Questionable on the earlier injury report who is NOT on that list is playing,
        so his status becomes Active. IR, suspended and similar stay as they are. */
     try{
-      var posted=(X.start&&X.start.length>=15)||(X.out&&X.out.length>0);
+      var posted=X.out&&X.out.length>0&&X.act;
       if(posted){
         var outK={};X.out.forEach(function(p){outK[normName(p.n)]=1});
         L.forEach(function(x){
-          if(x.inact||outK[normName(x.n)])return;
+          if(x.inact||outK[normName(x.n)]||!X.act[normName(x.n)])return; /* 2.53: cleared only when ESPN has him active for this game */
           var st=x.st||'';
           if(/^(injured reserve|ir\b|suspended|pup|non-football|reserve|physically|season)/i.test(st))return;
           if(OUT_BASE.test(st)||LQ374.test(st)||/question|day.?to.?day|^injured|\bgtd\b/i.test(st)){x.st0=x.st;x.st='Active (inactives posted)';x.cleared=1}
@@ -24890,7 +24895,8 @@ function tdAddBtn252(L){
   return '<button class="btn'+(all?'':' primary')+'" style="flex:none;padding:'+(L.length>1?'8px 12px':'5px 9px;font-size:12.5px')+'" data-act="tdp252" data-k="'+esc(id)+'">'+(all?'In slip ✓':L.length>1?'+ Add all':'+ Add')+'</button>';
 }
 function tdPick252(P,n){var g={},L=[];P.forEach(function(r){if(L.length<n&&!g[r.g.id]){g[r.g.id]=1;L.push(r)}});return L.length===n?L:null}
-function rdyOk252(){return !!(S.feedAt&&TD419.o&&S.inj.nfl)}
+/* 2.53: nothing on the touchdown board shows before today's injury report is in; it could draw a player who is out */
+function rdyOk252(){return !!(S.feedAt&&TD419.o&&S.inj.nfl&&S.inj.nfl.act)}
 function tdPar252(R){
   if(!TD419.o)return '';
   var ok=R.P.filter(function(r){return r.mu>=1.05&&r.p>=.24&&r.g.start>Date.now()}),a=tdPick252(ok,3),b=tdPick252(ok,2);
@@ -24920,6 +24926,7 @@ function td419View(){
   var R=td419Rows(),o=TD419.o;
   var h='<p class="src" style="margin:4px 0 10px">Who Hitboard thinks will score on the next game day, grouped instead of percentages. Built from how much of his team’s scoring chances each player gets (carries and targets inside the 20 and the 10, touchdowns, recent games weigh more), the defense he faces, how many points Hitboard expects his team to score, and the yards it expects him to gain.</p>';
   if(!R.G.length)return h+'<div class="card empty">No NFL games coming up.</div>';
+  if(!(S.inj.nfl&&S.inj.nfl.act))return h+'<div class="card empty">Loading today\u2019s injury report. The board shows once it is in, so nobody who is out gets listed.</div>';
   if(!o)h+='<p class="src">Usage data from GitHub has not loaded yet, so this uses expected yards only.</p>';
   var V=S.td421||'all',VS=[['all','All'],['RB','Running backs'],['WR','Receivers'],['TE','Tight ends'],['mu','Best matchups']];
   h+='<div class="chips" role="group" aria-label="Who">'+VS.map(function(v){return '<button class="chip" data-act="set" data-k="td421" data-v="'+v[0]+'" aria-pressed="'+(V===v[0])+'">'+v[1]+'</button>'}).join('')+'</div>';
