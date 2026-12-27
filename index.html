@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.48, Dec 27';
+var BUILD='2.49, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -18160,6 +18160,8 @@ function propBets293(T){
         try{
           if(!o||!o.r||!o.ln||!(o.ln.v>0))return;
           var gid=feedGidFor(lg,o.r.t);if(!gid)return;var g=find(gid);if(!g||kind(g)!=='up'||!(g.start>now)||!T.ok(g))return;
+          /* 2.49: a player can also have a projection for his NEXT game; it was being set against this game's line (Dec 27: 8 NFL, 18 NBA props) */
+          if(/^(nfl|nba|nhl)$/.test(lg)&&o.opp&&o.opp!==g.a&&o.opp!==g.h)return;
           try{if(isOutInj({lg:lg,n:o.r.n,t:o.r.t}))return}catch(e){}
           var cat=o.cat||cc[0],G=gradeBest(lg,cat,o.r,o);if(!G||!G.letter||!rcOk292(G.letter))return;
           var lab=String(cc[1]||cat).toLowerCase(),pick=o.r.n+' '+G.dir+' '+o.ln.v+' '+lab,PP=rcPropP292(lg,cat,o,G.dir,G.letter);
@@ -25655,6 +25657,33 @@ setTimeout(pj436Load,300);
 function pj246(){if(!PJ436.o||Date.now()-Date.parse(PJ436.o.at)>60*60000)pj436Load()}
 setInterval(pj246,5*60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(pj246,500)});
 function ghFresh246(){return !navigator246()&&!!PJ436.o&&!!(PJ436.o.items||[]).length&&Date.now()-Date.parse(PJ436.o.at)<2*36e5}
+/* 2.49 (user: "The lines should reflect what draftkings to make a projection"): GitHub saves, with each prop, Hitboard's stated chance at the
+   lines around the one it graded (alt: [[line, chance], ...]). When DraftKings moves the line, the prop is graded at the line posted now:
+   same projection, same side, new chance, price and grade. It leaves the card when the new chance no longer clears the bar. */
+function altP249(A,v){
+  if(!A||!A.length||v<A[0][0]||v>A[A.length-1][0])return null;
+  for(var i=0;i<A.length;i++){if(A[i][0]===v)return A[i][1];if(A[i][0]>v){var a=A[i-1],b=A[i];return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0])}}
+  return null;
+}
+function reline249(x,lv){
+  var was=+x.o.ln.v,v=+lv.ln,pr=altP249(x.alt,v);if(pr==null)return null;
+  var y={},k,sw=function(t){return typeof t==='string'?t.replace(' '+x.dir+' '+was+' ',' '+x.dir+' '+v+' '):t};
+  for(k in x)y[k]=x[k];
+  y.o={};for(k in x.o)y.o[k]=x.o[k];y.o.ln={v:v,o:lv.o,u:lv.u,base:'dk'};
+  y.pr=Math.max(.05,Math.min(.95,pr));y.pick=sw(x.pick);
+  var own=padj450(x.lg,x.cat,x.dir,y.pr),ov=x.dir==='Over',q=q231(ov?lv.o:lv.u,ov?lv.u:lv.o),p=own;
+  if(q!=null)p=mix231(own,q,wt231(x.lg+'|'+x.cat+'|'+x.dir,'prop').w);
+  y.pc=own;y.p=p;y.l=byP432(p);y.was249=was;
+  if(x.leg){
+    y.leg={};for(k in x.leg)y.leg[k]=x.leg[k];
+    y.leg.name=sw(x.leg.name);y.leg.key=sw(x.leg.key);y.leg.p=p;y.leg.mk='Grade '+y.l;
+    if(y.leg.src)y.leg.src=String(y.leg.src).replace(/against a line of [\d.]+/,'against a line of '+v);
+    /* reasons that count games against the old line no longer apply */
+    var old=new RegExp('(^|[^\\d.])'+String(was).replace('.','\\.')+'(?![\\d.]*\\d)'),ok=function(t){return !(/^(Cleared|Stayed under)/.test(t)&&old.test(t))};
+    y.leg.pro=(x.leg.pro||[]).filter(ok);y.leg.con=(x.leg.con||[]).filter(ok);
+  }
+  return y;
+}
 function navigator246(){try{return !!window.claude||RDY244.off}catch(e){return true}}
 (function(){
   var pb=propBets293;
@@ -25667,11 +25696,13 @@ function navigator246(){try{return !!window.claude||RDY244.off}catch(e){return t
         var g=find(x.gid);if(!g||kind(g)!=='up'||!(g.start>now6))return;
         if(S.gs&&S.gs!=='all'&&S.gs!==g.lg)return;
         try{if(T&&T.ok&&!T.ok(g))return}catch(e){}
-        if(!BP429.all&&gradeRank(x.l)<B6)return;
         try{if(isOutInj({lg:x.lg,n:x.o.r.n,t:x.o.r.t}))return}catch(e){}
-        var y={};for(var k in x)y[k]=x[k];y.g=g;y.gh436=1;
-        /* DraftKings' line moved after GitHub graded it: the card stays and says so */
-        try{var lv=dkFor186(x.lg,x.cat,x.pn);if(lv&&lv.ln!=null&&+lv.ln!==+x.o.ln.v)y.mv246=+lv.ln}catch(e){}
+        if(/^(nfl|nba|nhl)$/.test(x.lg)&&x.o.opp&&x.o.opp!==g.a&&x.o.opp!==g.h)return;
+        var y={};for(var k in x)y[k]=x[k];
+        /* DraftKings' line moved after GitHub graded it: graded again at the new line (2.49); without the numbers for that, the card says so */
+        try{var lv=dkFor186(x.lg,x.cat,x.pn);if(lv&&lv.ln!=null&&+lv.ln!==+x.o.ln.v)y=reline249(x,lv)||(y.mv246=+lv.ln,y)}catch(e){}
+        y.g=g;y.gh436=1;
+        if(!BP429.all&&gradeRank(y.l)<B6)return;
         G.push(y);
       });
       return G.sort(function(a,b){return gradeRank(b.l)-gradeRank(a.l)||(b.p||0)-(a.p||0)});
@@ -27886,6 +27917,8 @@ function rdyTick244(){
         var i7=h.indexOf('Hitboard chance');i7=i7>=0?h.lastIndexOf('<div',i7):-1;if(i7<0)return h;
         return h.slice(0,i7)+'<div style="margin-top:4px;font-size:13.5px;color:var(--warn,#e0b04c)"><b>DraftKings has moved this line to '+esc(c7)+'.</b> The new pick comes with the next update.</div>'+h.slice(i7);
       }
+      if(x&&x.was249!=null){var a9='<div class="src" style="margin-top:2px">',i9=h.indexOf(a9);
+        return i9<0?h:h.slice(0,i9)+'<div class="src" style="margin-top:4px">DraftKings moved this line from '+esc(x.was249)+' to '+esc(x.o.ln.v)+'. The chance is for '+esc(x.o.ln.v)+'.</div>'+h.slice(i9)}
       if(!x||x.mv246==null)return h;var a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);if(i<0)return h;
       return h.slice(0,i)+'<div style="margin-top:4px;font-size:13.5px;color:var(--warn,#e0b04c)"><b>DraftKings has moved this line to '+esc(x.mv246)+'.</b> Hitboard’s chance is for '+esc(x.o.ln.v)+'.</div>'+h.slice(i)}catch(e){return h}
   };

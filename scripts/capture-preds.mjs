@@ -155,7 +155,12 @@ try {
       const o = x.o, r = o.r || {}, ln = o.ln;
       const leg = cp(x.leg); if (leg) { if (leg.pro) leg.pro = leg.pro.slice(0, 4); if (leg.con) leg.con = leg.con.slice(0, 2); if (leg.p != null) leg.p = rnd(leg.p, 1000); }
       let ro = null; try { ro = E('roleOf240')(x); } catch (e) {} // 2.40: usage (share of the offense, or power-play time) and minutes, logged to test later
-      return { us: ro && ro.us != null ? rnd(ro.us, 10) : undefined, mn: ro && ro.mn != null ? rnd(ro.mn, 10) : undefined, lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
+      // 2.49: Hitboard's stated chance at the lines around this one, so the phone can grade the prop again when DraftKings moves the line
+      let alt; try {
+        const st = x.cat === 'pass' ? [3, 8] : /^(rec|rush|crec|crush|cpass)$/.test(x.cat) ? [2, 8] : x.cat === 'npts' ? [1, 5] : [1, 2];
+        if (x.src === 'sim' && x.pr != null) { alt = []; for (let k = -st[1]; k <= st[1]; k++) { const v = ln.v + k * st[0]; if (!(v > 0)) continue; const q = k ? E('simPropP293')(x.lg, r, x.cat || o.cat, v, x.dir) : x.pr; if (typeof q === 'number') alt.push([v, rnd(Math.max(.05, Math.min(.95, q)), 1000)]); } if (alt.length < 2) alt = undefined; }
+      } catch (e) { alt = undefined; }
+      return { alt, us: ro && ro.us != null ? rnd(ro.us, 10) : undefined, mn: ro && ro.mn != null ? rnd(ro.mn, 10) : undefined, lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
         o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
              r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt, tag: r.def.tag } : null, pos: r.pos, avgTxt: r.avgTxt, own242: r.own242 != null ? rnd(r.own242, 100) : undefined, fp242: r.fp242, tend: r.tend && r.tend.txt ? { pct: 0, txt: r.tend.txt.slice(0, 3) } : undefined, bo25: r.bo25 != null ? rnd(r.bo25, 1000) : undefined, bo25r: r.bo25r != null ? rnd(r.bo25r, 1000) : undefined } },
         leg };
@@ -174,13 +179,14 @@ try {
     const E = __hbEval, S = E('S'), kind = E('kind'), norm = E('normName'), now = Date.now(), out = [], M = {};
     const r = (v, d) => v == null || !isFinite(v) ? null : Math.round(v * d) / d;
     const need = {}; Object.keys(S.dk186 || {}).forEach(k => Object.keys((S.dk186[k] || {}).by || {}).forEach(q => { need[k.split('|')[0] + '|' + q.split('|')[0]] = 1; }));
-    Object.keys(need).forEach(k => { const [lg, cat] = k.split('|'); if (cat === 'td' || cat === 'hg') return; let R = []; try { R = E('pbRows')(lg, cat) || []; } catch (e) {} R.forEach(o => { if (o && o.r) M[k + '|' + norm(o.r.n)] = o; }); });
+    Object.keys(need).forEach(k => { const [lg, cat] = k.split('|'); if (cat === 'td' || cat === 'hg') return; let R = []; try { R = E('pbRows')(lg, cat) || []; } catch (e) {} R.forEach(o => { if (o && o.r) (M[k + '|' + norm(o.r.n)] = M[k + '|' + norm(o.r.n)] || []).push(o); }); });
     Object.keys(S.dk186 || {}).forEach(k => {
       const [lg, sid] = k.split('|'), D = S.dk186[k]; if (!D || !D.by || now - D.at > 36e5) return;
       const g = (S.feed[lg] || []).find(x => String(x.sid) === sid); if (!g || kind(g) !== 'up' || !(g.start > now)) return;
       Object.keys(D.by).forEach(q => {
         const v = D.by[q], cat = q.split('|')[0]; if (!v || v.ln == null || cat === 'td' || cat === 'hg') return;
-        const o = M[lg + '|' + cat + '|' + norm(v.n)], R = o && o.r; let pO = null, ro = null;
+        // 2.49: his projection for THIS game, not his next one
+        const c = M[lg + '|' + cat + '|' + norm(v.n)] || [], o = c.find(z => !z.opp || z.opp === g.a || z.opp === g.h) || (/^(nfl|nba|nhl)$/.test(lg) ? null : c[0]), R = o && o.r; let pO = null, ro = null;
         if (R) { try { pO = E('simPropP293')(lg, R, cat, v.ln, 'Over'); } catch (e) {} try { ro = E('role240')(lg, R.n, R.t, cat, g); } catch (e) {} }
         out.push([lg, cat, v.n, R ? R.t : '', sid, g.start, v.ln, v.o == null ? null : v.o, v.u == null ? null : v.u, R ? r(R.proj, 100) : null, r(pO, 1000), ro ? r(ro.us, 10) : null, ro ? r(ro.mn, 10) : null, R ? r(R.own242, 100) : null, R ? r(R.fp242, 10) : null]);
       });
