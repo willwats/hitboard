@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.54, Dec 27';
+var BUILD='2.55, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -26123,11 +26123,12 @@ var R441={};
     '.g441.gB{background:var(--hit-bg);color:var(--hit);box-shadow:inset 0 0 0 1.5px var(--hit)}',
     '.g441.gC{background:var(--amber-bg);color:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber)}',
     '.g441.gD{background:var(--miss-bg);color:var(--miss);box-shadow:none}',
-    '.cb441{margin-top:8px}.cb441 .t{display:flex;justify-content:space-between;font:600 12px var(--font-data);color:var(--muted);margin-bottom:4px}.cb441 .t b{color:var(--ink);font-size:13px}',
-    '.cb441 .b{position:relative;height:8px;border-radius:99px;background:var(--surface2);overflow:visible}',
-    '.cb441 .b i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--hit);transition:width .5s ease}',
-    '.cb441 .b i.gC{background:var(--amber)}.cb441 .b i.gD{background:var(--miss)}',
-    '.cb441 .b s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);opacity:.45;border-radius:2px}',
+    /* 2.55 (user: make the chance bar look better with the percentage): the percentage is the big number, in the grade's color, next to ten
+       blocks of 10% each */
+    '.cb441{--c:var(--hit);display:flex;align-items:center;gap:14px;margin:12px 0 10px}.cb441.gC{--c:var(--amber)}.cb441.gD{--c:var(--miss)}',
+    '.cb441 .n{flex:none;font:700 40px/1 var(--font-display);color:var(--c);font-variant-numeric:tabular-nums}.cb441 .n small{font-size:22px;font-weight:600;margin-left:1px}',
+    '.cb441 .m{flex:1;min-width:0}.cb441 .t{display:flex;justify-content:space-between;gap:8px;font:600 12.5px/1.3 var(--font-body);color:var(--muted);margin-bottom:6px}.cb441 .t b{color:var(--ink);font-weight:600;white-space:nowrap}',
+    '.cb441 .b{display:flex;gap:3px}.cb441 .b i{flex:1;height:10px;border-radius:3px;background:var(--line);overflow:hidden}.cb441 .b i u{display:block;height:100%;background:var(--c)}',
     '.r441{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}',
     '.r441>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink);padding:4px 0;width:100%}',
     '.r441>button:after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;margin-right:4px}',
@@ -26153,7 +26154,8 @@ var R441={};
       var p=it.p;
       if(p!=null&&isFinite(p)){
         var pc=Math.max(1,Math.min(99,Math.round(p*100)));
-        var bar='<div class="cb441"><div class="t"><span>Hitboard chance</span><b>'+pc+'%</b></div><div class="b"><i class="g'+band+'" style="width:'+pc+'%"></i><s style="left:55%" title="55%: the line a pick needs to make the card"></s></div></div>';
+var seg='';for(var q=0;q<10;q++){var w=Math.max(0,Math.min(100,(pc-q*10)*10));seg+='<i>'+(w?'<u style="width:'+w+'%"></u>':'')+'</i>'}
+        var bar='<div class="cb441 g'+band+'" role="img" aria-label="Hitboard chance '+pc+' percent"><div class="n">'+pc+'<small>%</small></div><div class="m"><div class="t"><span>Hitboard chance</span><b>About '+Math.round(pc/10)+' in 10</b></div><div class="b">'+seg+'</div></div></div>';
         var a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);
         if(i>=0){var e2=h.indexOf('</div>',i)+6;h=h.slice(0,e2)+bar+h.slice(e2)}
       }
@@ -28081,7 +28083,7 @@ function rdyTick244(){
     try{var x=it&&it.px;
       if(it&&it.type!=='prop'&&it.g&&it.d&&it.d===ghG247(it.g)){
         var m7=(it.d.mk||[]).filter(function(q){return q.pick===it.pick})[0],c7=m7&&mvG247(it.g,m7);if(c7==null)return h;
-        var i7=h.indexOf('Hitboard chance');i7=i7>=0?h.lastIndexOf('<div',i7):-1;if(i7<0)return h;
+        var i7=h.indexOf('<div class="cb441');if(i7<0)return h;
         return h.slice(0,i7)+'<div style="margin-top:4px;font-size:13.5px;color:var(--warn,#e0b04c)"><b>DraftKings has moved this line to '+esc(c7)+'.</b> The new pick comes with the next update.</div>'+h.slice(i7);
       }
       if(x&&x.was249!=null){var a9='<div class="src" style="margin-top:2px">',i9=h.indexOf(a9);
