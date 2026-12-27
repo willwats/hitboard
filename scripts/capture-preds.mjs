@@ -47,6 +47,7 @@ page.on('requestfinished', done); page.on('requestfailed', done);
 let relayed = 0, relayFail = 0;
 // 2.58: this run's own position table, not the one saved an hour ago
 if (fs.existsSync(path.join(OUT, 'matchups.json'))) await page.route(/\/matchups\.json/, r => r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(OUT, 'matchups.json')) }));
+if (fs.existsSync(path.join(OUT, 'units.json'))) await page.route(/\/units\.json/, r => r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(OUT, 'units.json')) })); // 2.59
 await page.route(/^https:\/\/[^/]*espn\.com\//, async route => {
   const req = route.request();
   if (req.method() !== 'GET') return route.continue();
@@ -120,6 +121,7 @@ const res = await page.evaluate(() => {
   // the app logs every pick it shows for an upcoming game when it loads (trackPicks); keep the ones for games not started
   // 2.29: form, rest and matchup on every upcoming pick, stamped now that the season's games are loaded
   try { __hbEval('stamp229')(); } catch (e) {}
+  try { __hbEval('stamp259')(); } catch (e) {}   // 2.59: the reasons that pointed to a side
   const picks = {};
   (S.log || []).forEach(x => { if (x && x.k && x.st > now && x.res == null) picks[x.k] = x; });
   // every sport: Hitboard's pre-game score for games in the next 2 days (the self-correction compares these with the finals)

@@ -303,8 +303,14 @@ const fan = {};
   Object.keys(by).sort().forEach(k => { const L = by[k]; let a = 0, b = 0; L.forEach(r => { const d = r[18] - r[17]; a += (r[16] - r[17]) * d; b += d * d; });
     const f = b > 0 ? a / b : .67, w = Math.max(.2, Math.min(1, (L.length * Math.max(0, Math.min(1, f)) + 100 * .67) / (L.length + 100))), ms = g => Math.round(100 * L.reduce((s, r) => s + Math.abs(g(r) - r[16]), 0) / L.length) / 100;
     fan[k] = { w: Math.round(100 * w) / 100, n: L.length, fit: Math.round(100 * f) / 100, miss: { own: ms(r => r[17]), out: ms(r => r[18]), line: ms(r => r[9]) } }; }); }
+// 2.59: how often each reason named the right side, in every graded game (whichever side the pick took): { ml: { "nfl|pass": [right, games] }, sp, tot }
+const rsn = { ml: {}, sp: {}, tot: {} };
+PG.forEach(x => { if (!x.rs || !rsn[x.t] || (x.res !== 'W' && x.res !== 'L')) return;
+  const p0 = String(x.pick || '').split(' ')[0], side = x.t === 'tot' ? (/^over/i.test(x.pick || '') ? 'o' : 'u') : x.side || (p0 === x.h ? 'h' : p0 === x.a ? 'a' : null); if (!side) return;
+  x.rs.split(',').forEach(q => { const [k, v] = q.split(':'); if (!v) return; const o = rsn[x.t][x.lg + '|' + k] = rsn[x.t][x.lg + '|' + k] || [0, 0]; o[1]++; if ((x.res === 'W') === (v[0] === side)) o[0]++; }); });
 const out = {
   at: new Date().toISOString(),
+  rsn,
   fan,
   tests,
   spw,

@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.58, Dec 27';
+var BUILD='2.59, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -15195,7 +15195,10 @@ function nflStarter189(team,name,grp){
   if(D){var key={QB:'qb',RB:'rb',WR:'wr',TE:'te'}[grp];if(key&&D[key]){var i=D[key].map(normName).indexOf(n);if(i>=0)return i<DEP_START[key]}}
   if(grp==='QB'){var q=DEEP.filter(function(d){return d.kind==='pass'&&nt(d.t)===nt(team)&&d.g>=3}).sort(function(a,b){return b.avg-a.avg})[0];return !!(q&&normName(q.n)===n)}
   if(grp==='RB'||grp==='WR'||grp==='TE'){var kd=grp==='RB'?'rush':'rec',L=DEEP.filter(function(d){return d.kind===kd&&nt(d.t)===nt(team)&&d.g>=3&&(grp!=='TE'||d.pos==='TE')}).sort(function(a,b){return b.avg-a.avg}),top=L.slice(0,grp==='WR'?3:1).map(function(d){return normName(d.n)});return top.indexOf(n)>=0}
-  return grp==='OL';
+  if(grp!=='OL')return false;
+  /* 2.59: a lineman counts only if he has been a regular (3+ games with half the snaps). Before, every lineman on the injury list did, so
+     teams lost points for backups. Without the snap counts, none do. */
+  var sn=snap259(team,name);return !!sn;
 }
 function injList189(g,side){
   var team=side==='a'?g.a:g.h,L=[],seen={};
@@ -15224,6 +15227,7 @@ function injAdj189(g){
       if(!st)return;
       var w=W[grp]||0;if(!w)return;var v=w*x.m,pf=null;
       if(grp!=='OL'){try{pf=plMiss358(g,s,x.n)}catch(e){pf=null}}
+      else if(g.lg==='nfl'){var sn9=snap259(s==='a'?g.a:g.h,x.n);if(sn9&&sn9[2])pf={miss:sn9[2],n:sn9[3]}} /* games he already missed are in the team's season numbers */
       if(x.back){if(!pf||pf.miss<=0)return;v=-w*(pf.miss/pf.n)}
       else if(pf){var f=1-pf.miss/pf.n;if(f<.5)refl.push(x.pos+' '+x.n);v*=f}
       if(Math.abs(v)<.03)return;
@@ -18360,7 +18364,7 @@ function tidy295(h,g){
     pos.forEach(function(p,k){sec[p.id]=h.slice(p.j,k+1<pos.length?pos[k+1].i:h.length)});
         var h3=function(t){return '<h3 style="margin:18px 0 6px">'+t+'</h3>'};
     var S4=[['pick','The pick',(sec.pick||'')],
-      ['why','Why',(sec.why||'')+(sec.lineups?h3('Lineups and news')+sec.lineups:'')],
+      ['why','How it plays out',(sec.why||'')+(sec.lineups?h3('Lineups and news')+sec.lineups:'')],
       ['players','Players and props',(sec.players||'')+(sec.more?h3('Tracked props and more')+sec.more:'')],
       ['more','More',(sec.bets?h3('More ways to bet')+sec.bets:'')]];
     var nav='<div class="chips" role="navigation" aria-label="Sections" style="padding:6px 0;margin:6px 0 0">'+S4.map(function(s){return '<button class="chip" data-act="hbjump" data-t="'+s[0]+'">'+s[1]+'</button>'}).join('')+'</div>';
@@ -28190,6 +28194,246 @@ function rdyTick244(){
       if(!x||x.mv246==null)return h;var a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);if(i<0)return h;
       return h.slice(0,i)+'<div style="margin-top:4px;font-size:13.5px;color:var(--warn,#e0b04c)"><b>DraftKings has moved this line to '+esc(x.mv246)+'.</b> Hitboard’s chance is for '+esc(x.o.ln.v)+'.</div>'+h.slice(i)}catch(e){return h}
   };
+})();
+
+/* 2.59 (user: "I want to have insight into why games will go the way that they do" and "let's build the new game page and reason to track"):
+   the game page opens with the pick, then "How it plays out": one plain sentence, who has the edge in each part of the game, the reasons in
+   words with each one's own track record, who is missing and what that does, the players the matchup favors, and what would prove it wrong.
+   Team numbers come from units.json (scripts/build-units.mjs), measured per game and adjusted for the opponents faced.
+   Every pick saves the reasons that pointed to a side (rs, for example "pass:a2,to:h1"); GitHub grades them (calibration.json rsn).
+   Explanation and tracking only: none of this changes a score, a chance or a grade. */
+var U259={o:null,busy:0};
+try{var u259=localStorage.getItem('hb.un259');if(u259)U259.o=JSON.parse(u259)}catch(e){}
+function uLoad259(){
+  if(U259.busy||typeof fetch!=='function'||window.claude)return;U259.busy=1;
+  fetch(HBD_URL333+'units.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){U259.busy=0;if(!o||!o.at)return;var nw=!U259.o||U259.o.at!==o.at;U259.o=o;
+    if(nw){try{_dd256={}}catch(e){}try{_sa295={}}catch(e){}try{HBD333.v++}catch(e){}try{if(S.sheet)renderSheet();else softRender()}catch(e){}}
+    try{localStorage.setItem('hb.un259',JSON.stringify(o))}catch(e){}}).catch(function(){U259.busy=0});
+}
+uLoad259();setInterval(uLoad259,60*60000);
+/* a regular's snap record: [share, games, games missed since, team games, side, position] */
+function snap259(team,name){
+  var N=U259.o&&U259.o.nfl;if(!N||!N.sn)return null;if(!N._sx){N._sx={};Object.keys(N.sn).forEach(function(k){var p=k.split('|');N._sx[muK258('nfl',p[0])+'|'+p[1]]=N.sn[k]})}
+  return N._sx[muK258('nfl',team)+'|'+normName(name)]||null;
+}
+function uTeam259(g,s){
+  var lg=g.lg,D=U259.o&&U259.o[lg];if(!D||!D.teams)return null;var t=s==='a'?g.a:g.h;
+  if(lg==='ncaamb'||lg==='ncaafb'||lg==='nba'){var id=mxIds(g)[s];if(id&&D.teams[id])return D.teams[id];var kk=function(v){return lg==='nba'?muK258('nba',v):v};if(!D._ab){D._ab={};Object.keys(D.teams).forEach(function(k){D._ab[kk(D.teams[k].ab)]=k})}return D.teams[D._ab[kk(t)]]||null}
+  if(!D._ix){D._ix={};Object.keys(D.teams).forEach(function(k){D._ix[muK258(lg,k)]=k})}return D.teams[D._ix[muK258(lg,t)]]||null;
+}
+/* key: [label, what the number is, good direction, rough points per unit by sport, what the better side does (they / it), offense words, defense words, unit] */
+var F259={
+  pass:['Passing','yards a pass play',1,2.4,'throw the ball better','gain|gains # yards a pass play','allow|allows #'],
+  rush:['Running game','yards a carry',1,1.75,'run the ball better','gain|gains # yards a carry','allow|allows #'],
+  sack:['Protecting the quarterback','of pass plays end in a sack',-1,.6,'protect the quarterback better','give|gives up a sack on #% of pass plays','get|gets a sack on #%'],
+  to:['Turnovers','turnovers a game',-1,4,'win the turnover battle','lose|loses the ball # times a game','take|takes it away # times'],
+  efg:['Shooting','shooting, threes count extra',1,1.5,'shoot better','shoot|shoots #% (threes count extra)','hold|holds teams to #%'],
+  tov:['Ball security','of possessions end in a turnover',-1,.95,'take better care of the ball','turn|turns it over on #% of possessions','force|forces a turnover on #%'],
+  orb:['Second chances','of missed shots rebounded',1,.42,'get more second chances','rebound|rebounds #% of misses','let|lets teams rebound #%'],
+  ftr:['Getting to the line','free throws per 100 shots',1,.4,'get to the line more','take|takes # free throws per 100 shots','allow|allows #'],
+  shots:['Shots','shots a game',1,.11,'get more shots','take|takes # shots a game','allow|allows #'],
+  fin:['Finishing and goaltending','of shots go in',1,.28,'finish their chances better','score|scores on #% of shots','allow|allows goals on #%'],
+  pp:['Power play','power-play goals a game',1,1,'have the better power play','score|scores # power-play goals a game','allow|allows #']};
+function rn259(r,n,d){if(r>n/3&&r<=n*2/3)return 'middle of the pack';var w=r>n/2,k=w?n+1-r:r;return (k===1?'':ord187(k)+' ')+(w?'worst':'best')+(d?' of '+n:'')}
+function nm259(g,s){
+  var pro=/^(nfl|nba|nhl)$/.test(g.lg),dn=s==='a'?g.an:g.hn,t=S.tmNm&&S.tmNm[dn],n=pro?'the '+nick282(g,s):(t&&t.l)||nick282(g,s);
+  return {n:n,N:n.charAt(0).toUpperCase()+n.slice(1),pl:pro};
+}
+function say259(T,tpl,v){var p=tpl.split('|'),sg=p[1].split(' ')[0];return (T.pl?p[0]+p[1].slice(sg.length):p[1]).replace('#',v)}
+function edges259(g){
+  var D=U259.o&&U259.o[g.lg],A=uTeam259(g,'a'),H=uTeam259(g,'h'),out={rows:[],why:[],tot:[]};if(!D||!A||!H)return null;
+  var na=nm259(g,'a'),nh=nm259(g,'h'),up=null,fx=function(k,v){return k==='pass'||k==='rush'||k==='to'||k==='pp'?v.toFixed(1):String(Math.round(v))};
+  Object.keys(D.sd).forEach(function(k){
+    var F=F259[k],a=A[k],h=H[k];if(!F||!a||!h)return;
+    var xa=a[1]+h[4]-D.avg[k],xh=h[1]+a[4]-D.avg[k],z=F[2]*(xa-xh)/D.sd[k],s=z>0?'a':'h',lv=Math.abs(z)>=1?2:Math.abs(z)>=.5?1:0;
+    if(/^(pass|efg|shots)$/.test(k))up=(xa+xh-2*D.avg[k])/D.sd[k];
+    out.rows.push({k:k,s:lv?s:'',lv:lv,a:fx(k,Math.max(0,xa)),h:fx(k,Math.max(0,xh))});
+    if(!lv)return;
+    /* say the half of the matchup that makes most of the edge: this side with the ball, or the other side with it */
+    var xs=s==='a'?xa:xh,xo=s==='a'?xh:xa,own=F[2]*(xs-D.avg[k])>=F[2]*(D.avg[k]-xo),O=own===(s==='a')?a:h,Q=own===(s==='a')?h:a,NO=own===(s==='a')?na:nh,ND=own===(s==='a')?nh:na;
+    var f1=function(v){return /^(pass|rush|to|pp)$/.test(k)?v.toFixed(1):String(Math.round(v))},t;
+    if(k==='pp'&&A.ppr&&H.ppr){var po=own===(s==='a')?A.ppr:H.ppr,pd=own===(s==='a')?H.ppr:A.ppr;t=NO.N+' '+(NO.pl?'score':'scores')+' on '+Math.round(po[0])+'% of power plays ('+rn259(po[1],D.n,1)+'). '+ND.N+' '+(ND.pl?'stop':'stops')+' '+Math.round(pd[2])+'% ('+rn259(pd[3],D.n)+').'}
+    else t=NO.N+' '+say259(NO,F[5],f1(O[0]))+' ('+rn259(O[2],D.n,1)+'). '+ND.N+' '+say259(ND,F[6],f1(Q[3]))+' ('+rn259(Q[5],D.n)+').';
+    out.why.push({k:k,s:s,lv:lv,v:Math.abs(xa-xh)*F[3],lab:F[0],t:t,ph:F[4]});
+  });
+  if(up!=null&&Math.abs(up)>=.6)out.tot.push({k:'scor',s:up>0?'o':'u',lv:Math.abs(up)>=1.2?2:1,v:Math.abs(up)*2,lab:up>0?'Offenses should move':'Defenses should hold',t:({nfl:'Together these passing games',ncaafb:'Together these passing games',nhl:'Between them the shot totals'}[g.lg]||'Together these offenses')+(up>0?' project well above a typical game against these defenses.':' project well below a typical game against these defenses.')});
+  if(A.pace&&H.pace){var m=(A.pace[1]+H.pace[1])/2/D.n,u=/nfl/.test(g.lg)?' plays':' possessions',f=m<=.3,sl=m>=.7;if(f||sl)out.tot.push({k:'pace',s:f?'o':'u',lv:m<=.15||m>=.85?2:1,v:2,lab:f?'Fast pace':'Slow pace',t:na.N+' '+(na.pl?'average ':'averages ')+Math.round(A.pace[0])+u+' a game and '+nh.n+' '+Math.round(H.pace[0])+' (typical '+Math.round(D.avg.pace)+'), so expect '+(f?'more':'fewer')+' chances to score.'})}
+  out.why.sort(function(x,y){return y.v-x.v});return out;
+}
+/* players out, with what they do and how long they have been out */
+function outs259(g,s){
+  var L=[],lg=g.lg;
+  try{
+    if(lg==='nfl'||lg==='ncaafb'){
+      var st={};(startersOut258(g,s)||[]).forEach(function(x){st[normName(x.n)]=1});
+      (injList189(g,s)||[]).forEach(function(x){
+        if(x.m<.75||x.back)return;var gp=posGrp189(x.pos);if(!gp)return;var q=lg==='nfl'?snap259(s==='a'?g.a:g.h,x.n):null;
+        if(lg==='nfl'){if(gp==='DB'||gp==='FR'){if(!q||q[0]<.55||q[1]<4)return}else if(!st[normName(x.n)])return;if(q&&q[2]>=8)return}
+        L.push({n:x.n,pos:x.pos,gp:gp,d:x.m<1,miss:q?q[2]:0,tg:q?q[3]:0})});
+    }else{
+      var T=plTeam336(g,s);if(T&&T.p)Object.keys(T.p).forEach(function(n){var z=T.p[n];if(!(z.mn>=(lg==='nhl'?17:22))||z.g<4)return;var o=false;try{o=!!isOutInj({lg:lg,t:s==='a'?g.a:g.h,n:n})}catch(e){}if(!o)return;
+        var m=null;try{m=plMiss358(g,s,n)}catch(e){}if(m&&m.miss>=m.n)return;L.push({n:n,pos:z.pos||'',gp:'P',mn:z.mn,pts:z.pts!=null?z.pts:z.pt,miss:m?m.miss:0,tg:m?m.n:0})});
+      L.sort(function(x,y){return y.mn-x.mn});
+    }
+  }catch(e){}
+  return L;
+}
+function hurt259(g){
+  var out={L:[],pts:{a:0,h:0}},D=U259.o&&U259.o[g.lg],J=null;try{one295(g);J=_sa295[g.id]&&_sa295[g.id].v}catch(e){}
+  if(J)(J.notes||[]).forEach(function(n){if(n.s&&n.pts)out.pts[n.s]+=Math.abs(n.pts)});
+  ['a','h'].forEach(function(s){
+    var L=outs259(g,s);if(!L.length)return;var o=s==='a'?'h':'a',M=nm259(g,s),Q=nm259(g,o),me=uTeam259(g,s),op=uTeam259(g,o),n=D&&D.n;
+    var nm=function(G){return names258(G.slice(0,4).map(function(x){return x.pos.split('/')[0]+' '+x.n+(x.d?' (doubtful)':'')}).concat(G.length>4?[(G.length-4)+' more']:[]))},by=function(p){return L.filter(function(x){return x.gp===p})};
+    var late=function(G){var m=G.filter(function(x){return x.miss>=3});return m.length===G.length&&G.length?' '+(G.length>1?'They have':'He has')+' already missed '+(G.length>1?'3 or more games':G[0].miss+' games')+', so the season numbers show part of it.':''};
+    var add=function(G,t){if(G.length)out.L.push({s:s,o:o,t:M.N+' '+(M.pl?'are':'is')+' without '+nm(G)+'. '+t+late(G)})};
+    if(L[0].gp==='P'){
+      var h=L.slice(0,4).map(function(x){return x.n+' ('+Math.round(x.mn)+' min'+(x.pts!=null&&g.lg!=='nhl'?', '+n1258(x.pts)+' points':'')+' a game)'});
+      out.L.push({s:s,o:o,t:M.N+' '+(M.pl?'are':'is')+' without '+names258(h)+'.'+late(L.slice(0,4))});
+    }else{
+      var qb=by('QB'),ol=by('OL'),sk=L.filter(function(x){return /^(WR|TE|RB)$/.test(x.gp)}),db=by('DB'),fr=by('FR');
+      if(qb.length){var nx=null;try{nx=nextQb258(g,s,qb[0].n)}catch(e){}add(qb,nx?nx+' is next in line, and a new quarterback changes the whole offense.':'A new quarterback changes the whole offense.')}
+      if(ol.length)add(ol,(g.lg==='nfl'?(ol.length>1?'That is '+ol.length+' regulars off the line':'He is a regular on the line'):(ol.length>1?'That is '+ol.length+' linemen':'He is a lineman'))+(op&&op.sack?', and '+Q.n+' '+(Q.pl?'get':'gets')+' a sack on '+Math.round(op.sack[3])+'% of pass plays ('+rn259(op.sack[5],n)+').':', so expect more pressure.'));
+      if(sk.length)add(sk,'Fewer proven options with the ball, so more work goes to everyone else.');
+      if(db.length)add(db,op&&op.pass?'They now face a passing game that gains '+op.pass[0].toFixed(1)+' yards a play ('+rn259(op.pass[2],n)+').':'The pass defense is thinner.');
+      if(fr.length)add(fr,op&&op.rush?'They now face a run game that gains '+op.rush[0].toFixed(1)+' yards a carry ('+rn259(op.rush[2],n)+').':'The front is thinner.');
+    }
+  });
+  return out;
+}
+/* players the matchup suits: the position the other defense gives up the most to */
+function suits259(g){
+  var out=[],lg=g.lg;if(lg!=='nfl'&&lg!=='nba')return out;
+  ['a','h'].forEach(function(s){try{
+    var o=s==='a'?'h':'a',tm=s==='a'?g.a:g.h,M=muTeam258(lg,o==='a'?g.a:g.h);if(!M)return;var isO=function(n){try{return !!isOutInj({lg:lg,t:tm,n:n})}catch(e){return false}},C=[],on=nm259(g,o);
+    if(lg==='nfl'){var D=S.dep[nt(tm)]||{};[['TE','te','rec','receiving yards','tight ends',1],['WR','wr','rec','receiving yards','wide receivers',2],['RB','rb','rush','rushing yards','running backs',1],['QB','qb','pass','passing yards','quarterbacks',1]].forEach(function(p){
+      var v=M.T[p[0]]&&M.T[p[0]][p[2]],n=(D[p[1]]||[]).filter(function(q){return !isO(q)}).slice(0,p[5]);if(v&&n.length&&v[1]<=8)C.push([v[1],names258(n),v[0],p[3],p[4]])})}
+    else{var T=plTeam336(g,s);if(T&&T.p)['G','F','C'].forEach(function(p){var v=M.T[p]&&M.T[p].pts;if(!v||v[1]>7)return;var b=Object.keys(T.p).filter(function(n){var z=T.p[n],q=MUP258.nba[String(z.pos||'').toUpperCase()];return q&&q[0]===p&&z.mn>=20&&!isO(n)}).sort(function(x,y){return (T.p[y].pts||0)-(T.p[x].pts||0)})[0];if(b)C.push([v[1],b,v[0],'points',MUP258.nba[p][1]])})}
+    C.sort(function(x,y){return x[0]-y[0]});if(C[0]){var c=C[0];out.push({s:s,t:'<b>'+esc(c[1])+'</b>: '+esc(on.n)+' '+(on.pl?'give':'gives')+' up '+n1258(c[2])+' '+c[3]+' a game to '+c[4]+', '+rk258(c[0],M.n)+' of '+M.n+'.'})}
+  }catch(e){}});
+  return out;
+}
+/* every reason that points to a side in this game */
+function rsn259(g){
+  var E=edges259(g),R=[],T=[];if(E){R=E.why.slice();T=E.tot.slice()}
+  var na=nm259(g,'a'),nh=nm259(g,'h'),nm=function(s){return s==='a'?na:nh},hk=g.lg==='nhl';
+  try{var H=hurt259(g),d=H.pts.a-H.pts.h;if(Math.abs(d)>=(hk?.12:1.5)){var s=d>0?'h':'a',o=d>0?'a':'h';R.push({k:'out',s:s,lv:Math.abs(d)>=(hk?.25:3.5)?2:1,v:Math.abs(d),lab:'Healthier team',t:'Injuries cost '+nm(o).n+' about '+n1258(H.pts[o])+' '+(hk?'goals':'points')+' in Hitboard\u2019s score'+(H.pts[s]>=.1?', and '+nm(s).n+' about '+n1258(H.pts[s]):'')+'.',ph:'are the healthier team'})}}catch(e){}
+  if(hk)try{var ga=gkFor282(g,'a'),gh=gkFor282(g,'h');if(ga&&gh&&ga.adj!=null&&gh.adj!=null&&ga.sv!=null&&gh.sv!=null&&Math.abs(ga.adj-gh.adj)>=.005){var b=ga.adj>gh.adj?'a':'h',X=b==='a'?ga:gh,Y=b==='a'?gh:ga,f=function(v){return v.toFixed(3).slice(1)};R.push({k:'gk',s:b,lv:Math.abs(ga.adj-gh.adj)>=.01?2:1,v:Math.abs(ga.adj-gh.adj)*28,lab:'Goalie',t:X.n+' ('+f(X.sv)+' save percentage) against '+Y.n+' ('+f(Y.sv)+').'+(X.st==='projected'||Y.st==='projected'?' Not confirmed yet.':''),ph:'have the better goalie'})}}catch(e){}
+  try{var I=sit229Info(g);if(I&&I.A&&I.H){
+    var q=hk?1:/nfl|ncaafb/.test(g.lg)?5:6;
+    if(I.A.b2b!==I.H.b2b&&(I.A.b2b||I.H.b2b)&&/nba|nhl|ncaamb/.test(g.lg)){var r=I.A.b2b?'h':'a',w=I.A.b2b?'a':'h';R.push({k:'rest',s:r,lv:1,v:hk?.25:1.5,lab:'Rest',t:nm(w).N+' played yesterday; '+nm(r).n+' did not.',ph:'are more rested'})}
+    if(I.A.hot!=null&&I.H.hot!=null&&Math.abs(I.A.hot-I.H.hot)>=q){var c=I.A.hot>I.H.hot?'a':'h',z=c==='a'?I.H:I.A,y=c==='a'?I.A:I.H,u=hk?' goals':' points',sg=function(v){return Math.abs(v)<.5?'right at their usual level':n1258(Math.abs(v))+u+' a game '+(v>0?'better':'worse')+' than usual'};R.push({k:'form',s:c,lv:1,v:.1,lab:'Recent form',t:'Over the last 5 games '+nm(c).n+' '+(nm(c).pl?'have':'has')+' been '+sg(y.hot)+', '+nm(c==='a'?'h':'a').n+' '+sg(z.hot)+'. Hot and cold runs tend to fade.',ph:'are in better form'})}}}catch(e){}
+  return {side:R,tot:T,E:E};
+}
+var RL259={out:'Healthier team',gk:'Goalie',rest:'Rest',form:'Recent form',scor:'Offenses against defenses',pace:'Pace'};
+function rl259(k){return RL259[k]||(F259[k]&&F259[k][0])||k}
+/* a reason's own record, from GitHub's grades */
+function rec259(lg,q){
+  var C=CAL444.o&&CAL444.o.rsn;if(!C)return '';var f=function(o){return o[0]+'-'+(o[1]-o[0])},ln=({nfl:'NFL',nba:'NBA',nhl:'NHL',ncaamb:'college basketball',ncaafb:'college football'})[lg];
+  if(q.k==='pace'||q.k==='scor'){var t=C.tot&&C.tot[lg+'|'+q.k];return t&&t[1]?'This has called the total right '+f(t)+' in '+(lg.length===3?'the ':'')+ln+'.':'New reason: no '+ln+' results yet.'}
+  var m=C.ml&&C.ml[lg+'|'+q.k],s=C.sp&&C.sp[lg+'|'+q.k];if(!m||!m[1])return 'New reason: no '+ln+' results yet.';
+  return ln.charAt(0).toUpperCase()+ln.slice(1)+' teams with this edge: '+f(m)+' to win'+(s&&s[1]&&lg!=='nhl'?', '+f(s)+' against the spread':'')+(m[1]<20?' (small sample)':'')+'.';
+}
+function story259(g,d){
+  var X=rsn259(g),E=X.E;if(!E)return '';
+  var na=nm259(g,'a'),nh=nm259(g,'h'),nm=function(s){return s==='a'?na:nh},hk=g.lg==='nhl',u=hk?'goal':'point';
+  var pa=d&&d.pred?Math.round(d.pred.a):null,ph=d&&d.pred?Math.round(d.pred.h):null,win=pa!=null&&pa!==ph?(ph>pa?'h':'a'):null,b=d&&d.best,bs=b&&b.t!=='tot'?sideOfPick284(g,b):null,bt=b&&b.t==='tot'?(/^over/i.test(b.pick||'')?'o':'u'):null;
+  var W=win?X.side.filter(function(q){return q.s===win&&q.k!=='form'}):[],L=win?X.side.filter(function(q){return q.s!==win&&q.k!=='form'}):[];
+    var h='<div class="card st259" style="padding:12px">';
+  if(win){
+    var mg=Math.abs(ph-pa),FC=/^(are|have) /,part=function(L,T,n){
+      var x=L.filter(function(q){return !FC.test(q.ph)}).slice(0,n).map(function(q){return q.ph}),y=L.filter(function(q){return FC.test(q.ph)}).slice(0,x.length?1:2).map(function(q){return q.ph});
+      return {x:x.length?'should '+names258(x):'',y:names258(y)}};
+    var lead='Hitboard has '+nm(win).n+' by '+mg+'. ',P=part(W,nm(win),3),op=nm(win==='a'?'h':'a'),Q=part(L,op,2);
+    if(P.x||P.y)lead+='They '+(P.x||P.y)+(P.x&&P.y?', and they '+P.y:'')+'. ';
+    if(Q.x||Q.y)lead+=op.N+(/s$/.test(op.N)?'’':'’s')+' answer: they '+(Q.x||Q.y)+(Q.x&&Q.y?', and they '+Q.y:'')+'.';
+    else if(!P.x&&!P.y)lead+='Neither team has a clear edge in any one part of the game, so home field and small things decide it.';
+    h+='<p class="ld259">'+esc(lead)+'</p>';
+  }
+  /* who has the edge */
+  var U9={pass:'yards a play',rush:'yards a carry',sack:'plays ending in a sack',to:'lost a game',efg:'threes count extra',tov:'possessions lost',orb:'own misses rebounded',ftr:'free throws per 100 shots',shots:'a game',fin:'shots that go in',pp:'goals a game'};
+  h+='<div class="eg259"><div class="hd"><b>'+esc(nick282(g,'a'))+'</b><span>Expected in this game</span><b>'+esc(nick282(g,'h'))+'</b></div>'+E.rows.map(function(r){var F=F259[r.k],pc=/^(sack|efg|tov|orb|fin)$/.test(r.k)?'%':'';return '<div class="rw"><span class="v'+(r.s==='a'?' on':'')+'">'+r.a+pc+'</span><span class="m">'+F[0]+'<i>'+U9[r.k]+'</i><i>'+(r.lv===2?'Big edge '+esc(nick282(g,r.s)):r.lv?'Edge '+esc(nick282(g,r.s)):'Even')+'</i></span><span class="v'+(r.s==='h'?' on':'')+'">'+r.h+pc+'</span></div>'}).join('')+'</div>';
+  /* the reasons, in words */
+  var A=(bt?X.tot.concat(X.side):X.side.concat(X.tot)).slice(0);
+  if(A.length){
+    var row=function(q){var tt=q.k==='pace'||q.k==='scor',f=tt?(bt?(q.s===bt?1:-1):0):bs?(q.s===bs?1:-1):0,tg=f?'<span class="'+(f>0?'up':'dn')+'">'+(f>0?'Helps ':'Against ')+esc(b.pick)+'</span>':'<span>'+(tt?(q.s==='o'?'Points to Over':'Points to Under'):esc(nick282(g,q.s)))+'</span>',rc=rec259(g.lg,q);
+      return '<div class="in258"><div class="k">'+esc(q.lab)+tg+'</div>'+esc(q.t)+(rc?'<div class="src">'+esc(rc)+'</div>':'')+'</div>'};
+    h+=sub284('The reasons')+A.slice(0,4).map(row).join('')+(A.length>4?'<details class="mr259"><summary>'+(A.length-4)+' more reason'+(A.length>5?'s':'')+'</summary>'+A.slice(4).map(row).join('')+'</details>':'');
+    if(/ncaafb/.test(g.lg))h+='<p class="src" style="margin:6px 0 0">College football team numbers are for the whole season and are not adjusted for schedule.</p>';
+  }
+  var HU=hurt259(g);if(HU.L.length)h+=sub284('Who’s missing and what it does')+ul284(HU.L.map(function(x){return esc(x.t)}));
+  var SU=suits259(g);if(SU.length)h+=sub284('Players the matchup favors')+ul284(SU.map(function(x){return x.t}));
+  /* what would prove it wrong */
+  var R=[];
+  if(bt){X.tot.filter(function(q){return q.s!==bt}).forEach(function(q){R.push('The total could go the other way. '+q.t)})}
+  else{var ps=bs||win,Z=X.side.filter(function(q){return q.s!==ps&&q.k!=='form'})[0];if(ps&&Z)R.push(nm(Z.s).N+(/s$/.test(nm(Z.s).N)?'’':'’s')+' best chance to beat this pick: they '+(/^(are|have) /.test(Z.ph)?Z.ph:Z.ph+' by more than expected')+'.')}
+  if(win&&Math.abs(ph-pa)<=(hk?1:3))R.push('It projects within '+(hk?'a goal':'3 points')+', so one turnover, one hot stretch or one call can flip the winner.'.replace('one turnover, one hot stretch',hk?'one bounce, one penalty':/nfl|ncaafb/.test(g.lg)?'one turnover, one big play':'one hot stretch, one cold one'));
+  (d&&d.risk||[]).filter(function(t){return !/break even|needs to win|^Weather|injuries:|coin flip/i.test(t)}).slice(0,2).forEach(function(t){R.push(String(t))});
+  if(R.length)h+=sub284('What would prove it wrong')+ul284(u284(R).slice(0,3).map(esc));
+  return h+'<p class="src" style="margin:10px 0 0">These reasons explain the pick. They don’t change its chance or grade.</p></div>';
+}
+(function(){
+  var w0=why284;
+  why284=function(g,d){
+    var o=w0.apply(this,arguments);
+    try{if(kind(g)==='final')return o;var s=story259(g,d);if(!s)return o;return s+'<details class="fd259"><summary>More on the winner, spread and total</summary>'+o+'</details>'}catch(e){return o}
+  };
+  var l0=lineup284;
+  lineup284=function(g){var h=l0.apply(this,arguments);try{if(kind(g)!=='final'&&edges259(g))h=h.replace(/<div class="dd-h"[^>]*>Key players out<\/div><ul[\s\S]*?<\/ul>/,'')}catch(e){}return h};
+  /* the pick comes first: what past games taught Hitboard moves to the bottom, closed */
+  var f0=feedSheet;
+  feedSheet=function(g){
+    var h=f0.apply(this,arguments);
+    try{
+      if(!g||kind(g)!=='up')return h;var add='',c='',r='';
+      try{c=corr422Card(g)}catch(e){}if(c&&h.indexOf(c)>=0){h=h.replace(c,function(){return ''});add+=c}
+      if(g.lg==='nfl'){try{r=rev406Form(g)}catch(e){}if(r&&h.indexOf(r)>=0){h=h.replace(r,function(){return ''});add+=r}}
+      if(add)h+='<details class="fd259"><summary>What Hitboard learned from recent games</summary>'+add+'</details>';
+    }catch(e){}
+    return h;
+  };
+  /* Best bets cards: the biggest reason behind the pick, in place of the rank line */
+  var b0=bbGame328;
+  bbGame328=function(g,d,b){
+    var it=b0.apply(this,arguments);
+    try{if(it&&g&&b){var X=rsn259(g),sd=b.t==='tot'?(/^over/i.test(b.pick||'')?'o':'u'):sideOfPick284(g,b),L=(b.t==='tot'?X.tot:X.side.filter(function(q){return q.k!=='form'})).filter(function(q){return q.s===sd}).slice(0,2).map(function(q){return q.lab+': '+q.t});
+      if(L.length)it.why=L.concat((it.why||[]).filter(function(s){return !/^Matchup: /.test(String(s))})).slice(0,5)}}catch(e){}
+    return it;
+  };
+})();
+/* the reasons are saved with every upcoming pick until kickoff */
+function stamp259(){
+  var ch=false,now=Date.now(),C={};
+  (S.log||[]).forEach(function(x){
+    if(!x||x.res||!/^(ml|sp|tot)$/.test(x.t)||!x.gid)return;var g=null;try{g=find(x.gid)}catch(e){}if(!g||kind(g)!=='up'||!(g.start>now))return;
+    var R=C[g.id];if(R===undefined){R=null;try{R=rsn259(g)}catch(e){}C[g.id]=R}if(!R||!R.E)return;
+    var s=(x.t==='tot'?R.tot:R.side).map(function(q){return q.k+':'+q.s+q.lv}).sort().join(',');
+    if(s!==(x.rs||'')){x.rs=s;ch=true}
+  });
+  if(ch)try{saveLog()}catch(e){}
+  return ch;
+}
+setTimeout(function(){try{stamp259()}catch(e){}},16000);setInterval(function(){try{stamp259()}catch(e){}},5*60*1000);
+/* My bets, How the app is doing: which reasons have been right */
+function rsnHtml259(){
+  var C=CAL444.o&&CAL444.o.rsn;if(!C||!C.ml)return '';var f=function(o){return o&&o[1]?o[0]+'-'+(o[1]-o[0])+'<div class="src">'+Math.round(100*o[0]/o[1])+'%</div>':'\u2014'};
+  var tb=function(lg,n){var K=Object.keys(C.ml).filter(function(k){return k.indexOf(lg+'|')===0&&C.ml[k][1]>=5}).sort(function(x,y){return C.ml[y][1]-C.ml[x][1]}),T=Object.keys(C.tot||{}).filter(function(k){return k.indexOf(lg+'|')===0&&C.tot[k][1]>=5});if(!K.length&&!T.length)return '';
+    return '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">'+n+'</summary><div class="tblwrap"><table><thead><tr><th>Team with the edge</th><th>Won</th>'+(lg==='nhl'?'':'<th>Covered</th>')+'</tr></thead><tbody>'+K.map(function(k){return '<tr><td>'+esc(rl259(k.split('|')[1]))+'</td><td>'+f(C.ml[k])+'</td>'+(lg==='nhl'?'':'<td>'+f(C.sp&&C.sp[k])+'</td>')+'</tr>'}).join('')+T.map(function(k){return '<tr><td>'+esc(rl259(k.split('|')[1]))+' (total)</td><td>'+f(C.tot[k])+'</td>'+(lg==='nhl'?'':'<td></td>')+'</tr>'}).join('')+'</tbody></table></div></details>'};
+  return '<div class="card" style="margin:0 0 10px"><b style="font-size:15px">Which reasons have been right</b><p class="src" style="margin:4px 0 0">Every game with a pick since Dec 12, whichever side Hitboard took. A reason can be good at naming the winner and still not beat the spread, because the line already counts it. Covering needs 52.4% to break even.</p>'+[['nfl','NFL'],['ncaafb','College football'],['nba','NBA'],['ncaamb','College basketball'],['nhl','NHL']].map(function(q){return tb(q[0],q[1])}).join('')+'</div>';
+}
+(function(){
+  var c0=window.cal444Html;if(typeof c0==='function')window.cal444Html=function(){var h=c0.apply(this,arguments);try{return rsnHtml259()+h}catch(e){return h}};
+  /* Best bets: the rules behind the card are one tap away, so the first pick is higher on the screen */
+  var v0=vBest328;
+  vBest328=function(){
+    var h=v0.apply(this,arguments);
+    try{h=h.replace(/<p class="src" style="margin:0 0 8px">(The few bets worth making:[\s\S]*?)<\/p>(<div class="facts">[\s\S]*?<\/div>)?(<p class="src" style="margin:6px 0 10px">[\s\S]*?<\/p>)?/,function(m,a,b,c){return '<details class="fd259 rl"><summary>How these are chosen</summary><p class="src" style="margin:0 0 8px">'+a+'</p>'+(b||'')+(c||'')+'</details>'})}catch(e){}
+    return h;
+  };
+  var st=document.createElement('style');st.textContent=[
+    '.st259 .ld259{margin:0 0 12px;font-size:16px;line-height:1.45;font-weight:600}',
+    '.eg259{border:1px solid var(--line);border-radius:12px;overflow:hidden}.eg259 .hd,.eg259 .rw{display:grid;grid-template-columns:minmax(58px,1fr) minmax(0,2.2fr) minmax(58px,1fr);align-items:center;gap:6px;padding:7px 10px;text-align:center}.eg259 .hd{background:var(--surface2);font-size:13px}.eg259 .hd span{font-size:12px;color:var(--muted)}.eg259 .rw{border-top:1px solid var(--line)}',
+    '.eg259 .v{font-size:16px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.eg259 .v.on{color:var(--hit);font-weight:800}.eg259 .m{font-size:13.5px;font-weight:600;line-height:1.25}.eg259 .m i{display:block;font-style:normal;font-weight:500;font-size:12px;color:var(--muted)}',
+    '.fd259{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;padding:0 12px}.fd259[open]{padding-bottom:12px}.fd259>summary,.mr259>summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;min-height:44px;box-sizing:border-box}.fd259.rl{margin:0 0 10px}'].join('\n');document.head.appendChild(st);
 })();
 
 })();

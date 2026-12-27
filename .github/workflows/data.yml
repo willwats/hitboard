@@ -59,6 +59,10 @@ jobs:
       - name: Position matchups
         continue-on-error: true
         run: node scripts/build-matchups.mjs "$RUNNER_TEMP/out"
+      # 2.59: team strengths by unit, adjusted for opponents, and NFL snap counts (the game page's reasons; who counts as a starting lineman)
+      - name: Team strengths
+        continue-on-error: true
+        run: node scripts/build-units.mjs "$RUNNER_TEMP/out"
       - name: Install headless browser
         continue-on-error: true
         run: |
@@ -116,6 +120,10 @@ jobs:
       - name: Grade every pick
         continue-on-error: true
         run: node scripts/grade-picks.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
+      # 2.59: past picks without saved reasons get them from the numbers known before each game
+      - name: Tag past picks with their reasons
+        continue-on-error: true
+        run: node scripts/tag-reasons.mjs "$RUNNER_TEMP/out"
       - name: Check the grades against results
         run: node scripts/calibrate.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
       - name: Save to the data branch
