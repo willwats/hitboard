@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.53, Dec 27';
+var BUILD='2.54, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24832,6 +24832,7 @@ function td419Rows(){
     var P={};
     ['rush','rec'].forEach(function(k){(pre[k]||[]).forEach(function(x){
       var t=nt(String(x.r.t||'').toUpperCase());if(t!==ta&&t!==th)return;
+      if(out186(t,x.r.n))return; /* 2.54: checked again here, whatever the rows say */
       var nk=normName(x.r.n),e=P[nk]=P[nk]||{n:x.r.n,t:t,pos:x.r.pos||'',lamY:0,opp:t===ta?th:ta};
       e.lamY+=(x.r.proj||0)/Y[k];
     })});
@@ -25754,7 +25755,8 @@ function dkEv434(u){
   var pr=pbRows,PC={};
   pbRows=function(lg,cat){
     if(arguments.length>2)return pr.apply(this,arguments);
-    var sig=(S.feedAt||0)+'|'+Object.keys(S.dk186||{}).length+'|'+Object.keys(S.dk186||{}).reduce(function(a,k){return Math.max(a,S.dk186[k].at||0)},0)+'|'+Math.floor(Date.now()/60000);
+    /* 2.54: a new injury report rebuilds the rows; they were kept up to a minute, so a player ruled out could stay listed */
+    var sig=(S.feedAt||0)+'|'+(S.inj[lg]&&S.inj[lg].at||0)+'|'+(S.inj[lg]&&S.inj[lg].act?1:0)+'|'+Object.keys(S.dk186||{}).length+'|'+Object.keys(S.dk186||{}).reduce(function(a,k){return Math.max(a,S.dk186[k].at||0)},0)+'|'+Math.floor(Date.now()/60000);
     /* 2.50: a game page's shorter list has its own entry; it used to replace the full list for up to a minute */
     var k=lg+'|'+cat+'|'+(GP250?GP250.id:'')+'|'+(SP_ONLY?Object.keys(SP_ONLY).sort().join(','):''),c=PC[k];if(c&&c.sig===sig)return c.v;
     var v=pr.apply(this,arguments);if(Array.isArray(v)&&/^(nfl|nba|nhl|ncaafb|ncaamb)$/.test(lg))v=rows250(lg,cat,v);
