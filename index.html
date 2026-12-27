@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.50, Dec 27';
+var BUILD='2.51, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -2486,6 +2486,12 @@ function wxPreload(){
 }
 
 function normName(n){return (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.'’]/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim()}
+/* 2.51: a match on first initial and last name counts only when the first names agree: Bijan Robinson's injury was also put on Brian Robinson Jr. */
+function ini251(it,k){
+  if(!it||!it.n)return it;var a=normName(it.n).split(' ')[0],b=String(k[0]).split(' ')[0];
+  if(a===b||a.length<3||b.length<3||a.slice(0,3)===b.slice(0,3))return it;
+  return /^(mike|michael)$/.test(a)&&/^(mike|michael)$/.test(b)?it:null;
+}
 function nameKeys(n){var p=normName(n).split(' ');return [p.join(' '),p[p.length-1]+'|'+p[0].charAt(0)]}
 var OUT_RE;
 function avail(name,team){
@@ -2493,7 +2499,7 @@ function avail(name,team){
   var R=S.ros[t];
   if(R&&!R[k[0]]&&!R[k[1]])res.show=false;
   var I=S.inj.nfl&&S.inj.nfl.idx;
-  var it=I&&(I[t+'|'+k[0]]||I[t+'|'+k[1]]);
+  var it=I&&(I[t+'|'+k[0]]||ini251(I[t+'|'+k[1]],k));
   if(it){if(OUT_RE.test(it.st))res.show=false;res.badge=it.st}
   return res;
 }
@@ -2510,18 +2516,21 @@ function nameMap(lg){var m={};(S.feed[lg]||[]).forEach(function(g){m[g.an]=lg===
 function loadInj(lg){
   var path=lg==='nfl'?'football/nfl':lg==='mlb'?'baseball/mlb':lg==='nhl'?'hockey/nhl':'basketball/nba';
   return getJson('https://site.api.espn.com/apis/site/v2/sports/'+path+'/injuries').then(function(j){
-    var nm=nameMap(lg),by={},idx={};
+    var nm=nameMap(lg),by={},idx={},act={};
     (j.injuries||[]).forEach(function(t){
       var tn=t.displayName||(t.team&&t.team.displayName),key=nm[tn];if(!key)return;
       (t.injuries||[]).forEach(function(i){
         var a=i.athlete||{},n=a.displayName||a.fullName;if(!n)return;
-        var st=i.status||(i.type&&i.type.description)||'',d=(i.details&&(i.details.type||i.details.detail))||i.shortComment||'';
+        var st=i.status||(i.type&&i.type.description)||'';
+        /* 2.51: ESPN's list now carries news on healthy players as "Active"; it was read as an injury and marked their Overs down */
+        if(/^active$/i.test(String(st).trim())){act[key+'|'+normName(n)]=1;return}
+        var d=(i.details&&(i.details.type||i.details.detail))||i.shortComment||'';
         var it={n:n,pos:(a.position&&(a.position.abbreviation||a.position))||'',st:st,d:typeof d==='string'?d:''};
         (by[key]=by[key]||[]).push(it);
         nameKeys(n).forEach(function(k){idx[key+'|'+k]=it});
       });
     });
-    S.inj[lg]={at:Date.now(),by:by,idx:idx};
+    S.inj[lg]={at:Date.now(),by:by,idx:idx,act:act};
   }).catch(function(){});
 }
 function loadAvail(){
@@ -3523,7 +3532,7 @@ function pxCtx(p){
 function pxStat(p){
   var I=S.inj[p.lg];if(!I||!I.idx)return null;
   var ta=p.g1?(p.home?p.g1.h:p.g1.a):p.team,k=nameKeys(p.name);
-  return I.idx[ta+'|'+k[0]]||I.idx[ta+'|'+k[1]]||null;
+  return I.idx[ta+'|'+k[0]]||ini251(I.idx[ta+'|'+k[1]],k)||null;
 }
 function pxBadge(p){var it=pxStat(p);return it&&it.st?' <span class="tag warn" style="font-size:10px;padding:1px 6px">'+esc(it.st)+'</span>':''}
 function pxMarks(p,mu){
@@ -8347,7 +8356,7 @@ nflNext=function(t){
 var avail94=avail;
 avail=function(name,team){
   var r=avail94(name,team);
-  try{var t=nt(team),k=nameKeys(name),I=S.inj.nfl&&S.inj.nfl.idx,it=I&&(I[t+'|'+k[0]]||I[t+'|'+k[1]]);
+  try{var t=nt(team),k=nameKeys(name),I=S.inj.nfl&&S.inj.nfl.idx,it=I&&(I[t+'|'+k[0]]||ini251(I[t+'|'+k[1]],k));
     if(it&&/season|injured reserve|\bIR\b|\bout\b/i.test((it.st||'')+' '+(it.d||'')))r.show=false;
     if((S.feed.nfl||[]).length&&!nextOpp(t))r.show=false}catch(e){}
   return r;
@@ -10069,7 +10078,7 @@ function stTag108(r){try{var it=injIt108(r);return it&&it.st?' '+'<span class="t
 function injIt108(r){
   var I=S.inj[r.lg==='ncaafb'?'nfl':r.lg];if(!I||!I.idx)return null;
   var key=r.lg==='nfl'?nt(r.t):r.t,k=nameKeys(r.n);
-  return I.idx[key+'|'+k[0]]||I.idx[key+'|'+k[1]]||null;
+  return I.idx[key+'|'+k[0]]||ini251(I.idx[key+'|'+k[1]],k)||null;
 }
 function isOutInj(r){var it=injIt108(r);return !!(it&&OUT_RE.test(it.st||''))}
 /* a prop saved earlier for a player who is now ruled out is voided so it does not count as a miss; it comes back if he is cleared */
@@ -10089,9 +10098,9 @@ function nflQbOut(team){
   var t=nt(team),I=S.inj.nfl&&S.inj.nfl.idx;if(!I)return null;
   var qbs=DEEP.filter(function(d){return d.kind==='pass'&&nt(d.t)===t}).sort(function(a,b){return b.avgS-a.avgS});
   if(!qbs.length)return null;
-  var st=qbs[0],k=nameKeys(st.n),it=I[t+'|'+k[0]]||I[t+'|'+k[1]];
+  var st=qbs[0],k=nameKeys(st.n),it=I[t+'|'+k[0]]||ini251(I[t+'|'+k[1]],k);
   if(!it||!OUT_RE.test(it.st||''))return null;
-  var bk=qbs.slice(1).filter(function(d){var kk=nameKeys(d.n),i2=I[t+'|'+kk[0]]||I[t+'|'+kk[1]];return !(i2&&OUT_RE.test(i2.st||''))})[0];
+  var bk=qbs.slice(1).filter(function(d){var kk=nameKeys(d.n),i2=I[t+'|'+kk[0]]||ini251(I[t+'|'+kk[1]],kk);return !(i2&&OUT_RE.test(i2.st||''))})[0];
   var ratio=bk&&bk.g>=2&&st.avgS>0?bk.avgS/st.avgS:null;
   var f=ratio!=null?1+Math.max(-.14,Math.min(-.04,.4*(ratio-1))):.91;
   return {starter:st.n,backup:bk&&bk.n||null,f:f,t:t,st:it.st};
@@ -10400,7 +10409,7 @@ function psMergeInj(lg,list,ab){
   var key=lg==='nfl'?nt(ab):ab;
   list.forEach(function(a){
     if(!a.st)return;var k=nameKeys(a.n);
-    if(I.idx[key+'|'+k[0]]||I.idx[key+'|'+k[1]])return;
+    if(I.idx[key+'|'+k[0]]||ini251(I.idx[key+'|'+k[1]],k))return;
     var it={n:a.n,pos:a.pos,st:a.st,d:''};(I.by[key]=I.by[key]||[]).push(it);I.idx[key+'|'+k[0]]=it;I.idx[key+'|'+k[1]]=it;
   });
 }
@@ -10488,7 +10497,16 @@ function nwsTeamOf(lg,name){
   if(lg==='nfl'){var d=DEEP.filter(function(x){return normName(x.n)===k})[0];if(d)return d.t}
   var p=PROPS.filter(function(x){return x.lg===lg&&normName(x.name)===k})[0];return p?p.team:null;
 }
+/* 2.51: a transaction line covers several players ("Placed A on injured reserve. Signed B."); each is read from his own sentence.
+   Everyone in the line used to get the first status found. */
+function nwsClassFor251(it,k){
+  var full=it.h+' '+it.d;if(!it.tx)return nwsClass(full);
+  var L=String(it.h).replace(/\b(Jr|Sr|St)\./g,'$1').split(/[.;]\s+/).filter(function(x){return (' '+normName(x)+' ').indexOf(' '+k+' ')>=0});
+  return L.length?nwsClass(L[L.length-1]):'';
+}
 function nwsClass(t){
+  /* 2.51: "Reinstated RB Brian Robinson Jr. from injured reserve" was read as going on it */
+  if(/\b(reinstat\w*|activat\w*|designated? to return|return\w*|remov\w*|came off|comes off)\b.{0,60}\b(from|off)\b.{0,20}\b(injured reserve|ir\b|injured list|pup|physically unable|non-football)/i.test(String(t||'')))return 'back';
   t=String(t||'').toLowerCase();
   if(/\b(activated|returns? to|return(s|ing) from|cleared to|designated for return|removed from the injury|back from)\b/.test(t))return 'back';
   if(/placed .{0,70}\bon (injured reserve|ir\b|reserve\/injured)|place[sd]? .{0,70}(on|onto) (injured reserve|ir\b)|(out|done) for the season|season-ending|ends? his (20\d\d )?season|ending his (20\d\d )?season|rest of the (20\d\d )?season|\bon ir\b|\binjured reserve\b/.test(t))return 'Injured Reserve';
@@ -10530,6 +10548,7 @@ function nwsLoad(lg,force){
       if(!cls)return;
       it.names.forEach(function(n){
         var k=normName(n);if(!k)return;
+        var cls=nwsClassFor251(it,k);if(!cls)return;
         if(cls==='back'){delete flags[k];return}
         // name must be in the headline (or the only player the story is about)
         if(hl.indexOf(k)<0&&!(it.names.length===1&&cls==='Injured Reserve'))return;
@@ -10547,7 +10566,8 @@ function injApplyExtra(lg){
   if(!I.by)I.by={};if(!I.idx)I.idx={};
   var sig=[],add=function(name,st,note){
     var t=nwsTeamOf(lg,name);if(!t)return;
-    var key=lg==='nfl'?nt(t):t,k=nameKeys(name),ex=I.idx[key+'|'+k[0]]||I.idx[key+'|'+k[1]];
+    var key=lg==='nfl'?nt(t):t,k=nameKeys(name),ex=I.idx[key+'|'+k[0]]||ini251(I.idx[key+'|'+k[1]],k);
+    if(I.act&&I.act[key+'|'+normName(name)]&&/^From the news/.test(note))return; /* 2.51: ESPN lists him as active */
     if(ex){if(OUT_BASE.test(ex.st||''))return;ex.st=st;ex.d=note;ex.x=1;sig.push(name+st);return}
     var it={n:name,pos:'',st:st,d:note,x:1};(I.by[key]=I.by[key]||[]).push(it);I.idx[key+'|'+k[0]]=it;I.idx[key+'|'+k[1]]=it;sig.push(name+st);
   };
@@ -10557,7 +10577,7 @@ function injApplyExtra(lg){
     var p=key.split('|');if(p[0]!==lg)return;var o=INJO[key];
     if(o.v==='out')add(o.n,'Out','Marked out by me');
     else if(o.v==='clear'){
-      var t=nwsTeamOf(lg,o.n);if(!t)return;var tk=lg==='nfl'?nt(t):t,kk=nameKeys(o.n),ex=I.idx[tk+'|'+kk[0]]||I.idx[tk+'|'+kk[1]];
+      var t=nwsTeamOf(lg,o.n);if(!t)return;var tk=lg==='nfl'?nt(t):t,kk=nameKeys(o.n),ex=I.idx[tk+'|'+kk[0]]||ini251(I.idx[tk+'|'+kk[1]],kk);
       if(ex){ex.st='';ex.d='Marked as playing by me';sig.push(o.n+'clear')}
     }
   });
@@ -10660,7 +10680,7 @@ function injSnapApply(lg){
     var name=x[0],st=x[2],note=x[3];
     if(INJO[lg+'|'+normName(name)])return;
     var t=nwsTeamOf(lg,name);if(!t)return;
-    var key=lg==='nfl'?nt(t):t,k=nameKeys(name),ex=I.idx[key+'|'+k[0]]||I.idx[key+'|'+k[1]];
+    var key=lg==='nfl'?nt(t):t,k=nameKeys(name),ex=I.idx[key+'|'+k[0]]||ini251(I.idx[key+'|'+k[1]],k);
     if(ex){if(snapRank(ex.st)>=snapRank(st))return;ex.st=st;ex.d=note;ex.x=1;sig.push(name+st);return}
     var it={n:name,pos:x[1]||'',st:st,d:note,x:1};(I.by[key]=I.by[key]||[]).push(it);I.idx[key+'|'+k[0]]=it;I.idx[key+'|'+k[1]]=it;sig.push(name+st);
   });
@@ -14806,6 +14826,9 @@ function depParseCore186(j,lg){
 S.depMsg='';
 
 setInterval(function(){try{loadDepth()}catch(e){}},30*60000);
+/* 2.51: depth charts are read as soon as the NFL games are in. They used to wait for the 30-minute check or an opened NFL game, so GitHub's
+   hourly run never had them and guessed the starting quarterback from season totals. */
+(function(){var n=0,t=setInterval(function(){n++;if(S.depAt||n>60){clearInterval(t);return}if((S.feed.nfl||[]).length&&!S.depBusy)try{loadDepth()}catch(e){}},2000)})();
 /* a player who is out does not count as a starter: the next man up does */
 function out186(team,name){
   try{if(isOutInj({lg:'nfl',t:team,n:name}))return true}catch(e){}
@@ -16788,6 +16811,24 @@ function uTeam270(team,kind){
   L.forEach(function(d){var o=false;try{o=out186(team,d.n)}catch(e){}d._sh270=tot?d.vol/tot:0;if(o){var pw=pres239('nfl',team,d.n);if(pw>0){V+=d._sh270*pw;outN.push(d.n)}}});
   return (_u270.c[k]={tot:tot,V:V,out:outN});
 }
+/* 2.51 (user: do past performances, teammates out and expectations influence the projections? "If so, make the change to reflect that"):
+   sizes measured on four NFL seasons (2023-26, 7,800 receiver games and 2,600 back games), each game projected from earlier ones only.
+   - Teammates out: receivers were given 80% of the missing targets and backs 85% of the missing carries. The best size was about 40% for
+     wide receivers and backs' carries, 30% for tight ends and near none for backs' receiving.
+   - A quarterback who has started under a quarter of the team's games: receivers finished about 7% under (all four seasons); 6% is used.
+   - A quarterback without his usual receivers: about 1.5% fewer yards for each 10% of the targets missing (all four seasons, but a wide
+     range), so 1% is used. */
+var NQB251={k:'',c:{}};
+function newQb251(team){
+  var key=S.feedAt+'|'+(S.dlV||0)+'|'+Math.floor(Date.now()/60000);if(NQB251.k!==key)NQB251={k:key,c:{}};
+  if(team in NQB251.c)return NQB251.c[team];
+  var r=null;
+  try{
+    var st=intStarter271(team),I=pbIdx('nfl'),i=DL_LG.nfl.ix.pass,E=I.T[team]||[];
+    if(st&&st.n&&E.length>=5){var k=normName(st.n),n=(I.P[k]||[]).filter(function(x){return x.t===team&&x.v[i]!=null&&x.v[i]>=75}).length;if(n/E.length<.25)r={n:st.n,g:n,of:E.length}}
+  }catch(e){}
+  return NQB251.c[team]=r;
+}
 function uAdj270(d){
   var key=S.feedAt+'|'+(S.inj&&S.inj.nfl&&S.inj.nfl.at||0)+'|'+Math.floor(Date.now()/60000);if(_u270.k!==key){_u270={k:key,c:{}}}
   var team=nt(d.t),f=1,txt=[];
@@ -16796,10 +16837,12 @@ function uAdj270(d){
     if(U.tot&&d._sh270!=null&&d._sh270>0){
       var unit=d.kind==='rec'?'targets':'carries';
       if(d._sh270>=.12)txt.push({s:0,t:d.n+' gets about '+Math.round(d._sh270*100)+'% of '+tname187('nfl',team)+' '+unit+' ('+d.vol.toFixed(1)+' a game).'});
-      if(U.V>=.04&&U.out.indexOf(d.n)<0){var share=d.kind==='rec'?.8:.85,u=Math.min(d.kind==='rec'?1.35:1.5,1+share*U.V/(1-U.V));f*=u;
+      if(U.V>=.04&&U.out.indexOf(d.n)<0){var share=d.kind==='rec'?(d.pos==='TE'?.3:d.pos==='RB'||d.pos==='FB'?.1:.4):.4,u=Math.min(d.kind==='rec'?1.35:1.5,1+share*U.V/(1-U.V));f*=u;
         txt.push({s:1,t:U.out.slice(0,3).join(' and ')+(U.out.length>1?' are':' is')+' out, which frees up about '+Math.round(U.V*100)+'% of the team’s '+unit+'. His projection goes up '+Math.round((u-1)*100)+'%.'})}
     }
   }
+  if(d.kind==='rec'){var nq=newQb251(team);if(nq){f*=.94;txt.push({s:-1,t:nq.n+(nq.g?' has started only '+nq.g+' of '+nq.of+' games on file':' makes his first start')+' for '+tname187('nfl',team)+'. Receivers usually finish a little lower with a new quarterback, so his projection drops 6%.'})}}
+  if(d.kind==='pass'){var UV=uTeam270(team,'rec');if(UV.V>=.1){var qf=1-.1*Math.min(.6,UV.V);f*=qf;txt.push({s:-1,t:UV.out.slice(0,3).join(' and ')+(UV.out.length>1?' are':' is')+' out, about '+Math.round(UV.V*100)+'% of the team\u2019s targets. His projection drops '+Math.round((1-qf)*100)+'%.'})}}
   var sc=uScript270(team);
   if(sc){
     var m=Math.max(-10,Math.min(10,sc.m));
@@ -16986,6 +17029,8 @@ function intLg271(){var a=0,i=0;DEEP.forEach(function(d){if(d.kind!=='pass')retu
 function intStarter271(team){
   var D=S.dep&&S.dep[team],L=DEEP.filter(function(d){return d.kind==='pass'&&nt(d.t)===team}).sort(function(a,b){return b.vol*b.g-a.vol*a.g});
   var isOut=function(n){try{return out186(team,n)}catch(e){return false}};
+  /* 2.51: DraftKings posts passing yards only for the quarterback it expects to start, which is newer than the depth chart */
+  if(D&&D.qb)for(var q=0;q<D.qb.length;q++){var dq=null;try{dq=dkFor186('nfl','pass',D.qb[q])}catch(e){}if(dq&&!isOut(D.qb[q]))return {n:D.qb[q],d:L.filter(function(x){return normName(x.n)===normName(D.qb[q])})[0]||null}}
   if(D&&D.qb&&D.qb.length){for(var i=0;i<D.qb.length;i++){if(!isOut(D.qb[i]))return {n:D.qb[i],d:L.filter(function(x){return normName(x.n)===normName(D.qb[i])})[0]||null}}}
   for(var j=0;j<L.length;j++){if(!isOut(L[j].n)&&L[j].g>=2)return {n:L[j].n,d:L[j]}}
   return null;
@@ -21292,6 +21337,8 @@ var USEK336={npts:['pts',.75,1],ntpm:['tpm',.7,1],nast:['ast',.7,1],nreb:['reb',
 function use336(g,side,p,kd){
   var lg=g.lg;if(!/^(nba|ncaamb|nhl)$/.test(lg))return undefined;
   var K=USEK336[kd];if(!K)return undefined;
+  /* 2.51: NBA sizes from 30,000 player games (2024-26): the old ones (.75, .7, .7, .65) gave teammates about 1.5 to 2 times too much */
+  if(lg==='nba')K=[K[0],{npts:.5,nast:.45,nreb:.3,ntpm:.3}[kd]||K[1],K[2]];
   var T=plTeam336(g,side);if(!T)return undefined;
   var me=plFind336(T,p.n||p.name);if(!me)return undefined;
   var outs=(injOut(g,side)||[]).map(normName);if(!outs.length)return null;
@@ -22577,6 +22624,11 @@ function chg385(g){
   D('HOU',['Wyatt Teller','Marvin Harrison Jr.','Nikko Remigio']);
   D('IND',['Charvarius Ward','Jalen Travis']);add('IND','CB Charvarius Ward:o');add('IND','OT Jalen Travis:o');
 })();
+/* 2.51: the hand-entered absences above are from the week of Dec 12 and have no dates, so players who are back (Carson Beck, Brian Robinson Jr.)
+   still counted as out. They are used for 5 days after KOAT251; after that ESPN's live injury list alone decides. A block that adds
+   absences again goes below this one. */
+var KOAT251=Date.UTC(2026,11,14,12);
+if(Date.now()-KOAT251>5*864e5)Object.keys(KEYOUT).forEach(function(l){Object.keys(KEYOUT[l]).forEach(function(t){KEYOUT[l][t].items=[];KEYOUT[l][t].chg=[]})});
 setTimeout(kalLoad,1500);setTimeout(loadStatAvgs,400);setTimeout(glogSync,900);setTimeout(wxPreload,600);
 
 /* v363: signals on prop cards. One place works out four things for a player and shows them two ways: short chips on the card, and a step by step walk
