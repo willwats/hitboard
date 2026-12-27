@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.51, Dec 27';
+var BUILD='2.52, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -24798,12 +24798,31 @@ function td419Slate(){
   if(!G.length)return [];var d0=dayKey(G[0].start);
   return G.filter(function(g){return dayKey(g.start)===d0});
 }
+/* 2.52: a player's touchdown usage; two players with the same initial and surname on a team are told apart by full name */
+function tdU252(o,TT,name){
+  var k=td419Key(name);if(!k)return null;k=TT+'|'+k;
+  if(o.amb&&o.amb[k]){var f=o.names&&o.names[TT+'|'+normName(name)];return f&&o.players[f]||null}
+  return o.players[k]||null;
+}
+function tdSh252(u,tm){var s=tm.x>0&&u.x!=null?u.x/tm.x:0;return .5*s+.5*(tm.x4>=3&&u.x4!=null?u.x4/tm.x4:s)}
+/* 2.52: when a back, receiver or tight end is out, the others at his position get part of his share. Four seasons: with a big part of the
+   position missing, backs kept about 75% of those touchdowns, wide receivers about half, tight ends about 30%. */
+var KEEP252={RB:.75,WR:.5,TE:.3};
+function tdOut252(o,t){
+  var TT=td419T(o,t),tm=o.teams[TT],V={},S1={},who={},out={};if(!tm||!tm.g)return null;
+  try{((S.inj.nfl&&S.inj.nfl.by&&S.inj.nfl.by[t])||[]).forEach(function(x){
+    if(!out186(t,x.n))return;var u=tdU252(o,TT,x.n);if(!u||!KEEP252[u.pos]||out[u.n+u.pos])return;out[u.n+u.pos]=1;
+    var v=tdSh252(u,tm)*pres239('nfl',t,x.n);if(v<.02)return;V[u.pos]=(V[u.pos]||0)+v;(who[u.pos]=who[u.pos]||[]).push(x.n)})}catch(e){}
+  Object.keys(o.players).forEach(function(k){var u=o.players[k];if(u.t!==TT||out[u.n+u.pos])return;S1[u.pos]=(S1[u.pos]||0)+tdSh252(u,tm)});
+  return {V:V,S:S1,who:who};
+}
 function td419Rows(){
   var o=TD419.o,G=td419Slate(),Y=ATD_Y.nfl,out=[],D=[];if(!G.length)return {P:out,D:D,G:G};
   var pre={rush:[],rec:[]};try{pre.rush=pbRows('nfl','rush');pre.rec=pbRows('nfl','rec')}catch(e){}
   var L=o&&o.lg,rRush=o?td419Rank(o,'rTdA',true):null,rRec=o?td419Rank(o,'cTdA',true):null,rGive=o?td419Rank(o,'give',true):null,rTake=o?td419Rank(o,'take',true):null;
   G.forEach(function(g){
     var ta=nt(String(g.a).toUpperCase()),th=nt(String(g.h).toUpperCase()),pr=null;try{pr=one295(g)}catch(e){}
+    var oT252={};if(o)[ta,th].forEach(function(t){try{oT252[t]=tdOut252(o,t)}catch(e){}});
     var pts={};pts[ta]=pr&&isFinite(pr.a)?pr.a:Y.avg;pts[th]=pr&&isFinite(pr.h)?pr.h:Y.avg;
     var P={};
     ['rush','rec'].forEach(function(k){(pre[k]||[]).forEach(function(x){
@@ -24812,24 +24831,28 @@ function td419Rows(){
       e.lamY+=(x.r.proj||0)/Y[k];
     })});
     Object.keys(P).forEach(function(nk){
-      var e=P[nk],env=Math.max(.8,Math.min(1.3,pts[e.t]/Y.avg)),lamY=e.lamY*Math.sqrt(env),lam=lamY,why=[],u=null,mf=1,mwhy='';
+      var e=P[nk],env=Math.max(.8,Math.min(1.3,pts[e.t]/Y.avg)),lamY=e.lamY*Math.sqrt(env),lam=lamY,why=[],u=null,mf=1,mu2=null,mwhy='';
       if(o){
-        var TT=td419T(o,e.t),key=td419Key(e.n),tm=o.teams[TT];u=key&&o.players[TT+'|'+key];if(!u&&tm)lam=.7*lamY;
+        var TT=td419T(o,e.t),key=td419Key(e.n),tm=o.teams[TT];u=key&&tdU252(o,TT,e.n);if(!u&&tm)lam=.7*lamY;
         if(u&&tm&&tm.g){
           /* v421: each chance counts by how often it scores league-wide (a target inside the 20 scores about 5 times as often as a carry from 11 to 20 yards out, and long touchdowns follow yards), so receivers get their real share */
           var sS=tm.x>0&&u.x!=null?u.x/tm.x:(u.rz+u.i10+2*u.td)/Math.max(1,tm.rz+tm.i10+2*tm.otd),sR=tm.x4>=3&&u.x4!=null?u.x4/tm.x4:(tm.rz4>=10?(u.rz4+u.i104+2*u.td4)/Math.max(1,tm.rz4+tm.i104+2*tm.td4):sS);
-          var share=.5*sS+.5*sR,E=pts[e.t]*(L.otdPerPt||.106),lamU=E*share;
+          var share=.5*sS+.5*sR,X2=oT252[e.t],v2=X2&&u.pos&&X2.V[u.pos],add2=v2&&X2.S[u.pos]>0?KEEP252[u.pos]*v2*share/X2.S[u.pos]:0;share+=add2;var E=pts[e.t]*(L.otdPerPt||.106),lamU=E*share;
           /* v421: the defense against this player's position (touchdowns and targets it allows to wide receivers, tight ends or backs) */
           var ps=u.pos||(/^(WR|TE|RB)$/.test(e.pos)?e.pos:''),oa=ps&&o.teams[td419T(o,e.opp)],al=oa&&oa.allow&&oa.allow[ps],la=L.allow&&L.allow[ps];
           if(al&&la&&la.td>0&&la.tgt>0){
             var gn=oa.g||8,mt=((al.td*gn)+la.td*6)/(gn+6)/la.td,mg=((al.tgt*gn)+la.tgt*6)/(gn+6)/la.tgt;
-            mf=Math.pow(mt,.6)*(ps==='RB'?1:Math.pow(mg,.3));lamU*=mf;
+            mu2=mt;
+            /* 2.52: tested on 4,223 team games (2023-26): backs score about 12% more against the softest quarter of defenses and 12% less against
+               the toughest; for receivers and tight ends the matchup made almost no difference. The old sizes were two or more times that. */
+            mf=Math.pow(mt,ps==='RB'?.3:.1);lamU*=mf;
             var PN={WR:'wide receivers',TE:'tight ends',RB:'running backs'}[ps],rk=td419PosRank(o,ps,td419T(o,e.opp));
             var nT=Object.keys(o.teams).length;mwhy=e.opp+' allows '+al.td.toFixed(1)+' touchdowns a game to '+PN+' ('+(rk<=nT/2?ordn(rk)+' most':ordn(nT+1-rk)+' fewest')+')'+(ps!=='RB'?' and '+al.tgt.toFixed(1)+' targets':'');
           }
           lam=.6*lamU+.4*lamY;
           var rec=u.tgt>u.car;
           why.push('Gets '+Math.round(share*100)+'% of '+e.t+'’s scoring chances'+(rec?(u.rzT!=null?' ('+u.rzT+' targets inside the 20, '+(u.i10T||0)+' inside the 10, '+u.yds+' yards this season)':''):' ('+u.rz+' touches inside the 20, '+u.i10+' inside the 10 this season'+(tm.rz4>=10?', '+u.rz4+' in the last 4 games':'')+')'));
+          if(add2>=.02)why.push(X2.who[u.pos].slice(0,2).join(' and ')+(X2.who[u.pos].length>1?' are':' is')+' out, so he should get more of '+e.t+'\u2019s scoring chances');
           if(u.td)why.push(u.td+' touchdown'+(u.td>1?'s':'')+' in '+u.g+' games'+(u.td4?', '+u.td4+' in the last 4':''));
         }
       }
@@ -24839,7 +24862,7 @@ function td419Rows(){
       why.push('Hitboard has '+e.t+' scoring '+Math.round(pts[e.t]));
       var p=1-Math.exp(-lam);if(p<.1)return;
       var pz=(u&&u.pos)||e.pos;
-      out.push({g:g,n:e.n,t:e.t,pos:pz,opp:e.opp,p:Math.min(.85,p),why:why,id:'nfl|'+g.id+'|'+nk+'|td',rec:/^(WR|TE)$/.test(pz)||(u?u.tgt>u.car:false),mf:mf,mwhy:mwhy});
+      out.push({g:g,n:e.n,t:e.t,pos:pz,opp:e.opp,p:Math.min(.85,p),why:why,id:'nfl|'+g.id+'|'+nk+'|td',rec:/^(WR|TE)$/.test(pz)||(u?u.tgt>u.car:false),mf:mf,mu:mu2,mwhy:mwhy});
     });
     /* defenses and returns */
     if(o&&L&&L.nonOffPg)[[ta,th],[th,ta]].forEach(function(s){
@@ -24854,6 +24877,45 @@ function td419Rows(){
   out.sort(function(a,b){return b.p-a.p});D.sort(function(a,b){return b.lam-a.lam});
   return {P:out,D:D,G:G};
 }
+/* 2.52 (user: "For the anytime TD add a parlay to put together based off matchups"): touchdown parlays from the board above. Only players whose
+   opponent gives up more touchdowns than average to their position, the likeliest scorers first, one per game. Every player on the board
+   can also be added to the slip on his own. Legs are tracked and graded like any prop on the slip. */
+var TDP252={};
+function tdLeg252(r){
+  var nm=r.n+' anytime touchdown',sub='NFL \u00b7 '+r.g.a+' @ '+r.g.h+' \u00b7 '+gTime(r.g);
+  return {lg:'nfl',kind:'rec',name:nm,team:r.t,mk:'Anytime TD',p:r.p,src:r.mwhy||r.why[0]||'',nx:{txt:sub},gid:r.g.id,rec:null,pro:r.why.slice(0,3),con:[],key:'rec|'+nm+'|'+sub,trk:r.id};
+}
+function tdAddBtn252(L){
+  var id='td'+L.map(function(r){return r.id}).join('+'),all=L.every(function(r){return inSlip(tdLeg252(r).key)});TDP252[id]=L;
+  return '<button class="btn'+(all?'':' primary')+'" style="flex:none;padding:'+(L.length>1?'8px 12px':'5px 9px;font-size:12.5px')+'" data-act="tdp252" data-k="'+esc(id)+'">'+(all?'In slip ✓':L.length>1?'+ Add all':'+ Add')+'</button>';
+}
+function tdPick252(P,n){var g={},L=[];P.forEach(function(r){if(L.length<n&&!g[r.g.id]){g[r.g.id]=1;L.push(r)}});return L.length===n?L:null}
+function rdyOk252(){return !!(S.feedAt&&TD419.o&&S.inj.nfl)}
+function tdPar252(R){
+  if(!TD419.o)return '';
+  var ok=R.P.filter(function(r){return r.mu>=1.05&&r.p>=.24&&r.g.start>Date.now()}),a=tdPick252(ok,3),b=tdPick252(ok,2);
+  var c=tdPick252(ok.filter(function(r){return r.rec}),3),sets=[];
+  if(b)sets.push(['Two best matchups','The shorter one.',b]);
+  if(a)sets.push(['Three best matchups','Adds the next best spot.',a]);
+  if(c&&a&&c.some(function(r){return a.indexOf(r)<0}))sets.push(['Receivers and tight ends','Harder to hit: catches are spread over more players, and matchups say less about who catches a touchdown.',c]);
+  if(!sets.length)return '';
+  var d=new Date(R.G[0].start).toLocaleDateString([],{weekday:'long'});
+  return '<h3 style="margin:10px 0 4px">Touchdown parlays <span class="src" style="font-weight:400">('+esc(d)+')</span></h3><p class="src" style="margin:0 0 8px">Likeliest scorers against defenses that give up more touchdowns than average to their position, one per game. Every player has to score, so these miss more often than they hit. Check the price on DraftKings.</p>'+
+    sets.map(function(s){return '<div class="card" style="padding:10px 14px;margin:0 0 10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><b>'+s[0]+'</b><p class="src" style="margin:2px 0 0">'+s[1]+'</p></div>'+tdAddBtn252(s[2])+'</div>'+
+      s[2].map(function(r){return '<div style="padding:8px 0;border-top:1px solid var(--line);margin-top:8px"><b>'+esc(r.n)+'</b> <span class="src">'+esc(r.t)+(r.pos?' · '+esc(r.pos):'')+' vs '+esc(r.opp)+' · '+esc(gTime(r.g))+'</span><div class="src" style="margin-top:2px">'+esc(r.mwhy)+'</div><div class="src" style="margin-top:2px">'+esc(r.why.filter(function(w){return / out, so he should/.test(w)})[0]||r.why.filter(function(w){return w!==r.mwhy})[0]||'')+'</div></div>'}).join('')+'</div>'}).join('');
+}
+window.addEventListener('click',function(e){
+  var el=e.target&&e.target.closest?e.target.closest('[data-act="tdp252"]'):null;if(!el)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  var L=TDP252[el.dataset.k];if(!L)return;var legs=L.map(tdLeg252),all=legs.every(function(l){return inSlip(l.key)});
+  if(all)S.slip=S.slip.filter(function(q){return !legs.some(function(l){return l.key===q.key})});
+  else L.forEach(function(r,i){
+    var l=legs[i];if(inSlip(l.key)||S.slip.length>=15)return;
+    if(!TRK185[r.id])TRK185[r.id]={id:r.id,gid:r.g.id,lg:'nfl',n:r.n,t:r.t,cat:'td',ln:.5,dir:'Over',start:r.g.start,game:r.g.a+' @ '+r.g.h,at:Date.now(),unit:'touchdowns',pk:l.name,auto298:1};else TRK185[r.id].pk=l.name;
+    S.slip.push(l);
+  });
+  trk185Save();saveSlip();updateSlipBar();try{_usrAt=Date.now()}catch(x){}render();
+},true);
 function td419View(){
   var R=td419Rows(),o=TD419.o;
   var h='<p class="src" style="margin:4px 0 10px">Who Hitboard thinks will score on the next game day, grouped instead of percentages. Built from how much of his team’s scoring chances each player gets (carries and targets inside the 20 and the 10, touchdowns, recent games weigh more), the defense he faces, how many points Hitboard expects his team to score, and the yards it expects him to gain.</p>';
@@ -24861,16 +24923,17 @@ function td419View(){
   if(!o)h+='<p class="src">Usage data from GitHub has not loaded yet, so this uses expected yards only.</p>';
   var V=S.td421||'all',VS=[['all','All'],['RB','Running backs'],['WR','Receivers'],['TE','Tight ends'],['mu','Best matchups']];
   h+='<div class="chips" role="group" aria-label="Who">'+VS.map(function(v){return '<button class="chip" data-act="set" data-k="td421" data-v="'+v[0]+'" aria-pressed="'+(V===v[0])+'">'+v[1]+'</button>'}).join('')+'</div>';
+  h+=tdPar252(R);
   var T=[['Most likely to score',.45,1],['Strong chance',.33,.45],['Worth a look',.24,.33]];
   var row=function(r){
     var on=!!TRK185[r.id],g=r.g;
     return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div data-act="fgame" data-id="'+esc(g.id)+'" style="cursor:pointer;min-width:0"><b>'+esc(r.n)+'</b> <span class="src">'+esc(r.t)+(r.pos?' · '+esc(r.pos):'')+' vs '+esc(r.opp)+' · '+esc(gTime(g))+'</span></div>'+
-      '<button class="btn'+(on?' primary':'')+'" style="flex:none;padding:5px 9px;font-size:12.5px" data-act="trk185" data-id="'+esc(r.id)+'" data-gid="'+esc(g.id)+'" data-n="'+esc(r.n)+'" data-t="'+esc(r.t)+'" data-cat="td" data-ln="0.5" data-dir="Over" data-unit="touchdowns">'+(on?'Tracking ✓':'Track')+'</button></div>'+
+      '<button class="btn'+(on?' primary':'')+'" style="flex:none;padding:5px 9px;font-size:12.5px" data-act="trk185" data-id="'+esc(r.id)+'" data-gid="'+esc(g.id)+'" data-n="'+esc(r.n)+'" data-t="'+esc(r.t)+'" data-cat="td" data-ln="0.5" data-dir="Over" data-unit="touchdowns">'+(on?'Tracking ✓':'Track')+'</button>'+tdAddBtn252([r])+'</div>'+
       '<ul class="pts" style="margin:4px 0 0">'+r.why.slice(0,3).map(function(w){return '<li>'+esc(w)+'</li>'}).join('')+'</ul></div>';
   };
   var box=function(t,sub,L){return L.length?'<div class="card" style="padding:10px 14px;margin:0 0 10px"><b>'+t+'</b>'+(sub?'<p class="src" style="margin:2px 0 0">'+sub+'</p>':'')+L.map(row).join('')+'</div>':''};
   if(V==='mu'){
-    var M=R.P.filter(function(r){return r.mf>=1.08&&r.p>=.18}).sort(function(a,b){return b.p-a.p});
+    var M=R.P.filter(function(r){return r.mu>=1.1&&r.p>=.18}).sort(function(a,b){return b.p-a.p});
     var mv=function(r){var c={};for(var k in r)c[k]=r[k];c.why=[r.mwhy].concat(r.why.filter(function(w){return w!==r.mwhy}));return c};
     h+='<p class="src" style="margin:0 0 8px">Players whose opponent gives up the most touchdowns (and, for pass catchers, the most targets) to their position, ranked by how likely they are to score.</p>';
     [['WR','Receivers'],['TE','Tight ends'],['RB','Running backs']].forEach(function(z){h+=box(z[1]+' with the best matchups','',M.filter(function(r){return r.pos===z[0]}).slice(0,5).map(mv))});
@@ -25276,7 +25339,12 @@ var BT428={on:0}; /* 2.4: Best bets now draws with S.tab 'best' itself, so this 
   /* Props: All props and Parlays */
   var vp=vBoard;
   vBoard=function(){
-    if(S.pv425!=='best')return vp.apply(this,arguments);
+    if(S.pv425!=='best'){
+      /* 2.52: touchdown parlays sit with the prop parlays too */
+      var h2=vp.apply(this,arguments);
+      try{if(typeof h2==='string'&&(!S.gs||S.gs==='all'||S.gs==='nfl')&&rdyOk252())h2+=tdPar252(td419Rows())}catch(e){}
+      return h2;
+    }
     var sw='<div class="chips" role="group" aria-label="Props view">'+[['best','Best props'],['parl','Parlays']].map(function(x){return '<button class="chip" data-act="set" data-k="pv425" data-v="'+x[0]+'" aria-pressed="'+(x[0]==='best')+'">'+x[1]+'</button>'}).join('')+'</div>';
     return '<h2>Props</h2>'+sw+vBprops428();
   };

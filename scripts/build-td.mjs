@@ -46,7 +46,10 @@ export function nvKey(n) {
   return first && last ? first[0] + '.' + last : null;
 }
 
-export function buildTd(text, POS) {
+// the app's normName
+const fullKey = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+export function buildTd(text, POS, NAMES) {
   POS = POS || {};
   const want = ['game_id', 'season_type', 'week', 'home_team', 'away_team', 'home_score', 'away_score', 'posteam', 'defteam', 'play_type', 'yardline_100',
     'rusher_player_name', 'receiver_player_name', 'rush_attempt', 'pass_attempt', 'two_point_attempt', 'touchdown', 'td_team', 'td_player_name',
@@ -67,7 +70,8 @@ export function buildTd(text, POS) {
       const who = r.play_type === 'run' ? r.rusher_player_name : r.receiver_player_name;
       const k = nvKey(who);
       if (k && (num(r.rush_attempt) || num(r.pass_attempt))) {
-        const p = P[o + '|' + k] || (P[o + '|' + k] = { n: who, t: o, pos: posGroup(POS[r.play_type === 'run' ? r.rusher_player_id : r.receiver_player_id]) || '', g: {}, car: 0, tgt: 0, rz: 0, i10: 0, td: 0, w: {} });
+        const pid0 = (r.play_type === 'run' ? r.rusher_player_id : r.receiver_player_id) || '', pk = o + '|' + k + '#' + pid0; // 2.52: by player id, so Bijan and Brian Robinson are two players
+        const p = P[pk] || (P[pk] = { k, id: pid0, n: who, t: o, pos: posGroup(POS[r.play_type === 'run' ? r.rusher_player_id : r.receiver_player_id]) || '', g: {}, car: 0, tgt: 0, rz: 0, i10: 0, td: 0, w: {} });
         p.g[gid] = +r.week;
         const run = r.play_type === 'run', yds = run || num(r.complete_pass) ? num(r.yards_gained) : 0;
         if (run) p.car++; else p.tgt++;
@@ -76,7 +80,7 @@ export function buildTd(text, POS) {
         const z = !isFinite(yl) ? '' : yl <= 10 ? '10' : yl <= 20 ? '20' : '';
         if (z) { wk[(run ? 'c' : 't') + z]++; lgZ[(run ? 'c' : 't') + z]++; }
         lgZ.yds += yds;
-        const isTd = num(r.touchdown) && !num(r.return_touchdown) && nvKey(r.td_player_name) === k;
+        const isTd = num(r.touchdown) && !num(r.return_touchdown) && (r.td_player_id && pid0 ? r.td_player_id === pid0 : nvKey(r.td_player_name) === k);
         if (isTd) { if (z) lgZ['d' + (run ? 'c' : 't') + z]++; else lgZ.dLong++; }
         if (isFinite(yl) && yl <= 20) { p.rz++; wk.rz++; team(o).rz++; }
         if (isFinite(yl) && yl <= 10) { p.i10++; wk.i10++; team(o).i10++; }
@@ -98,7 +102,7 @@ export function buildTd(text, POS) {
         if (num(r.rush_touchdown)) team(opp).rTdA++; else if (num(r.pass_touchdown)) team(opp).cTdA++;
         { const pos = posGroup(POS[r.td_player_id]); if (pos) allow(opp, pos).td++; }
         const k = nvKey(r.td_player_name);
-        if (k) { const p = P[tt + '|' + k]; if (p) { p.td++; const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0, c10: 0, t10: 0, c20: 0, t20: 0, yds: 0 }); wk.td++; } }
+        if (k) { const p = P[tt + '|' + k + '#' + (r.td_player_id || '')]; if (p) { p.td++; const wk = p.w[gid] || (p.w[gid] = { rz: 0, i10: 0, td: 0, c10: 0, t10: 0, c20: 0, t20: 0, yds: 0 }); wk.td++; } }
       }
     }
     if (o && d && (num(r.interception) || num(r.fumble_lost))) { team(o).give++; team(d).take++; }
@@ -115,15 +119,18 @@ export function buildTd(text, POS) {
   const xv = o => o.c10 * RT.c10 + o.t10 * RT.t10 + o.c20 * RT.c20 + o.t20 * RT.t20 + o.yds * RT.yd;
   const L = { otdPg: r3(lg.otd / lg.n), ptsPg: r3(lg.pts / lg.n), givePg: r3(lg.give / lg.n), takePg: r3(lg.take / lg.n), nonOffPg: r3(lg.nonOff / lg.n), rTdAPg: r3(lg.rTdA / lg.n), cTdAPg: r3(lg.cTdA / lg.n), otdPerPt: r3(lg.otd / lg.pts), rt: { c10: r3(RT.c10), t10: r3(RT.t10), c20: r3(RT.c20), t20: r3(RT.t20), yd: Math.round(RT.yd * 1e5) / 1e5 } };
   // players with a share of their team's scoring chances, season and last 4 team games
-  const players = {}, tmX = {};
-  Object.keys(P).forEach(k => {
-    const p = P[k], tm = teams[p.t]; if (!tm) return;
+  // two players on a team with the same initial and surname: the short key is marked in `amb`, and `names` leads to each by full name
+  const players = {}, tmX = {}, amb = {}, names = {}, by = {};
+  Object.keys(P).forEach(q => { const s = P[q].t + '|' + P[q].k; (by[s] = by[s] || []).push(q); });
+  Object.keys(P).forEach(q => {
+    const p = P[q], s = p.t + '|' + p.k, k = by[s].length > 1 ? q : s, tm = teams[p.t]; if (!tm) return;
     const last4 = {}; tm.last4.forEach(g => { last4[g] = 1; });
     let rz4 = 0, i104 = 0, td4 = 0, g4 = 0, x = 0, x4 = 0, yds = 0, z = { c10: 0, t10: 0, c20: 0, t20: 0 };
     Object.keys(p.w).forEach(g => { const w = p.w[g], v = xv(w); x += v; yds += w.yds; ['c10', 't10', 'c20', 't20'].forEach(q => { z[q] += w[q]; }); if (last4[g]) { rz4 += w.rz; i104 += w.i10; td4 += w.td; x4 += v; } });
     Object.keys(p.g).forEach(g => { if (last4[g]) g4++; });
     tmX[p.t] = tmX[p.t] || { x: 0, x4: 0 }; tmX[p.t].x += x; tmX[p.t].x4 += x4;
     if (p.rz + p.td < 2 && x < 1) return;
+    if (by[s].length > 1) { amb[s] = 1; const f = fullKey((NAMES || {})[p.id]); if (f) names[p.t + '|' + f] = k; }
     players[k] = { n: p.n, t: p.t, pos: p.pos, g: Object.keys(p.g).length, car: p.car, tgt: p.tgt, yds: Math.round(yds), rz: p.rz, i10: p.i10, rzT: z.t10 + z.t20, i10T: z.t10, td: p.td, g4, rz4, i104, td4, x: r3(x), x4: r3(x4) };
   });
   // team red-zone chances in the last 4 games (denominator for the recent share)
@@ -138,7 +145,7 @@ export function buildTd(text, POS) {
   // league average allowed per position per team-game
   const la = {}; ['WR', 'TE', 'RB'].forEach(p => { let tg = 0, y = 0, td = 0, n = 0; Object.keys(teams).forEach(t => { const v = teams[t].allow && teams[t].allow[p]; if (v) { tg += v.tgt; y += v.yds; td += v.td; n++; } }); la[p] = { tgt: r3(tg / Math.max(1, n)), yds: r3(y / Math.max(1, n)), td: r3(td / Math.max(1, n)) }; });
   L.allow = la;
-  return { lg: L, teams, players };
+  return { lg: L, teams, players, amb, names };
 }
 
 async function main() {
@@ -148,13 +155,13 @@ async function main() {
   const r = await fetch(url, { headers: { 'user-agent': 'hitboard-data' }, redirect: 'follow' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const text = zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString('utf8');
-  const POS = {};
+  const POS = {}, NAMES = {};
   try {
     const rr = await fetch(`https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_${season}.csv`, { headers: { 'user-agent': 'hitboard-data' }, redirect: 'follow' });
-    if (rr.ok) parseCSV(await rr.text(), ['gsis_id', 'position']).forEach(x => { if (x.gsis_id) POS[x.gsis_id] = x.position; });
+    if (rr.ok) parseCSV(await rr.text(), ['gsis_id', 'position', 'full_name']).forEach(x => { if (x.gsis_id) { POS[x.gsis_id] = x.position; NAMES[x.gsis_id] = x.full_name; } });
     log('td: roster positions', Object.keys(POS).length);
   } catch (e) { log('td: no roster', e.message); }
-  const out = buildTd(text, POS);
+  const out = buildTd(text, POS, NAMES);
   out.at = now.toISOString(); out.season = season;
   fs.writeFileSync(OUT + '/td_nfl.json', JSON.stringify(out));
   log('td:', Object.keys(out.teams).length, 'teams,', Object.keys(out.players).length, 'players · league', JSON.stringify(out.lg));
