@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.57, Dec 27';
+var BUILD='2.58, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -13218,6 +13218,9 @@ function depParse(j){
     if(Array.isArray(o)){o.forEach(function(c){walk(c,key)});return}
     if(Array.isArray(o.athletes)&&o.athletes.length){
       var pk=String(key||(o.position&&(o.position.abbreviation||o.position.name))||'').toLowerCase();
+      if(/^(ldt|rdt|nt|dt|lde|rde|wlb|mlb|slb|lilb|rilb|lolb|rolb|lcb|rcb|nb|ss|fs)$/.test(pk)){
+        out.df=out.df||{};if(!out.df[pk])out.df[pk]=o.athletes.map(function(a){var p=a&&(a.athlete||a);return p&&(p.displayName||p.fullName)}).filter(Boolean); /* 2.58, for the cards only */
+      }
       if(/^(qb|rb|wr|te)$/.test(pk)&&!out[pk]){
         var L=[];o.athletes.forEach(function(a){var p=a&&(a.athlete||a);var n=p&&(p.displayName||p.fullName);if(n)L.push(n)});
         if(L.length)out[pk]=L;
@@ -16855,7 +16858,7 @@ function uAdj270(d){
     else if(d.kind==='rush'){var fr=1+.012*m;f*=fr;if(Math.abs(m)>=3)txt.push({s:m>0?1:-1,t:m>0?tname187('nfl',team)+' are favored by '+sc.m+', and teams with a lead run more to finish games (about +'+Math.round((fr-1)*100)+'%).':tname187('nfl',team)+' are '+Math.abs(sc.m)+'-point underdogs, and trailing teams run less (about '+Math.round((fr-1)*100)+'%).'})}
     if(sc.imp!=null){var fi=Math.max(.92,Math.min(1.08,1+.25*(sc.imp/22.5-1)));f*=fi;if(Math.abs(fi-1)>=.02)txt.push({s:fi>1?1:-1,t:'The betting line expects '+tname187('nfl',team)+' to score '+sc.imp.toFixed(1)+' points ('+(fi>1?'above':'below')+' the 22.5 average), so more'.replace(' more',fi>1?' more plays and yards':' fewer plays and yards')+'.'})}
   }
-  return {f:Math.max(.8,Math.min(1.4,f)),txt:txt};
+  return {f:Math.max(.8,Math.min(1.4,f)),txt:txt,u:u||1};
 }
 function uDeep270(name,team,kind){var n=normName(name),t=nt(team);return DEEP.filter(function(d){return d.kind===kind&&normName(d.n)===n&&(!team||nt(d.t)===t)})[0]||DEEP.filter(function(d){return d.kind===kind&&normName(d.n)===n})[0]}
 var spRows270=spRows;
@@ -26133,6 +26136,8 @@ var R441={};
     '.r441>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink);padding:4px 0;width:100%}',
     '.r441>button:after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;margin-right:4px}',
     '.r441.on>button:after{transform:rotate(-135deg)}',
+    '.ch258{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ch258 span{font-size:12.5px;font-weight:600;line-height:1.3;padding:3px 9px;border-radius:99px;background:var(--surface2);color:var(--ink)}.ch258 .up,.in258 .up{color:var(--hit)}.ch258 .up{background:var(--hit-bg)}.ch258 .dn,.in258 .dn{color:var(--amber)}.ch258 .dn{background:var(--amber-bg)}',
+    '.in258{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.in258 .k{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin-bottom:1px}.in258 .k span{font-size:12.5px;font-weight:600}',
     '.r441 .rx441{display:none;font-size:13px}.r441.on .rx441{display:block}',
     '.r441 .rx441 ul{margin:4px 0 2px}'
   ].join('');document.head.appendChild(st)}catch(e){}
@@ -26159,14 +26164,21 @@ var seg='';for(var q=0;q<10;q++){var w=Math.max(0,Math.min(100,(pc-q*10)*10));se
         var a='<div class="src" style="margin-top:2px">',i=h.indexOf(a);
         if(i>=0){var e2=h.indexOf('</div>',i)+6;h=h.slice(0,e2)+bar+h.slice(e2)}
       }
+      if(it.type==='prop'&&it.px&&it.px.o){var cc=chips258(it.px),j8=h.indexOf('<div class="cb441');if(cc&&j8>=0){var e8=h.indexOf('</div></div></div>',j8);if(e8>=0)h=h.slice(0,e8+18)+cc+h.slice(e8+18)}}
       /* the reasons, folded */
-      var why=(it.why||[]),x='';
+      var why=(it.why||[]),x='',px8=it.type==='prop'&&it.px&&it.px.o?it.px:null,f8=px8?rows258(px8):'',w8=it.watch;
+      if(f8){
+        /* the old lines that say the same thing in other words are left out */
+        var dup=function(s){return /\ballows? [\d.]+|^Last 5 games average/.test(s)};why=why.filter(function(s){return !dup(s)});
+        if(w8&&dup(w8)){var c8=((px8.leg&&px8.leg.con)||[]).filter(function(s){return !dup(s)})[0];w8=c8?bbDot328(String(c8).replace(/ \u00b7 /g,', ')):''}
+        x+=f8;
+      }
       if(why.length)x+='<ul class="pts">'+why.map(function(s){return '<li>'+esc(s)+'</li>'}).join('')+'</ul>';
-      if(it.watch)x+='<div class="src" style="margin-top:4px"><b>Watch out:</b> '+esc(it.watch)+'</div>';
+      if(w8)x+='<div class="src" style="margin-top:4px"><b>Watch out:</b> '+esc(w8)+'</div>';
       if(it.ex)x+='<div class="src" style="margin-top:4px">Experts '+(it.ex.ok?'<span class="ok256">agree</span>':'<span class="no256">disagree</span>')+'</div>';
       if(x){
-        var key=(it.g.id||'')+'|'+(it.pick||'')+'|'+(it.mk||''),on=!!R441[key],n=why.length+(it.watch?1:0);
-        var blk='<div class="r441'+(on?' on':'')+'"><button type="button" data-r441="'+esc(key)+'" aria-expanded="'+on+'">Why · '+n+' reason'+(n===1?'':'s')+(it.watch?' and a watch-out':'')+'</button><div class="rx441">'+x+'</div></div>';
+        var key=(it.g.id||'')+'|'+(it.pick||'')+'|'+(it.mk||''),on=!!R441[key],n=why.length+(w8?1:0);
+        var blk='<div class="r441'+(on?' on':'')+'"><button type="button" data-r441="'+esc(key)+'" aria-expanded="'+on+'">'+(f8?'Matchup, trend and why':'Why · '+n+' reason'+(n===1?'':'s')+(w8?' and a watch-out':''))+'</button><div class="rx441">'+x+'</div></div>';
         /* outside the tappable part of the card, just above its buttons */
         var bi=h.lastIndexOf('<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px">');
         if(bi>=0)h=h.slice(0,bi)+blk+h.slice(bi);else h=h.slice(0,h.length-6)+blk+'</div>';
@@ -27888,6 +27900,93 @@ function role240(lg,n,t,cat,g){
       txt:r1(pl.mn)+' min · '+r1(pl.usg)+'% usage'+(rk>0&&rk<=3?' ('+['1st','2nd','3rd'][rk-1]+' on the team)':''),us:pl.usg,mn:pl.mn,
       l3:up?'Last 3 games: '+r1(pl.m3)+' min'+(pl.u3!=null?', '+r1(pl.u3)+'% usage':'')+((pl.m3-pl.mn)/3+((pl.u3||pl.usg)-pl.usg)/4>0?' ▲':' ▼'):''};
   }catch(e){return null}
+}
+/* 2.58 (user: "If their opponent gives up points to that position that should be listed or if they are going against a backup ... If they've been
+   trending. If they are getting more targets or expected more targets due to an injury"): four kinds of facts on every prop card, as short tags on
+   the card and in full when it is opened. Facts only: none of them changes the chance (the projection already counts the opponent and teammates
+   out; position splits and hot streaks did not improve it when tested). s: 1 = good for his numbers, -1 = bad, 0 = neither.
+   GitHub works them out with the props list (x.in8); the phone does it for props it grades itself. */
+var MU258={o:null,busy:0};
+try{var m258=localStorage.getItem('hb.mu258');if(m258)MU258.o=JSON.parse(m258)}catch(e){}
+function muLoad258(){
+  if(MU258.busy||typeof fetch!=='function'||window.claude)return;MU258.busy=1;
+  fetch(HBD_URL333+'matchups.json?h='+Math.floor(Date.now()/36e5)).then(function(r){return r.ok?r.json():null}).then(function(o){MU258.busy=0;if(!o||!o.at)return;MU258.o=o;try{localStorage.setItem('hb.mu258',JSON.stringify(o))}catch(e){}}).catch(function(){MU258.busy=0});
+}
+setTimeout(muLoad258,1800);setInterval(muLoad258,60*60000);
+function muK258(lg,t){var k=lg==='nhl'?nhlK(t):ab250(lg,t);return {TBL:'TB',NJD:'NJ',SJS:'SJ',LAK:'LA',LAR:'LA',WAS:'WSH',GSW:'GS',NYK:'NY',NOP:'NO',SAS:'SA',UTAH:'UTA'}[k]||k}
+function muTeam258(lg,t){var D=MU258.o&&MU258.o[lg];if(!D||!D.teams)return null;if(!D._ix){D._ix={};Object.keys(D.teams).forEach(function(k){D._ix[muK258(lg,k)]=k})}var k=D._ix[muK258(lg,t)];return k?{T:D.teams[k],n:D.n,k:k,D:D}:null}
+var MUP258={
+  nfl:{QB:['QB','quarterbacks'],RB:['RB','running backs'],FB:['RB','running backs'],HB:['RB','running backs'],WR:['WR','wide receivers'],TE:['TE','tight ends']},
+  nba:{G:['G','guards'],PG:['G','guards'],SG:['G','guards'],F:['F','forwards'],SF:['F','forwards'],PF:['F','forwards'],C:['C','centers']},
+  nhl:{C:['F','forwards'],LW:['F','forwards'],RW:['F','forwards'],L:['F','forwards'],R:['F','forwards'],F:['F','forwards'],W:['F','forwards'],D:['D','defensemen']}};
+var MUS258={nfl:{pass:['pass','passing yards'],rush:['rush','rushing yards'],rec:['rec','receiving yards'],recp:['recp','catches']},nba:{npts:['pts','points'],nreb:['reb','rebounds'],nast:['ast','assists'],ntpm:['tpm','threes']},
+  nhl:{hg:['gl','goals'],ha:['as','assists'],hp:['pt','points'],hs:['sog','shots on goal']}};
+function rk258(rk,n){return rk===1?'the most':rk===n?'the fewest':rk<=n/2?ord187(rk)+' most':ord187(n+1-rk)+' fewest'}
+function n1258(v){v=Math.round(v*10)/10;return v>=20?String(Math.round(v)):String(v)}
+function names258(L){return L.length<2?L.join(''):L.slice(0,-1).join(', ')+' and '+L[L.length-1]}
+function intel258(x){
+  var R=[],o=x.o||{},r=o.r||{},lg=x.lg,cat=x.cat,n=r.n,t=r.t,g=x.g||find(x.gid);if(!n||!g||!MUS258[lg])return R;
+  var mine=ab250(lg,t)===ab250(lg,g.a)?'a':'h',oa=mine==='a'?g.h:g.a,os=mine==='a'?'h':'a',on=nick282(g,os),raw=String(posRaw232(lg,n,t,g,cat)||r.pos||'').toUpperCase(),P=MUP258[lg][raw],st=MUS258[lg][cat];
+  var isOut=function(tm,nm){try{return !!isOutInj({lg:lg,t:tm,n:nm})}catch(e){return false}};
+  /* what the opponent gives up to his position */
+  try{
+    var M=muTeam258(lg,oa);
+    if(M&&cat==='hsv'&&M.T.off){var rk0=M.T.off.sog[1],hi0=rk0<=M.n/3,lo0=rk0>M.n*2/3;R.push({k:'Matchup',s:hi0?1:lo0?-1:0,c:hi0?'Busy night':lo0?'Few shots coming':'',t:on+' take '+n1258(M.T.off.sog[0])+' shots on goal a game ('+rk258(rk0,M.n)+' of '+M.n+').'})}
+    else if(M&&P&&st&&M.T[P[0]]&&M.T[P[0]][st[0]]){
+      var v=M.T[P[0]][st[0]],rk=v[1],hi=rk<=M.n/3,lo=rk>M.n*2/3,tx=on+' give up '+n1258(v[0])+' '+st[1]+' a game to '+P[1]+', '+rk258(rk,M.n)+' of '+M.n+'.';
+      if((cat==='rec'||cat==='recp')&&M.T[P[0]].tgt)tx+=' '+P[1].charAt(0).toUpperCase()+P[1].slice(1)+' see '+n1258(M.T[P[0]].tgt[0])+' targets a game against them.';
+      R.push({k:'Matchup',s:hi?1:lo?-1:0,c:hi?'Soft vs '+(P[0].length>1?P[0]+'s':P[1]):lo?'Tough vs '+(P[0].length>1?P[0]+'s':P[1]):'',t:tx});
+    }
+  }catch(e){}
+  /* starters missing on the other side, and who steps in */
+  try{
+    if(lg==='nfl'){
+      var D=(S.dep[nt(oa)]||{}).df,nm8={lcb:'cornerback',rcb:'cornerback',nb:'slot corner',ss:'safety',fs:'safety',ldt:'defensive tackle',rdt:'defensive tackle',nt:'nose tackle',dt:'defensive tackle',lde:'defensive end',rde:'defensive end',wlb:'linebacker',mlb:'linebacker',slb:'linebacker',lilb:'linebacker',rilb:'linebacker',lolb:'edge rusher',rolb:'edge rusher'};
+      var ks=cat==='rush'?['ldt','rdt','nt','dt','lde','rde','mlb','wlb','slb','lilb','rilb','lolb','rolb']:cat==='pass'?['lcb','rcb','nb','ss','fs','lde','rde','lolb','rolb']:['lcb','rcb','nb','ss','fs'],B=[];
+      if(D)ks.forEach(function(k){var L=D[k];if(!L||!L[0]||!isOut(oa,L[0]))return;var up=L.slice(1).filter(function(q){return !isOut(oa,q)})[0];B.push([nm8[k],L[0],up])});
+      if(B.length)R.push({k:'Facing backups',s:1,c:B.length>1?B.length+' starters out on D':'Facing a backup '+B[0][0].replace('cornerback','CB').replace('slot corner','slot CB'),t:B.slice(0,3).map(function(b){return on+' starting '+b[0]+' '+b[1]+' is out'+(b[2]?'; '+b[2]+' is next up':'')}).join('. ')+'.'+(B.length>3?' '+(B.length-3)+' more starters are out too.':'')});
+    }else if(lg==='nba'&&P){
+      var T=plTeam336(g,os),L2=[];if(T&&T.p)Object.keys(T.p).forEach(function(q){var z=T.p[q],pp=MUP258.nba[String(z.pos||'').toUpperCase()];if(pp&&pp[0]===P[0]&&z.mn>=10)L2.push([q,z.mn,z.g,isOut(oa,q)])});
+      L2.sort(function(a,b){return b[1]-a[1]});var out2=L2.filter(function(q){return q[3]&&q[1]>=24&&q[2]>=2}),in2=L2.filter(function(q){return !q[3]})[0],w1=P[1].slice(0,-1);
+      if(out2.length)R.push({k:'Facing backups',s:1,c:'Their '+w1+(out2.length>1?'s are':' is')+' out',t:on+' are missing '+names258(out2.slice(0,3).map(function(q){return q[0]+' ('+w1+', '+Math.round(q[1])+' min a game)'}))+'.'+(in2?' '+in2[0]+' is their main '+w1+' available.':'')});
+    }else if(lg==='nhl'&&cat!=='hsv'){
+      var gk=g.gkp&&g.gkp[os],G=(muTeam258('nhl',oa)||{}),GL=G.D&&G.D.gk&&G.D.gk[G.k]||[],tot=GL.reduce(function(a,q){return a+q[1]},0);
+      if(gk){var nk=normName(gk).split(' '),me=GL.filter(function(q){var z=normName(q[0]).split(' ');return z[z.length-1]===nk[nk.length-1]&&z[0].charAt(0)===nk[0].charAt(0)})[0],bk=me&&tot>=10&&me[1]/tot<.4,sv=me&&me[2].toFixed(3).slice(1);
+        if(me)R.push({k:bk?'Facing a backup':'Goalie',s:me[2]<.89?1:me[2]>=.912?-1:0,c:bk?'Backup goalie':'',t:gk+' is the '+on+' goalie expected ('+me[1]+' of '+tot+' starts, '+sv+' save percentage).'})}
+    }
+  }catch(e){}
+  /* more (or less) work because a teammate is out */
+  try{
+    var seen8=0,TX=((r.tend&&r.tend.txt)||[]).map(function(q){return q&&(q.t||q)}).filter(function(q){return typeof q==='string'});
+    if(lg==='nfl'&&cat!=='pass'){
+      var kd=cat==='recp'?'rec':cat,d=uDeep270(n,t,kd),A=d&&uAdj270(d),U=uTeam270(nt(t),kd),W=kd==='rec'?'targets':'carries';
+      if(d&&A&&A.u>=1.04&&U.out.length&&d.vol>0){seen8=1;R.push({k:'More '+W,s:1,c:'More '+W+' expected',t:names258(U.out.slice(0,3))+(U.out.length>1?' are':' is')+' out, which opens up about '+Math.round(U.V*100)+'% of the '+W+'. Hitboard expects about '+n1258(d.vol*A.u)+' '+W+' for him, up from '+n1258(d.vol)+'.'})}
+      var nq=TX.filter(function(q){return /Receivers usually finish/.test(q)})[0];if(nq)R.push({k:'New quarterback',s:-1,c:'New QB',t:nq});
+    }else if(lg==='nfl'){var qm=TX.filter(function(q){return /% of the team\u2019s targets/.test(q)})[0];if(qm)R.push({k:'Missing targets',s:-1,c:'Receivers out',t:qm})}
+    if(!seen8){var us=TX.filter(function(q){return /^Usage: /.test(q)})[0];if(us)R.push({k:'More work',s:1,c:'Bigger role',t:us.replace(/^Usage: /,'').replace(/^(.*?) out, which frees/,function(a,b){return b+(/ and |, /.test(b)?' are':' is')+' out, which frees'})})}
+  }catch(e){}
+  /* trend: his recent work first, then results */
+  try{
+    var tr=[],s8=0,pw=0;
+    if(lg==='nfl'&&cat!=='pass'){
+      var Mm=muTeam258('nfl',t),pl=Mm&&Mm.D.pl[Mm.k+'|'+normName(n)],w=cat==='rush'?'car':'tgt',L3=pl&&pl[w];
+      if(L3&&L3.length===3&&pl[w+'A']>0){var a3=(L3[0]+L3[1]+L3[2])/3,ch=a3/pl[w+'A']-1;pw=ch>=.2&&a3-pl[w+'A']>=1?1:ch<=-.2&&pl[w+'A']-a3>=1?-1:0;tr.push((w==='car'?'Carries':'Targets')+' in his last 3 games: '+L3.slice().reverse().join(', ')+' (season average '+n1258(pl[w+'A'])+')')}
+    }else if(lg!=='nfl'){var ro=role240(lg,n,t,cat,g);if(ro&&ro.l3){pw=/\u25b2/.test(ro.l3)?1:-1;tr.push(ro.l3.replace(/ [\u25b2\u25bc]/,'')+' (usually '+Math.round(ro.mn)+' min'+(lg==='nhl'?'':', '+Math.round(ro.us)+'% usage')+')')}}
+    var c=pbCalc(lg,cat,n,o.ln&&o.ln.v,o.opp,false);
+    if(c&&c.l5&&c.l5.n>=5&&c.s.n>=8&&c.s.avg>0){var q5=c.l5.avg/c.s.avg-1;s8=q5>=.15?1:q5<=-.15?-1:0;tr.push('Averaging '+n1258(c.l5.avg)+' over his last 5, against '+n1258(c.s.avg)+' for the season')}
+    if(tr.length){var tt=s8||pw,mix=s8&&pw&&s8!==pw;R.push({k:'Trend',s:mix?0:tt,c:mix||!tt?'':tt>0?'Trending up':'Trending down',t:tr.join('. ')+'.'})}
+  }catch(e){}
+  return R;
+}
+function in258(x){if(x.in8)return x.in8;try{return intel258(x)}catch(e){return []}}
+/* how a fact reads for this pick: more production helps an Over and hurts an Under */
+function fx258(x,q){return q.s?(q.s>0)===/^over$/i.test(x.dir)?1:-1:0}
+function chips258(x){
+  var L=in258(x).filter(function(q){return q.c});if(!L.length)return '';
+  return '<div class="ch258">'+L.slice(0,4).map(function(q){var f=fx258(x,q);return '<span class="'+(f>0?'up':f<0?'dn':'')+'">'+esc(q.c)+'</span>'}).join('')+'</div>';
+}
+function rows258(x){
+  return in258(x).map(function(q){var f=fx258(x,q);return '<div class="in258"><div class="k">'+esc(q.k)+(f?'<span class="'+(f>0?'up':'dn')+'">'+(f>0?'Helps this pick':'Works against it')+'</span>':'')+'</div>'+esc(q.t)+'</div>'}).join('');
 }
 function roleHtml240(R){return R?'<div class="role240" style="margin-top:2px;font-size:13.5px"><b>'+esc(R.k)+'</b> · '+esc(R.txt)+(R.l3?'<div class="src">'+esc(R.l3)+'</div>':'')+'</div>':''}
 function roleOf240(x){try{var r=x.o.r;return role240(x.lg,r.n,r.t,x.cat||x.o.cat,x.g||find(x.gid))}catch(e){return null}}

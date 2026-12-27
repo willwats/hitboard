@@ -45,6 +45,8 @@ page.on('requestfinished', done); page.on('requestfailed', done);
 // the NFL schedule never loaded and the Best bets card came back empty), while the same requests made by Node succeed. So ESPN
 // requests are made here by Node and handed to the app, with the header a browser needs to accept them.
 let relayed = 0, relayFail = 0;
+// 2.58: this run's own position table, not the one saved an hour ago
+if (fs.existsSync(path.join(OUT, 'matchups.json'))) await page.route(/\/matchups\.json/, r => r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(OUT, 'matchups.json')) }));
 await page.route(/^https:\/\/[^/]*espn\.com\//, async route => {
   const req = route.request();
   if (req.method() !== 'GET') return route.continue();
@@ -160,7 +162,9 @@ try {
         const st = x.cat === 'pass' ? [3, 8] : /^(rec|rush|crec|crush|cpass)$/.test(x.cat) ? [2, 8] : x.cat === 'npts' ? [1, 5] : [1, 2];
         if (x.src === 'sim' && x.pr != null) { alt = []; for (let k = -st[1]; k <= st[1]; k++) { const v = ln.v + k * st[0]; if (!(v > 0)) continue; const q = k ? E('simPropP293')(x.lg, r, x.cat || o.cat, v, x.dir) : x.pr; if (typeof q === 'number') alt.push([v, rnd(Math.max(.05, Math.min(.95, q)), 1000)]); } if (alt.length < 2) alt = undefined; }
       } catch (e) { alt = undefined; }
-      return { alt, us: ro && ro.us != null ? rnd(ro.us, 10) : undefined, mn: ro && ro.mn != null ? rnd(ro.mn, 10) : undefined, lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
+      // 2.58: the matchup, backup, workload and trend facts for the card
+      let in8; try { in8 = E('intel258')(x); if (!in8.length) in8 = undefined; } catch (e) {}
+      return { alt, in8, us: ro && ro.us != null ? rnd(ro.us, 10) : undefined, mn: ro && ro.mn != null ? rnd(ro.mn, 10) : undefined, lg: x.lg, gid: x.gid, cat: x.cat || o.cat, dir: x.dir, p: rnd(x.p, 1000), pr: x.pr != null ? rnd(x.pr, 1000) : undefined, src: x.src, l: x.l, pick: x.pick, mk: x.mk, sum: rnd(x.sum || 0, 10), pn: x.pn, pc: x.pc != null ? rnd(x.pc, 1000) : undefined, q: x.q != null ? rnd(x.q, 1000) : undefined, am: x.am != null ? x.am : undefined, mw: x.mw,
         o: { cat: o.cat, opp: o.opp || '', ln: { v: ln.v, o: ln.o, u: ln.u, base: 'dk' },
              r: { n: r.n, t: r.t, lg: r.lg || x.lg, proj: rnd(r.proj, 100), projTxt: r.projTxt, unit: r.unit, when: r.when, def: r.def && r.def.txt ? { txt: r.def.txt, tag: r.def.tag } : null, pos: r.pos, avgTxt: r.avgTxt, own242: r.own242 != null ? rnd(r.own242, 100) : undefined, fp242: r.fp242, tend: r.tend && r.tend.txt ? { pct: 0, txt: r.tend.txt.slice(0, 3) } : undefined, bo25: r.bo25 != null ? rnd(r.bo25, 1000) : undefined, bo25r: r.bo25r != null ? rnd(r.bo25r, 1000) : undefined } },
         leg };

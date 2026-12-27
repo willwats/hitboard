@@ -55,6 +55,10 @@ jobs:
       - name: Fantasy projections
         continue-on-error: true
         run: node scripts/build-fantasy.mjs "$RUNNER_TEMP/out"
+      # 2.58: what each team gives up to each position, recent targets and carries, goalie starts (shown on prop cards)
+      - name: Position matchups
+        continue-on-error: true
+        run: node scripts/build-matchups.mjs "$RUNNER_TEMP/out"
       - name: Install headless browser
         continue-on-error: true
         run: |
