@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.62, Dec 28';
+var BUILD='2.63, Dec 28';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -28536,6 +28536,102 @@ function nwHtml261(g){
     ul284(N.L.map(function(q){return esc(q.t)+(Math.abs(q.p)>=(g.lg==='nhl'?.03:.1)?' <b style="color:var('+(q.p>0?'--hit':'--amber')+')">'+(q.p>0?'+':'\u2212')+n1258(Math.abs(q.p))+' '+u+' '+esc(nick282(g,q.s))+'</b>':'')}))+
     '<p class="src" style="margin:4px 0 0">Read '+at+'. Points shown are already in the predicted score.</p></div>';
 }
+
+/* 2.63 (user: "Let's build the line and track it for all sports to get an idea"): the line watch. GitHub labels every spread, total and priced
+   winner each hour (linewatch.json, scripts/build-linewatch.mjs): Bet now, Still good, Too late or Moved away, with the worst number still
+   worth taking. If DraftKings has moved since, the label is worked out again here by the same rules (lwState263). Advice and tracking only. */
+var LW263={o:null,busy:0};
+function lwLoad263(){
+  if(LW263.busy||typeof fetch!=='function'||window.claude)return;LW263.busy=1;
+  fetch(HBD_URL333+'linewatch.json?h='+Math.floor(Date.now()/9e5)).then(function(r){return r.ok?r.json():null}).then(function(o){LW263.busy=0;if(!o||!o.items)return;var ch=!LW263.o||LW263.o.at!==o.at;LW263.o=o;
+    if(ch)try{if(S.sheet)renderSheet();else softRender()}catch(e){}}).catch(function(){LW263.busy=0});
+}
+lwLoad263();setInterval(lwLoad263,15*60000);
+function lwPr263(x){return x.t==='ml'||x.lg==='nhl'}
+function lwState263(x,f){
+  var pr=lwPr263(x);if(x.p==null||(pr&&!x.px)||(x.t!=='ml'&&x.num==null))return null;
+  var nd=x.px?impl262(x.px):.5238,play=x.p>=nd,mv=0,w=null;
+  if(pr){if(x.t!=='ml'&&f.num!=null&&f.num!==x.num)mv=(x.t==='sp'?f.num-x.num:(x.num-f.num)*(x.over?1:-1))*10;else if(f.px)mv=100*(impl262(x.px)-impl262(f.px));if(play)w=x.p>=.5?-Math.floor(x.p/(1-x.p)*20)*5:Math.ceil((1-x.p)/x.p*20)*5}
+  else{
+    mv=f.num==null?0:x.t==='sp'?f.num-x.num:(x.num-f.num)*(x.over?1:-1);
+    var e=x.t==='sp'?(x.side==='h'?x.rm:-x.rm)+x.num:(x.rt-x.num)*(x.over?1:-1);
+    if(play){var z=invPhi(x.p),zn=invPhi(nd),k=Math.floor(Math.min(2.5,e>0&&z>0?Math.max(0,e*(1-Math.max(0,zn)/z)):0)*2)/2;w=x.t==='sp'?x.num-k:x.num+(x.over?k:-k)}
+  }
+  var th=pr?1.5:.5;return {s:play?(mv>=th?'good':mv<=-th?'away':'now'):f.play&&mv>=th?'late':'no',mv:mv,w:w};
+}
+var LWN263={now:'Bet now',good:'Still good',away:'Moved away',late:'Too late',no:''};
+function lwSg263(v){return v>0?'+'+v:String(v).replace('-','\u2212')}
+function lwItem263(gid,t){var o=LW263.o;return o&&Date.now()-Date.parse(o.at)<3*36e5&&o.items[gid+'|'+t]||null}
+/* the label for one pick as the line stands on this phone: b is the app's own pick, when there is one */
+function lwNow263(gid,t,b){
+  var q=lwItem263(gid,t);if(!q||!(q.st>Date.now()))return null;
+  if(b&&((b.side&&q.side&&b.side!==q.side)||(b.over!=null&&q.over!=null&&!!b.over!==!!q.over)))return null; /* the pick has switched sides since */
+  var x={lg:q.lg,t:t,side:q.side,over:q.over,num:q.num,px:q.px,p:q.p,rm:q.rm,rt:q.rt},L={s:q.s,mv:q.mv,w:q.w},n=null;
+  try{var g=find(gid);if(g&&t!=='ml')n=sideLine262(g,t,t==='tot'?null:q.side)}catch(e){}
+  if(n!=null&&isFinite(n)&&n!==q.num&&!lwPr263(x)&&q.w!=null){ /* moved since the last hourly run: past the worst number it is too late */
+    x.num=n;var past=t==='sp'?n<q.w:q.over?n>q.w:n<q.w,mv=t==='sp'?q.num0-n:(n-q.num0)*(q.over?1:-1);
+    L={s:past?'late':mv>=.5?'good':mv<=-.5?'away':'now',mv:mv,w:q.w}}
+  return {q:q,x:x,s:L.s,mv:L.mv,w:L.w};
+}
+function lwTxt263(r){
+  var q=r.q,x=r.x,pr=lwPr263(x),sp=x.t==='sp',n=function(v){return pr?lwSg263(v):sp?lwSg263(v):String(v)},c=pr?x.px:x.num,c0=pr?q.px0:q.num0;
+  if(pr&&x.t!=='ml'&&q.num0!=null&&q.num0!==x.num)return 'The number moved from '+(sp?lwSg263(q.num0):q.num0)+' to '+(sp?lwSg263(x.num):x.num)+'.'+(r.w!=null&&r.s!=='late'?' Worth taking down to a '+lwSg263(r.w)+' price.':'');
+  var mv=c0!=null&&c0!==c?'First seen at '+n(c0)+', now '+n(c)+'.':'No move since Hitboard first saw it.';
+  if(r.s==='late')return mv+' The value is gone, so pass.';
+  var lim=r.w==null?'':r.w===c?' Don\u2019t take anything worse than '+n(c)+'.':' Good to '+n(r.w)+'.';
+  return mv+lim+(r.s==='away'?' You get a better number, but the market disagrees with this pick.':'');
+}
+/* a group kept off the card for losing is only tracked: it never says to bet */
+function lwChip263(gid,t,b,short){
+  var r=null;try{r=lwNow263(gid,t,b)}catch(e){}if(!r||!LWN263[r.s])return '';
+  if(lwOff263(r.q))return '<div class="lw263"><b>Track only</b>'+(short?'':' <span>This group has been losing, so it stays off your card.</span>')+'</div>';
+  var v=r.w==null||r.s==='late'?'':'Good to '+(lwPr263(r.x)||t==='sp'?lwSg263(r.w):r.w);
+  return '<div class="lw263"><b class="'+r.s+'">'+LWN263[r.s]+'</b>'+(short?(v?'<div class="src">'+esc(v)+'</div>':''):' <span>'+esc(lwTxt263(r))+'</span>')+'</div>';
+}
+function lwOff263(q){var O=CAL444.o&&CAL444.o.off,k=q.lg+'|'+q.t;return !!O&&((O.markets||[]).indexOf(k)>=0||(O.valueMarkets||[]).indexOf(k)>=0)}
+var LWS263={nfl:'NFL',ncaafb:'College football',nba:'NBA',ncaamb:'College basketball',nhl:'NHL'};
+function lwList263(){
+  var o=LW263.o;if(!o||!(Date.now()-Date.parse(o.at)<3*36e5))return '';var B={now:[],good:[],away:[],late:[],off:[]},lim=Date.now()+3*864e5;
+  Object.keys(o.items).forEach(function(k){var q=o.items[k];if(!(q.st>Date.now())||q.st>lim)return;var r=null;try{r=lwNow263(q.gid,q.t)}catch(e){}if(r&&LWN263[r.s])B[lwOff263(q)?'off':r.s].push(r)});
+  var n=B.now.length+B.good.length,all=n+B.away.length+B.late.length+B.off.length;
+  var row=function(r){var q=r.q;return '<button class="lwr263" data-act="fgame" data-id="'+esc(q.gid)+'"><span class="src">'+LWS263[q.lg]+' \u00b7 '+esc(q.game)+' \u00b7 '+new Date(q.st).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'</span><b>'+esc(q.t==='ml'?q.pick:q.pick.replace(/[+-]?\d+(\.\d+)?$/,q.t==='sp'?lwSg263(r.x.num):r.x.num))+(lwPr263(q)?' ('+lwSg263(q.px)+')':'')+' \u00b7 '+Math.round(q.p*100)+'%</b><span>'+esc(lwTxt263(r))+'</span>'+'</button>'};
+  var sec=function(s,note){var L=B[s];if(!L.length)return '';L.sort(function(a,b){return a.q.st-b.q.st});return '<div class="lwh263"><b class="'+s+'">'+(LWN263[s]||'Track only')+' ('+L.length+')</b><span class="src">'+note+'</span></div>'+L.slice(0,10).map(row).join('')+(L.length>10?'<details class="mr259"><summary>'+(L.length-10)+' more</summary>'+L.slice(10,60).map(row).join('')+'</details>':'')};
+  return '<details class="fd259" id="lw263"><summary>Line watch \u00b7 '+(all?n+' still worth the price':'nothing to report')+'</summary><p class="src" style="margin:0 0 8px">Where DraftKings\u2019 line is now against where Hitboard first saw it, next 3 days, every sport. These aren\u2019t all card picks. Being tested: see My bets \u203a How the app is doing.</p>'+
+    sec('now','The line hasn\u2019t moved much.')+sec('good','It moved toward the pick, but there is still room.')+sec('away','A better number, but the market disagrees.')+sec('late','It moved past what the pick is worth.')+(B.off.length?'<details class="mr259"><summary>Track only ('+B.off.length+')</summary>'+sec('off','These groups have been losing, so they stay off your card.')+'</details>':'')+(all?'':'<p class="src">No pick clears what its price needs right now.</p>')+'</details>';
+}
+/* My bets, How the app is doing: is early better? */
+function lwRec263(){
+  var C=CAL444.o&&CAL444.o.lw;if(!C||!C.rows)return '';var wl=function(a){return a[1]?a[0]+'-'+(a[1]-a[0])+'<div class="src">'+Math.round(100*a[0]/a[1])+'%</div>':'\u2014'},u=function(v,n){return n?(v>=0?'+':'\u2212')+Math.abs(100*v/n).toFixed(0)+'%':'\u2014'};
+  var N=C.rows.filter(function(r){return r.t!=='ml'}),M=C.rows.filter(function(r){return r.t==='ml'}),nm=function(r){return LWS263[r.lg]+' '+({sp:'spreads',tot:'totals',ml:'winners'})[r.t]},mv=function(r){return '<div class="src">Line moved toward '+r.to+', away '+r.aw+'</div>'};
+  return '<div class="card" style="margin:0 0 10px"><b style="font-size:15px">Line watch: does betting early pay?</b><p class="src" style="margin:4px 0 8px">Every pick since Dec 17, graded at the first number Hitboard saw and at the last one before the game. Break-even is about 52.4%.</p>'+
+    (N.length?'<div class="tblwrap"><table><thead><tr><th></th><th>First</th><th>Last</th></tr></thead><tbody>'+N.map(function(r){return '<tr><td>'+esc(nm(r))+mv(r)+'</td><td>'+wl(r.f)+'</td><td>'+wl(r.c)+'</td></tr>'}).join('')+'</tbody></table></div>':'')+
+    (M.length?'<p class="src" style="margin:10px 0 4px">Winners, by return per bet, because the price moves and not the number:</p><div class="tblwrap"><table><thead><tr><th></th><th>First</th><th>Last</th></tr></thead><tbody>'+M.map(function(r){return '<tr><td>'+esc(nm(r))+mv(r)+'</td><td>'+u(r.uf,r.n)+'</td><td>'+u(r.uc,r.n)+'<div class="src">'+r.n+' bets</div></td></tr>'}).join('')+'</tbody></table></div>':'')+
+    '<p style="margin:12px 0 4px"><b>How the labels are doing</b></p><p class="src" style="margin:0 0 6px">Counted from Dec 28, as if you bet when each label first showed. A verdict after 100 results.</p><div class="tblwrap"><table><thead><tr><th></th><th>Record</th><th>Needs</th><th>Return</th></tr></thead><tbody>'+['now','good','away','late'].map(function(s){var L=(C.labels||{})[s]||[0,0,0,0];return '<tr><td>'+LWN263[s]+'<div class="src">'+(L[1]<100?L[1]+' of 100':L[3]>0?'Ahead':'Behind')+'</div></td><td>'+wl(L)+'</td><td>'+(L[1]?Math.round(100*L[2]/L[1])+'%':'\u2014')+'</td><td>'+u(L[3],L[1])+'</td></tr>'}).join('')+'</tbody></table></div></div>';
+}
+(function(){
+  var e0=early241;early241=function(it){try{if(it&&lwItem263(it.gid||(it.g&&it.g.id),'tot'))return ''}catch(e){}return e0.apply(this,arguments)};
+  var b0=bbCard328;
+  bbCard328=function(it){
+    var h=b0.apply(this,arguments);
+    try{if(!it||it.type==='prop'||!it.g||kind(it.g)!=='up')return h;var b=it.x||it.b||{},t=b.t||(it.b&&it.b.t),c=t?lwChip263(it.g.id,t,b):'';if(!c)return h;var i=h.indexOf('<details');if(i<0)i=h.lastIndexOf('</div>');return h.slice(0,i)+c+h.slice(i)}catch(e){return h}
+  };
+  var p0=pick284;
+  pick284=function(g,d){
+    var h=p0.apply(this,arguments);
+    try{if(!g||kind(g)!=='up'||!d||!d.mk)return h;var i=h.indexOf('dd-rows');if(i<0)return h;
+      ['ml','sp','tot'].forEach(function(t){var o=d.mk.filter(function(q){return q.t===t})[0];if(!o)return;var c=lwChip263(g.id,t,o.x||o,1),k='<b>'+esc(o.pick)+'</b></div>',j=h.indexOf(k,i);if(c&&j>=0)h=h.slice(0,j+k.length)+c+h.slice(j+k.length)})}catch(e){}
+    return h;
+  };
+  var v0=vBest328;
+  vBest328=function(){
+    var h=v0.apply(this,arguments);
+    try{if(!/For ready-made 3-leg parlays/.test(h))return h;var l=lwList263();if(!l)return h;var i=h.search(/<details[^>]*><summary[^>]*>Leans, not on the card/);if(i<0)i=h.indexOf('<p class="src" style="margin:10px 0 0">For ready-made');return i<0?h:h.slice(0,i)+l+h.slice(i)}catch(e){return h}
+  };
+  var c0=window.cal444Html;if(typeof c0==='function')window.cal444Html=function(){var h=c0.apply(this,arguments);try{return lwRec263()+h}catch(e){return h}};
+  var st=document.createElement('style');st.textContent=[
+    '.lw263{margin:6px 0;font-size:13px;line-height:1.4}.lw263 b,.lwh263 b{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}.lw263 b.now,.lw263 b.good,.lwh263 b.now,.lwh263 b.good{color:var(--hit);border-color:var(--hit)}.lw263 b.away,.lwh263 b.away,.lw263 b.late,.lwh263 b.late{color:var(--amber);border-color:var(--amber)}',
+    '.lwh263{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 6px}.lwr263{display:block;width:100%;text-align:left;background:var(--surface2);color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 6px;font:inherit;font-size:13px;line-height:1.4;cursor:pointer}.lwr263>*{display:block}.lwr263 b{font-size:15px;margin:2px 0}'].join('\n');document.head.appendChild(st);
+})();
 
 })();
 

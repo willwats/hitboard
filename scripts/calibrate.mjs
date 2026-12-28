@@ -329,8 +329,24 @@ const NG = {}; PG.forEach(x => { if (x.nw && x.nw.length === 4 && x.sa != null &
 const news = (() => { const L = Object.values(NG).map(x => { const s = x.nw[1] - x.nw[0], u = x.lg === 'nhl' ? 8 : 1; return { s: s * u, b: (x.nw[3] - x.nw[2] - s) * u, m: (x.sh - x.sa) * u, raw: x.lg !== 'nhl' }; }), n = L.length; if (!n) return { n: 0, k: 1 };
   const xx = L.reduce((t, q) => t + q.s * q.s, 0), xy = L.reduce((t, q) => t + q.s * (q.m - q.b), 0), pr = 20 * xx / n, k = n < 10 || !xx ? 1 : Math.max(0, Math.min(1.5, (xy + pr) / (xx + pr))), av = f => Math.round(10 * L.reduce((t, q) => t + Math.abs(f(q)), 0) / n) / 10;
   return { n, k: Math.round(100 * k) / 100, on: av(q => q.m - q.b - q.s), off: av(q => q.m - q.b) }; })();
+// 2.63: line watch. Every pick at the first number Hitboard saw and at the last one; winners by return at the first and last price. labels: what a bet
+// made when each label first showed would have done [won, bets, sum of chances needed, units], from the picks' own lw (build-linewatch.mjs).
+const lw = (() => {
+  const A = {}, LB = { now: [0, 0, 0, 0], good: [0, 0, 0, 0], away: [0, 0, 0, 0], late: [0, 0, 0, 0] }, pay = o => o > 0 ? o / 100 : 100 / -o, R = v => Math.round(v * 1000) / 1000;
+  PG.forEach(x => { if (x.sa == null || x.sh == null) return; const dm = x.sh - x.sa, tt = +x.sa + +x.sh, p0 = String(x.pick || '').split(' ')[0], sd = x.side || (p0 === x.h ? 'h' : p0 === x.a ? 'a' : null), ov = x.over != null ? x.over : /^over/i.test(x.pick || '');
+    const by = n => x.t === 'ml' ? (sd === 'h' ? dm : -dm) : x.t === 'sp' ? (sd === 'h' ? dm : -dm) + n : (tt - n) * (ov ? 1 : -1); if (x.t !== 'tot' && !sd) return;
+    if (x.lw) Object.keys(LB).forEach(s => { const q = x.lw[s]; if (!q || (x.t !== 'ml' && q[0] == null)) return; const v = by(q[0]), o = q[1] || -110; if (!v) return; const L = LB[s]; L[1]++; if (v > 0) L[0]++; L[2] += impA(o) || .5238; L[3] += v > 0 ? pay(o) : -1; });
+    if (x.lg === 'nhl' && x.t !== 'ml') return;   // puck lines and hockey totals move by price, which was not saved before 2.63
+    const k = x.lg + '|' + x.t, r = A[k] = A[k] || { lg: x.lg, t: x.t, n: 0, to: 0, aw: 0, f: [0, 0], c: [0, 0], uf: 0, uc: 0 };
+    if (x.t === 'ml') { const a = impA(x.op), b = impA(x.cp); if (a == null || b == null || !dm) return; r.n++; if (b - a > .005) r.to++; else if (a - b > .005) r.aw++; const w = by(0) > 0; r.uf += w ? pay(x.op) : -1; r.uc += w ? pay(x.cp) : -1; return; }
+    if (x.num0 == null || x.cl == null) return; const mv = x.t === 'sp' ? x.num0 - x.cl : (x.cl - x.num0) * (ov ? 1 : -1); r.n++; if (mv > 0) r.to++; else if (mv < 0) r.aw++;
+    [['f', x.num0], ['c', x.cl]].forEach(([q, n]) => { const v = by(n); if (v) { r[q][1]++; if (v > 0) r[q][0]++; } }); });
+  const O = ['ncaamb', 'nba', 'nfl', 'ncaafb', 'nhl']; Object.values(LB).forEach(L => { L[2] = R(L[2]); L[3] = R(L[3]); });
+  return { rows: Object.values(A).map(r => ({ ...r, uf: R(r.uf), uc: R(r.uc) })).sort((a, b) => O.indexOf(a.lg) - O.indexOf(b.lg) || a.t.localeCompare(b.t)), labels: LB };
+})();
 const out = {
   at: new Date().toISOString(),
+  lw,
   rsn,
   news,
   scan: scan || undefined,

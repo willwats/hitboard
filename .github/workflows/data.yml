@@ -41,6 +41,7 @@ jobs:
           git show origin/data:reviews_nfl.json > "$RUNNER_TEMP/prev/reviews_nfl.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/reviews_nfl.json"
           git show origin/data:pred_all.json > "$RUNNER_TEMP/prev/pred_all.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/pred_all.json"
           git show origin/data:picks_graded.json > "$RUNNER_TEMP/prev/picks_graded.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/picks_graded.json"
+          git show origin/data:linewatch.json > "$RUNNER_TEMP/prev/linewatch.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/linewatch.json"
           git show origin/data:markets.json > "$RUNNER_TEMP/prev/markets.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/markets.json"
           git show origin/data:checks.json > "$RUNNER_TEMP/prev/checks.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/checks.json"
           git show origin/data:props.json > "$RUNNER_TEMP/prev/props.json" 2>/dev/null || rm -f "$RUNNER_TEMP/prev/props.json"
@@ -88,6 +89,10 @@ jobs:
           [ -f "$RUNNER_TEMP/out/games.json" ] || cp "$RUNNER_TEMP/prev/games.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
           [ -f "$RUNNER_TEMP/out/trank_log.json" ] || cp "$RUNNER_TEMP/prev/trank_log.json" "$RUNNER_TEMP/out/" 2>/dev/null || true
       # 2.50: every prop is checked against ESPN's schedule, rosters and injuries and DraftKings' board; what fails is removed
+      # 2.63: is each pick's line still worth betting, and how each label does
+      - name: Line watch
+        continue-on-error: true
+        run: node scripts/build-linewatch.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
       - name: Verify props
         continue-on-error: true
         run: node scripts/verify-props.mjs "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
