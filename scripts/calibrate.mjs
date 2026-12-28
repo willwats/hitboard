@@ -279,6 +279,21 @@ tAdd('nbareb', 'NBA rebound Unders (every line)', { w: 419, n: 729, need: .543 }
 // is not saved, so it is judged at -110. Never on a card, never counted in a record.
 tAdd('cbbspx', 'College basketball spreads, opposite side', { w: 80, n: 145, need: .524 }, PG.filter(x => x.lg === 'ncaamb' && x.t === 'sp' && ownOf(x) >= .55)
   .map(x => ({ st: x.st, res: x.res === 'W' ? 'L' : x.res === 'L' ? 'W' : x.res })), 'The team Hitboard did not pick, when it liked its own side at 55% or more. Tracking only, never on the card.', Date.parse('2026-12-27T20:00:00Z'));
+// 2.60: every DraftKings prop type is graded in the background (track-markets.mjs). Four groups are followed here by name; `scan` holds the rest.
+// A group is Ready for the card after 200 new results when its profit is clearly above luck (t 1.64, judged by game). With about 120 other
+// groups being looked at, one that was not named beforehand needs t 3 and a profit before Dec 28 too. NFL has no price in the feed, so it can
+// only say that the price needs checking.
+const mk = rd(path.join(OUT, 'markets.json')) || rd(path.join(PREV || '', 'markets.json')), mb = rd(new URL('./markets-base.json', import.meta.url).pathname);
+const mT = a => a && a[5] > 0 ? a[4] / Math.sqrt(a[5]) : 0, MZ = [0, 0, 0, 0, 0, 0, 0]; let scan = null;
+if (mb) {
+  const N4 = [['nba1q', 'NBA 1st quarter total Unders', 'nba|1st Quarter Total|Under'], ['nfllr', 'NFL longest rush Unders', 'nfl|Longest Rush|Under'], ['nflca', 'NFL carries Unders', 'nfl|Total Carries|Under'], ['nflry', 'NFL rushing yards Unders', 'nfl|Total Rushing Yards|Under']];
+  N4.forEach(([k, name, key]) => { const a = (mk && mk.s[key]) || MZ, b = mb.s[key] || MZ, nfl = /^nfl/.test(key), n = a[1], t = mT(a), nd = n >= 10 ? a[3] / n : b[3] / b[1];
+    tests.push({ k, name, note: (nfl ? 'Every DraftKings line, judged at -110 because the feed has no NFL prices.' : 'Every DraftKings line, picked or not.'), from: Date.parse('2026-12-28T05:00:00Z'), b: { w: b[0], n: b[1] }, w: a[0], n, need: Math.round(1000 * nd) / 1000, priced: a[2],
+      verdict: n < 100 ? 'Too early: ' + n + ' of 100 results' : t >= 1.64 && n >= 200 ? (nfl ? 'Holding up: check the real price' : 'Ready for the card') : t <= -1.64 ? 'Not holding up' : a[4] >= 0 ? 'Ahead, not proven' : 'Behind what it needs' }); });
+  const S = (mk && mk.s) || {}, up = Object.keys(S).filter(k => !N4.some(q => q[2] === k) && S[k][1] >= 200 && S[k][4] > 0 && mT(S[k]) >= 3 && mb.s[k] && mb.s[k][4] > 0);
+  scan = { types: new Set(Object.keys(mb.s).map(k => k.split('|').slice(0, 2).join('|'))).size, lines: Object.keys(S).filter(k => !/\|Over$|\|No$/.test(k)).reduce((s, k) => s + S[k][1], 0), games: mk ? Object.values(mk.games).reduce((s, x) => s + x, 0) : 0,
+    up: up.map(k => ({ k, w: S[k][0], n: S[k][1], need: Math.round(1000 * S[k][3] / S[k][1]) / 1000 })) };
+}
 // 2.47: every spread pick, watched from Dec 26 (user: "Let's start monitoring the spreads"). b = before, s = since. Nothing is changed by this;
 // the off-the-card rules and the learned DraftKings share (mkt.sp) work as before. mv = DraftKings' line after the pick: toward it, against it, same.
 const SPR = PG.filter(x => x.t === 'sp' && (x.res === 'W' || x.res === 'L')).map(x => {
@@ -311,6 +326,7 @@ PG.forEach(x => { if (!x.rs || !rsn[x.t] || (x.res !== 'W' && x.res !== 'L')) re
 const out = {
   at: new Date().toISOString(),
   rsn,
+  scan: scan || undefined,
   fan,
   tests,
   spw,

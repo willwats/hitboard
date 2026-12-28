@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.59, Dec 27';
+var BUILD='2.60, Dec 27';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -20066,6 +20066,12 @@ function spw247(){
     (W.cuts&&W.cuts.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Underdogs, favorites, home and away</summary>'+tb(W.cuts,'Without NHL')+'</details>':'')+
     '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Is DraftKings\u2019 line moving Hitboard\u2019s way?</summary><p class="src" style="margin:4px 0 6px">When the line moves toward a pick after Hitboard makes it, the pick was likely a good one. This shows up sooner than wins and losses.</p><div class="tblwrap"><table><thead><tr><th></th><th>Toward</th><th>Against</th><th>Same</th></tr></thead><tbody>'+W.lg.map(function(t){return '<tr><td>'+esc(t.name)+'</td><td>'+t.mv[0]+'</td><td>'+t.mv[1]+'</td><td>'+t.mv[2]+'</td></tr>'}).join('')+'</tbody></table></div></details></div>';
 }
+/* 2.60: every other DraftKings prop type is graded in the background; one shows here only when it clearly beats its price */
+function scan260(q){
+  if(!q)return '';var LG={nfl:'NFL',nba:'NBA',nhl:'NHL'},nm=function(k){var p=k.split('|');return LG[p[0]]+' '+p[1].replace(/^Total /,'').toLowerCase()+' '+p[2]};
+  return '<p class="src" style="margin:8px 0 0"><b>In the background:</b> '+q.types+' types of DraftKings props are graded every hour, '+(q.lines?q.lines.toLocaleString()+' new lines from '+q.games+' games':'starting with games on Dec 28')+'. '+
+    (q.up&&q.up.length?'Clearly beating their prices: '+q.up.map(function(u){return '<b>'+esc(nm(u.k))+'</b> '+u.w+'-'+(u.n-u.w)+' (needs '+Math.round(100*u.need)+'%)'}).join(', ')+'.':'None is clearly beating its price yet.')+'</p>';
+}
 function tests241(){
   var C=CAL444.o,L=C&&C.tests;if(!L||!L.length)return '';
   var pc=function(w,n){return n?Math.round(100*w/n)+'%':'\u2014'};
@@ -20073,7 +20079,7 @@ function tests241(){
   return '<div class="card" style="margin:0 0 10px"><b style="font-size:15px">Groups being tested</b><p class="src" style="margin:4px 0 8px">These looked good in past results. That is how they were found, so only the \u201cSince\u201d column, which counts new games, shows whether they hold up. Each gets a verdict after 100 results.</p>'+
     '<div class="tblwrap"><table><thead><tr><th></th><th>Before</th><th>Since</th><th>Needs</th></tr></thead><tbody>'+L.map(function(t){
       return '<tr><td>'+esc(t.name)+(t.note?'<div class="src">'+esc(t.note)+'</div>':'')+'<div class="src">'+esc(t.verdict)+'</div></td><td>'+t.b.w+'-'+(t.b.n-t.b.w)+'<div class="src">'+pc(t.b.w,t.b.n)+'</div></td><td><b>'+(t.n?t.w+'-'+(t.n-t.w):'0-0')+'</b><div class="src">'+pc(t.w,t.n)+'</div></td><td>'+Math.round(100*t.need)+'%</td></tr>'}).join('')+'</tbody></table></div>'+
-    (A&&A.n?'<p class="src" style="margin:8px 0 0">'+A.n.toLocaleString()+' DraftKings prop lines graded so far, picked or not. Hitboard learns from all of them.</p>':'')+'</div>';
+    (A&&A.n?'<p class="src" style="margin:8px 0 0">'+A.n.toLocaleString()+' DraftKings prop lines graded so far, picked or not. Hitboard learns from all of them.</p>':'')+scan260(C.scan)+'</div>';
 }
 (function(){
   /* the same note, short, on Best bets and prop cards */
