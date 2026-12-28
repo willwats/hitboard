@@ -323,9 +323,16 @@ const rsn = { ml: {}, sp: {}, tot: {} };
 PG.forEach(x => { if (!x.rs || !rsn[x.t] || (x.res !== 'W' && x.res !== 'L')) return;
   const p0 = String(x.pick || '').split(' ')[0], side = x.t === 'tot' ? (/^over/i.test(x.pick || '') ? 'o' : 'u') : x.side || (p0 === x.h ? 'h' : p0 === x.a ? 'a' : null); if (!side) return;
   x.rs.split(',').forEach(q => { const [k, v] = q.split(':'); if (!v) return; const o = rsn[x.t][x.lg + '|' + k] = rsn[x.t][x.lg + '|' + k] || [0, 0]; o[1]++; if ((x.res === 'W') === (v[0] === side)) o[0]++; }); });
+// 2.62: did the news make the predicted margin better? One row per game: nw = [away shift, home shift, predicted away, predicted home].
+// k is the strength that would have missed least, pulled toward 1 with 20 games' weight, kept 0 to 1.5, and left at 1 until 10 games.
+const NG = {}; PG.forEach(x => { if (x.nw && x.nw.length === 4 && x.sa != null && x.sh != null) NG[x.gid] = x; });
+const news = (() => { const L = Object.values(NG).map(x => { const s = x.nw[1] - x.nw[0], u = x.lg === 'nhl' ? 8 : 1; return { s: s * u, b: (x.nw[3] - x.nw[2] - s) * u, m: (x.sh - x.sa) * u, raw: x.lg !== 'nhl' }; }), n = L.length; if (!n) return { n: 0, k: 1 };
+  const xx = L.reduce((t, q) => t + q.s * q.s, 0), xy = L.reduce((t, q) => t + q.s * (q.m - q.b), 0), pr = 20 * xx / n, k = n < 10 || !xx ? 1 : Math.max(0, Math.min(1.5, (xy + pr) / (xx + pr))), av = f => Math.round(10 * L.reduce((t, q) => t + Math.abs(f(q)), 0) / n) / 10;
+  return { n, k: Math.round(100 * k) / 100, on: av(q => q.m - q.b - q.s), off: av(q => q.m - q.b) }; })();
 const out = {
   at: new Date().toISOString(),
   rsn,
+  news,
   scan: scan || undefined,
   fan,
   tests,

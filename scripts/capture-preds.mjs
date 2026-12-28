@@ -47,6 +47,7 @@ page.on('requestfinished', done); page.on('requestfailed', done);
 let relayed = 0, relayFail = 0;
 // 2.58: this run's own position table, not the one saved an hour ago
 if (fs.existsSync(path.join(OUT, 'matchups.json'))) await page.route(/\/matchups\.json/, r => r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(OUT, 'matchups.json')) }));
+if (fs.existsSync(path.join(OUT, 'news.json'))) await page.route(/\/data\/news\.json/, r => r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(OUT, 'news.json')) })); // 2.62
 if (fs.existsSync(path.join(OUT, 'units.json'))) await page.route(/\/units\.json/, r => r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(OUT, 'units.json')) })); // 2.59
 await page.route(/^https:\/\/[^/]*espn\.com\//, async route => {
   const req = route.request();

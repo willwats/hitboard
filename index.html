@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.61, Dec 28';
+var BUILD='2.62, Dec 28';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -28441,6 +28441,101 @@ function rsnHtml259(){
     '.eg259 .v{font-size:16px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.eg259 .v.on{color:var(--hit);font-weight:800}.eg259 .m{font-size:13.5px;font-weight:600;line-height:1.25}.eg259 .m i{display:block;font-style:normal;font-weight:500;font-size:12px;color:var(--muted)}',
     '.fd259{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;padding:0 12px}.fd259[open]{padding-bottom:12px}.fd259>summary,.mr259>summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;min-height:44px;box-sizing:border-box}.fd259.rl{margin:0 0 10px}'].join('\n');document.head.appendChild(st);
 })();
+
+/* 2.62 (user: "Turn it on for the news and insight and have that information influence your picks as needed since it will give you more
+   insight more than just the numbers"): news.json, written by the weekly news task (repo news/news.json, copied to the data branch hourly).
+   { at, games: [{ lg, sid, game, start, sum, items: [{ s: 'a'|'h'|'', k: 'lineup'|'coach'|'motivation'|'matchup'|'health'|'other', t, pts, who }] }],
+     outs: [{ t: 'KC', pos: 'QB', n: 'Patrick Mahomes', st: 'o'|'d'|'q', until }] }
+   - outs (NFL): players the team has said will sit. They count as out everywhere, the same as ESPN's injury list (score, props, teammates).
+   - pts moves that team's predicted score, for what the numbers can't see. Capped here whatever the file says, skipped when its player is
+     already counted as out, and scaled by the share GitHub finds has earned its place (calibration.json news.k, 1 until there are results).
+   The shift is kept out of the self-correction (it travels with sx) and logged with each pick (nw), and the side it helps is a tracked reason. */
+var NW261={o:null,busy:0,put:[]};
+var NWC261={nfl:[6,7],ncaafb:[6,7],nba:[2.5,3.5],ncaamb:[2.5,3.5],nhl:[.35,.5]}; /* most points: one lineup item, one team. Other kinds: a third of a lineup item */
+function nwOuts261(){
+  var nm=function(x){return normName(String(x).replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))};
+  NW261.put.forEach(function(p){var T=KEYOUT.nfl[p[0]];if(T)T.items=T.items.filter(function(x){return x!==p[1]})});NW261.put=[];
+  ((NW261.o&&NW261.o.outs)||[]).forEach(function(q){
+    if(!q||!q.n||!q.pos||!/^[odq]$/.test(q.st||'')||!(Date.parse(q.until)>Date.now()))return;
+    var t=nt(q.t),s=String(q.pos).replace(/\s/g,'')+' '+q.n+':'+q.st,T=KEYOUT.nfl[t]||(KEYOUT.nfl[t]={items:[],chg:[]});
+    T.items=T.items.filter(function(x){return nm(x)!==nm(s)});T.items.push(s);NW261.put.push([t,s])});
+}
+try{var nw261=localStorage.getItem('hb.nw261');if(nw261){NW261.o=JSON.parse(nw261);nwOuts261()}}catch(e){}
+function nwLoad261(){
+  if(NW261.busy||typeof fetch!=='function'||window.claude)return;NW261.busy=1;
+  fetch(HBD_URL333+'news.json?h='+Math.floor(Date.now()/9e5)).then(function(r){return r.ok?r.json():null}).then(function(o){NW261.busy=0;if(!o||!o.at||!Array.isArray(o.games))return;
+    var ch=!NW261.o||NW261.o.at!==o.at;NW261.o=o;if(!ch)return;
+    try{nwOuts261()}catch(e){}try{localStorage.setItem('hb.nw261',JSON.stringify(o))}catch(e){}
+    try{_dd256={}}catch(e){}try{_sa295={}}catch(e){}try{_grC={}}catch(e){}try{HBD333.v++}catch(e){}try{if(S.sheet)renderSheet();else softRender()}catch(e){}}).catch(function(){NW261.busy=0});
+}
+nwLoad261();setInterval(nwLoad261,30*60000);
+function nwGame261(g){
+  var o=NW261.o;if(!g||!g.sid||!o||!(Date.now()-Date.parse(o.at)<8*864e5))return null;
+  if(o._sx!==1){o._ix={};o.games.forEach(function(x){if(x&&x.sid)o._ix[x.lg+'|'+x.sid]=x});try{Object.defineProperty(o,'_sx',{value:1,enumerable:false})}catch(e){}}
+  return o._ix[g.lg+'|'+g.sid]||null;
+}
+function nwAdj261(g){
+  var x=nwGame261(g),C=NWC261[g&&g.lg];if(!x||!C)return null;
+  var K=1;try{var c=CAL444.o&&CAL444.o.news;if(c&&isFinite(c.k))K=Math.max(0,Math.min(1.5,+c.k))}catch(e){}
+  var r={a:0,h:0,L:[]};
+  (x.items||[]).forEach(function(q){
+    if(!q||!q.t)return;var p=+q.pts||0,cp=q.k==='lineup'?C[0]:C[0]/3;p=Math.max(-cp,Math.min(cp,p));if(q.s!=='a'&&q.s!=='h')p=0;
+    if(p&&q.who){try{if(isOutInj({lg:g.lg,t:q.s==='a'?g.a:g.h,n:q.who}))p=0}catch(e){}}
+    p*=K;if(p)r[q.s]+=p;r.L.push({s:q.s,t:String(q.t),k:q.k,p:p})});
+  ['a','h'].forEach(function(s){r[s]=Math.max(-C[1],Math.min(C[1],r[s]))});
+  return r;
+}
+(function(){
+  var s0=sit229;
+  sit229=function(g){
+    var X=s0.apply(this,arguments),N=null;try{N=nwAdj261(g)}catch(e){}
+    if(!N||(!N.a&&!N.h))return X;
+    X=X||{a:0,h:0,dm:0,df:0,dr:0,K:sit229K(g.lg),I:sit229Info(g)||{A:null,H:null}};
+    return {a:X.a+N.a,h:X.h+N.h,dm:X.dm+N.h-N.a,df:X.df,dr:X.dr,K:X.K,I:X.I,nw:N};
+  };
+  /* a player the team has said will sit is out for every check, unless ESPN lists him with a status of its own */
+  var i0=isOutInj;
+  isOutInj=function(r){
+    if(i0.apply(this,arguments))return true;
+    try{if(r&&r.lg==='nfl'&&NW261.put.length){var n=normName(r.n),t=nt(r.t);return NW261.put.some(function(p){return p[0]===t&&/:[od]$/.test(p[1])&&normName(p[1].replace(/:[a-z]$/,'').replace(/^\S+\s+/,''))===n})&&!injIt108(r)}}catch(e){}
+    return false;
+  };
+  /* a tracked reason: which side the news helps */
+  var r0=rsn259;
+  rsn259=function(g){
+    var R=r0.apply(this,arguments);
+    try{var N=nwAdj261(g),hk=g.lg==='nhl';if(N){var d=N.h-N.a;if(Math.abs(d)>=(hk?.05:.5)){var s=d>0?'h':'a',T=nm259(g,s),w=N.L.filter(function(q){return q.p&&((q.s===s)===(q.p>0))}).sort(function(x,y){return Math.abs(y.p)-Math.abs(x.p)})[0];
+      R.side.push({k:'news',s:s,lv:Math.abs(d)>=(hk?.2:2)?2:1,v:Math.abs(d),lab:'News',t:(w?w.t.replace(/\.?$/,'.')+' ':'')+'Hitboard moves the margin '+n1258(Math.abs(d))+' '+(hk?'goals':'points')+' toward '+T.n+'.',ph:'are helped by the news'});
+      R.side.sort(function(x,y){return y.v-x.v})}}}catch(e){}
+    return R;
+  };
+  RL259.news='News';
+  /* its own part of the game page */
+  var st0=story259;
+  story259=function(g){var h=st0.apply(this,arguments);try{if(h){var n=nwHtml261(g);if(n)h=h.replace('<div class="eg259">',function(m){return n+m})}}catch(e){}return h};
+  var w0=why284;
+  why284=function(g){var h=w0.apply(this,arguments);try{if(kind(g)!=='final'&&h.indexOf('nw261')<0){var n=nwHtml261(g);if(n)h='<div class="card" style="padding:12px;margin:0 0 10px">'+n+'</div>'+h}}catch(e){}return h};
+  var t0=stamp259;
+  stamp259=function(){
+    var r=t0.apply(this,arguments),ch=false,now=Date.now();
+    (S.log||[]).forEach(function(x){
+      if(!x||x.res||x.t!=='sp'&&x.t!=='ml'&&x.t!=='tot'||!x.gid)return;var g=null;try{g=find(x.gid)}catch(e){}if(!g||kind(g)!=='up'||!(g.start>now))return;
+      var N=null,o=null;try{N=nwAdj261(g);if(N&&(N.a||N.h))o=one295(g)}catch(e){}
+      var f=function(v){return Math.round(v*100)/100},v=o&&isFinite(o.a)&&isFinite(o.h)?[f(N.a),f(N.h),f(o.a),f(o.h)]:null;
+      if(JSON.stringify(v)!==JSON.stringify(x.nw||null)){if(v)x.nw=v;else delete x.nw;ch=true}});
+    if(ch)try{saveLog()}catch(e){}return r||ch;
+  };
+  var q0=rsnHtml259;
+  rsnHtml259=function(){var h=q0.apply(this,arguments);try{var c=CAL444.o&&CAL444.o.news;if(h&&c){var t=c.n?'The news has moved '+c.n+' finished game'+(c.n>1?'s':'')+'. Hitboard missed the margin by '+c.on+' points with it and '+c.off+' without it'+(c.n<25?' (too few to judge)':'')+'. It now counts at '+Math.round(100*c.k)+'% strength.':'No game moved by the news has finished yet.';h=h.replace(/<\/div>$/,'<p class="src" style="margin:10px 0 0"><b>News:</b> '+t+'</p></div>')}}catch(e){}return h};
+  var st=document.createElement('style');st.textContent='.nw261{margin:0 0 12px}.nw261 li b{white-space:nowrap}';document.head.appendChild(st);
+})();
+function nwHtml261(g){
+  var x=nwGame261(g),N=nwAdj261(g);if(!x||!N||(!N.L.length&&!x.sum))return '';
+  var u=g.lg==='nhl'?'goals':'points',at=new Date(Date.parse(NW261.o.at)).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  return '<div class="nw261">'+sub284('News and insight')+(x.sum?'<p style="margin:0 0 6px">'+esc(x.sum)+'</p>':'')+
+    ul284(N.L.map(function(q){return esc(q.t)+(Math.abs(q.p)>=(g.lg==='nhl'?.03:.1)?' <b style="color:var('+(q.p>0?'--hit':'--amber')+')">'+(q.p>0?'+':'\u2212')+n1258(Math.abs(q.p))+' '+u+' '+esc(nick282(g,q.s))+'</b>':'')}))+
+    '<p class="src" style="margin:4px 0 0">Read '+at+'. Points shown are already in the predicted score.</p></div>';
+}
 
 })();
 

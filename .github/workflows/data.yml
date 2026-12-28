@@ -53,6 +53,10 @@ jobs:
         continue-on-error: true
         run: node scripts/trank.mjs "$RUNNER_TEMP/out"
       # 2.42: outside fantasy projections (NFL, NBA), mixed into Hitboard's own
+      # 2.62: news and insight for each game, written by the weekly news task
+      - name: Game news
+        continue-on-error: true
+        run: mkdir -p "$RUNNER_TEMP/out" && node scripts/check-news.mjs news/news.json "$RUNNER_TEMP/out/news.json"
       - name: Fantasy projections
         continue-on-error: true
         run: node scripts/build-fantasy.mjs "$RUNNER_TEMP/out"
