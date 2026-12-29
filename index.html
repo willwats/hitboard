@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.63, Dec 28';
+var BUILD='2.64, Dec 29';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27319,9 +27319,44 @@ function bo25(g,side,mn){
     ['texas longhorns','DT','Hero Kanu','Out'],
     ['texas longhorns','RB','Hollywood Smothers','Out'],
     ['texas longhorns','TE','Nick Townsend','Out'],
-    ['wake forest demon deacons','RB','Ty Clark III','Out']
+    ['wake forest demon deacons','RB','Ty Clark III','Out'],
+    ['oklahoma sooners','S','Peyton Bowen','Out'],
+    ['oklahoma sooners','DT','David Stone','Questionable'],
+    ['oklahoma sooners','WR','Trell Harris','Out'],
+    ['oklahoma sooners','TE','Hayden Hansen','Questionable'],
+    ['oklahoma sooners','DB','Reggie Powers III','Questionable'],
+    ['oklahoma sooners','OT','E\'Marion Harris','Questionable'],
+    ['oklahoma sooners','RB','Tory Blaylock','Doubtful'],
+    ['oklahoma sooners','RB','Xavier Robinson','Doubtful'],
+    ['oklahoma sooners','DL','Trent Wilson','Doubtful'],
+    ['oklahoma sooners','DB','Jeremiah Newcombe','Doubtful'],
+    ['wisconsin badgers','OLB','Sebastian Cheeks','Out'],
+    ['wisconsin badgers','OT','Kevin Heywood','Out'],
+    ['wisconsin badgers','S','Matt Jung','Out'],
+    ['wisconsin badgers','CB','Javan Robinson','Questionable'],
+    ['wisconsin badgers','LB','Jon Jon Kamara','Doubtful'],
+    ['wisconsin badgers','DL','Dillan Johnson','Doubtful'],
+    ['lsu tigers','TE','Trey\'Dez Green','Out'],
+    ['lsu tigers','S','Ty Benefield','Questionable'],
+    ['lsu tigers','S','Jhase Thomas','Out'],
+    ['iowa state cyclones','EDGE','Isaac Terrell','Doubtful'],
+    ['memphis tigers','QB','Marcus Stokes','Out'],
+    ['louisiana tech bulldogs','QB','Blake Baker','Out'],
+    ['louisiana tech bulldogs','QB','Trey Kukuk','Out'],
+    ['louisiana tech bulldogs','WR','Jalen Mickens','Out'],
+    ['south carolina gamecocks','WR','Mazeo Bennett','Out'],
+    ['oklahoma state cowboys','P','Lachie Pozzobon','Out'],
+    ['houston cougars','QB','Conner Weigman','Out'],
+    ['florida gators','RB','Jadan Baugh','Out'],
+    ['florida gators','WR','Bailey Stockton','Out'],
+    ['florida gators','TE','Evan Chieca','Out'],
+    ['florida gators','LB','Jaden Robinson','Out'],
+    ['nebraska cornhuskers','LB','Dexter Foster','Questionable'],
+    ['nebraska cornhuskers','LB','Vincent Shavers Jr.','Out'],
+    ['kentucky wildcats','CB','Jaden Smith','Out'],
+    ['miami hurricanes','CB','OJ Frederique Jr.','Doubtful']
   ];
-  var CLEAR=['Dylan Riley','DeSean Bishop','Jacob Wallace','Luka Gilbert','JJ Sparks','Owen McCown','Caleb Hawkins','Jeremiah McClellan','LaNorris Sellers','Mitch Griffis','Matayo Uiagalelei','Bear Alexander','Jamari Johnson','Mark Fletcher Jr.','Javian Mallory','Malachi Toney','Daylyn Upshaw','Wayshawn Parker','Rocco Becht','Byrum Brown','Gavin Jenkins','De\'Marcus Riddick','Mi\'Quise Humphrey-Grace','Luke Reynolds','Noah Josey','Fisher Camac','Derek McDonald','Jordan Shipp','Noah Fifita','Jay\'Vion Cole','Will Black','Drayk Bowen','Jaden Greathouse','DJ McKinney','Kyngstonn Viliamu-Asa','Bryce Young'];
+  var CLEAR=['Dylan Riley','DeSean Bishop','Jacob Wallace','Luka Gilbert','JJ Sparks','Owen McCown','Caleb Hawkins','Jeremiah McClellan','LaNorris Sellers','Mitch Griffis','Matayo Uiagalelei','Bear Alexander','Jamari Johnson','Mark Fletcher Jr.','Javian Mallory','Malachi Toney','Daylyn Upshaw','Wayshawn Parker','Rocco Becht','Byrum Brown','Gavin Jenkins','De\'Marcus Riddick','Mi\'Quise Humphrey-Grace','Luke Reynolds','Noah Josey','Fisher Camac','Derek McDonald','Jordan Shipp','Noah Fifita','Jay\'Vion Cole','Will Black','Drayk Bowen','Jaden Greathouse','DJ McKinney','Kyngstonn Viliamu-Asa','Bryce Young','Drayk Bowen','DJ McKinney','Cooper Flanagan','Will Black','Jaden Greathouse','Josh Smith','Caleb Hawkins','Sammy Brown','Trent Pearman','Aaron Philo','Justin Evans','Luke Lindenmeyer','Jason Patterson','Ike Ezeogu','Ray James Jr.','Gage Schmidt','Jackson Williams','Deshaun Lee'];
   var nm=function(n){return String(n||'').toLowerCase()},drop={};
   OUT.forEach(function(o){drop[nm(o[2])]=1});CLEAR.forEach(function(n){drop[nm(n)]=1});
   CFBOUT=CFBOUT.filter(function(o){return !drop[nm(o.n)]});
