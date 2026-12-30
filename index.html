@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.65, Dec 30';
+var BUILD='2.66, Dec 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -19806,7 +19806,7 @@ function card316(g,d,budget){
   if(k==='up'){
     if(d===undefined)h+='<div class="src" style="margin-top:8px">Building Hitboard’s pick…</div>';
     else if(d&&d.pred){
-      var mk=d.mk||[],sp=mk.filter(function(m){return m.t==='sp'})[0],ml=mk.filter(function(m){return m.t==='ml'})[0],tt=mk.filter(function(m){return m.t==='tot'})[0];
+      var mk=d.mk||[],sp=mk.filter(function(m){return m.t==='sp'})[0],ml=mk.filter(function(m){return m.t==='ml'})[0],tt=mk.filter(function(m){return m.t==='tot'})[0];var wkT=false,wkS=false;try{if(weak266(g.lg,'tot')){tt=undefined;wkT=true}if(weak266(g.lg,'sp')){sp=undefined;wkS=true}}catch(e){}
       var ln=null;try{ln=lineFor(g)}catch(e){}
       var M=d.pred.h-d.pred.a,Lm=ln&&ln.pts!=null?(ln.fav==='h'?ln.pts:-ln.pts):null,w=M>=0?'h':'a';
       var score=nm(w)+' '+fs(w==='h'?d.pred.h:d.pred.a)+', '+nm(w==='h'?'a':'h')+' '+fs(w==='h'?d.pred.a:d.pred.h);
@@ -19814,7 +19814,8 @@ function card316(g,d,budget){
         h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><div class="dd-pick" style="font-size:21px">'+esc(sp.pick)+'</div>'+grPill(ddLetter293(sp))+'</div>';
         h+='<div class="src" style="margin-top:2px">Predicted: <b>'+esc(score)+'</b> · Hitboard: '+esc(nm(w))+' by '+f1(Math.abs(M))+' · line: '+(Lm===0?'pick’em':esc(nm(Lm>0?'h':'a'))+' by '+f1(Math.abs(Lm)))+' · gap '+f1(Math.abs(M-Lm))+'</div>';
         if(sp.x){try{leg=gameLeg(g,sp.x);o={type:'game',g:g,d:d,b:sp,x:sp.x,l:ddLetter293(sp),leg:leg,p:sp.p,pick:sp.pick,mk:'Spread',gid:g.id}}catch(e){}}
-      }else h+='<div class="src" style="margin-top:8px">Predicted: <b>'+esc(score)+'</b> · no spread posted yet</div>';
+      }else h+='<div class="src" style="margin-top:8px">Predicted: <b>'+esc(score)+'</b> · '+(wkS?'no spread pick: Hitboard’s spread picks in this sport are '+esc(weakNote266(g.lg,'sp')):'no spread posted yet')+'</div>';
+      if(wkT)h+='<div class="src" style="margin-top:2px">No total pick: Hitboard’s total picks in this sport are '+esc(weakNote266(g.lg,'tot'))+'.</div>';
       var rows=[ml,sp&&Lm!=null?sp:null,tt].filter(Boolean);
       if(rows.length)h+='<div style="margin-top:6px;font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:4px">'+rows.map(function(m){return row(MKN256[m.t]||'',m.pick,m.p!=null?Math.round(m.p*100)+'%':'')}).join('')+'</div>';
     }
@@ -19838,6 +19839,7 @@ function card316(g,d,budget){
       if(!L.length){var HP=null;try{HP=hblPredict(g)}catch(e){}
         if(HP){src='hbp';var hw=HP.h>=HP.a?'h':'a';L=[{t:'ml',side:hw,pick:(hw==='h'?g.h:g.a)+' to win'}];P0={a:HP.a,h:HP.h}}}
     }
+    if(src!=='log'){try{L=L.filter(function(x){return !((x.t==='tot'||x.t==='sp')&&weak266(g.lg,x.t))})}catch(e){}}
     if(L.length){
       var nw242=!L.some(function(x){return x.t==='ml'})&&L.some(function(x){return x.t==='sp'&&+x.num>0});
       var live=k==='live',mlx=L.filter(function(x){return x.t==='ml'})[0];
@@ -22332,7 +22334,7 @@ function qb385(g){
       if(kind(g)!=='up'||!d||!d.pred)return old;
       var lg=g.lg,dec=lg==='nhl'?1:0,fs=function(v){return String(Math.round(v))},f1=function(v){return (Math.round(v*2)/2).toFixed(1).replace(/\.0$/,'')};
       var na=nick282(g,'a'),nh=nick282(g,'h'),nm=function(s){return s==='a'?na:nh};
-      var mk=d.mk||[],sp=mk.filter(function(m){return m.t==='sp'})[0],ml=mk.filter(function(m){return m.t==='ml'})[0],tt=mk.filter(function(m){return m.t==='tot'})[0];
+      var mk=d.mk||[],sp=mk.filter(function(m){return m.t==='sp'})[0],ml=mk.filter(function(m){return m.t==='ml'})[0],tt=mk.filter(function(m){return m.t==='tot'})[0];var wkT=false,wkS=false;try{if(weak266(g.lg,'tot')){tt=undefined;wkT=true}if(weak266(g.lg,'sp')){sp=undefined;wkS=true}}catch(e){}
       var ln=null;try{ln=lineFor(g)}catch(e){}
       var M=d.pred.h-d.pred.a,Lm=ln&&ln.pts!=null?(ln.fav==='h'?ln.pts:-ln.pts):null,w=M>=0?'h':'a';
       var when=new Date(g.start),day=when.toLocaleDateString([],{weekday:'short'})+' '+when.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -22348,7 +22350,7 @@ function qb385(g){
       if(best){
         var sub='';
         if(sp&&Lm!=null){var gap=Math.abs(M-Lm);sub='Hitboard: '+nm(w)+' by '+f1(Math.abs(M))+' · line: '+(Lm===0?'pick’em':nm(Lm>0?'h':'a')+' by '+f1(Math.abs(Lm)))+(gap>=.5?' · '+f1(gap)+'-point gap':'')}
-        else if(!sp||Lm==null)sub='No spread posted yet';
+        else if(!sp||Lm==null)sub=wkS?'No spread pick: spread picks here are '+weakNote266(g.lg,'sp'):'No spread posted yet';
         h+='<div class="bb385"><div><div class="k">Best bet · '+esc(MKN256[best.t]||'')+'</div><div class="v">'+esc(best.pick)+'</div><div class="s">'+esc(sub)+'</div></div>'+grPill(ddLetter293(best))+'</div>';
       }
       if(!best)h+='<div class="bb385"><div><div class="k">Hitboard</div><div class="v">No pick on this game</div><div class="s">'+(d.rough399?'The score is a rough estimate: these teams have played few games.':'Not enough data to rate this game.')+'</div></div></div>';
@@ -26375,6 +26377,10 @@ var MKT444={ml:'winner',sp:'spread',tot:'total'};
 var PCN445={npts:'points',nreb:'rebounds',nast:'assists',ntpm:'threes',hs:'shots',ha:'assists',hp:'points',hg:'goals',hsv:'saves',rec:'receiving yards',recp:'receptions',rush:'rushing yards',pass:'passing yards',td:'anytime TD',cpass:'passing yards',crush:'rushing yards',crec:'receiving yards'};
 function pmName445(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(PCN445[a[1]]||a[1])+(a[2]?' '+a[2]:'')}
 function mktName444(k){var a=String(k).split('|');var n='';try{n=lgName(a[0])}catch(e){n=a[0].toUpperCase()}return n+' '+(MKT444[a[1]]||a[1])}
+/* 2.66: a sport's spreads or totals that have hit well under break-even (calibration.json off.weak, 40+ graded picks under 48.4%) get no
+   new pick on a game that has no saved one; picks already saved are never changed. */
+function weak266(lg,t){var C=CAL444.o,W=C&&C.off&&C.off.weak;return !!W&&W.indexOf(lg+'|'+t)>=0}
+function weakNote266(lg,t){var C=CAL444.o,o=C&&C.weakStats&&C.weakStats[lg+'|'+t];return o?o.w+'-'+(o.n-o.w)+' so far':''}
 /* why a bet is kept off by calibration, or '' */
 function calOff444(x){
   var C=CAL444.o;if(!C||!C.off||!x||x.p==null)return '';

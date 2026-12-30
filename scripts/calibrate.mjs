@@ -344,10 +344,23 @@ const lw = (() => {
   const O = ['ncaamb', 'nba', 'nfl', 'ncaafb', 'nhl']; Object.values(LB).forEach(L => { L[2] = R(L[2]); L[3] = R(L[3]); });
   return { rows: Object.values(A).map(r => ({ ...r, uf: R(r.uf), uc: R(r.uc) })).sort((a, b) => O.indexOf(a.lg) - O.indexOf(b.lg) || a.t.localeCompare(b.t)), labels: LB };
 })();
+// 2.66: weak spots the 55% rule cannot see. Totals are capped near 53% and spreads often sit under 55%, so almost none of them are ever
+// judged by the groups above. Here every graded spread and total (whatever chance Hitboard gave it) is judged by sport. A group is
+// "weak" once its results span 3+ game days and it has 40+ graded picks hitting 4+ points under break-even (52.4%, so under 48.4%).
+// NHL puck lines are left out (they are +1.5 bets at short prices). It comes back by itself when its hit rate recovers.
+// The phone stops showing a pick for a weak group on a game it has not saved a pick for; saved picks are never changed.
+const WK = {};
+Object.values(pg.picks || {}).forEach(x => {
+  if (!x || (x.t !== 'sp' && x.t !== 'tot') || (x.t === 'sp' && x.lg === 'nhl') || (x.res !== 'W' && x.res !== 'L')) return;
+  const o = WK[x.lg + '|' + x.t] || (WK[x.lg + '|' + x.t] = { n: 0, w: 0, d: new Set() }); o.n++; if (x.res === 'W') o.w++; if (x.st) o.d.add(day(x.st));
+});
+const weakStats = Object.fromEntries(Object.keys(WK).sort().map(k => [k, { n: WK[k].n, w: WK[k].w, days: WK[k].d.size }]));
+const weak = Object.keys(WK).filter(k => WK[k].d.size >= 3 && WK[k].n >= 40 && WK[k].w / WK[k].n < .484);
 const out = {
   at: new Date().toISOString(),
   lw,
   rsn,
+  weakStats,
   news,
   scan: scan || undefined,
   fan,
@@ -376,7 +389,9 @@ const out = {
          propMarkets: Object.keys(PM).filter(k => { const S = Object.keys(PS).filter(s => s.startsWith(k + '|')); return S.length && S.every(s => off(PS[s])); }),
          // 2.27: losing against their prices (see value above)
          valueMarkets: Object.keys(value.markets).filter(k => vOff(value.markets[k])),
-         valueProps: Object.keys(value.cardProps).filter(k => vOff(value.cardProps[k])) }
+         valueProps: Object.keys(value.cardProps).filter(k => vOff(value.cardProps[k])),
+         // 2.66: every graded spread and total by sport, at any stated chance (see above)
+         weak }
 };
 fs.writeFileSync(path.join(OUT, 'calibration.json'), JSON.stringify(out));
 console.log(new Date().toISOString().slice(11, 19), 'calibrate:', out.bands.map(b => b.g + ' ' + b.w + '-' + (b.n - b.w)).join(', '),
