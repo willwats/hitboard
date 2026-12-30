@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.64, Dec 29';
+var BUILD='2.65, Dec 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -27195,7 +27195,6 @@ function bo25(g,side,mn){
     ['louisville cardinals','OT','Anwar O\'Neal','Questionable'],
     ['kentucky wildcats','OT','Lance Heard','Questionable'],
     ['kentucky wildcats','RB','CJ Baxter','Questionable'],
-    ['kentucky wildcats','RB','Jason Patterson','Questionable'],
     ['kentucky wildcats','K','Jacob Kauwe','Out'],
     ['penn state nittany lions','LB','Tony Rojas','Out'],
     ['penn state nittany lions','TE','Andrew Rappleyea','Out'],
@@ -27209,12 +27208,10 @@ function bo25(g,side,mn){
     ['penn state nittany lions','WR','Chase Sowell','Questionable'],
     ['penn state nittany lions','WR','Brett Eskildsen','Questionable'],
     ['penn state nittany lions','CB','Zion Tracy','Questionable'],
-    ['penn state nittany lions','RB','James Peoples','Doubtful'],
+    ['penn state nittany lions','RB','James Peoples','Questionable'],
     ['penn state nittany lions','RB','Cam Wallace','Questionable'],
     ['penn state nittany lions','DE','Caleb Bacon','Questionable'],
     ['utah utes','OT','Kelvin Obot','Out'],
-    ['miami hurricanes','WR','Joshua Moore','Questionable'],
-    ['miami hurricanes','CB','OJ Frederique Jr.','Questionable'],
     ['florida gators','OT','Caden Jones','Out'],
     ['florida gators','CB','Dijon Johnson','Out'],
     ['florida gators','WR','Vernell Brown III','Out'],
@@ -27350,13 +27347,34 @@ function bo25(g,side,mn){
     ['florida gators','RB','Jadan Baugh','Out'],
     ['florida gators','WR','Bailey Stockton','Out'],
     ['florida gators','TE','Evan Chieca','Out'],
-    ['florida gators','LB','Jaden Robinson','Out'],
     ['nebraska cornhuskers','LB','Dexter Foster','Questionable'],
     ['nebraska cornhuskers','LB','Vincent Shavers Jr.','Out'],
     ['kentucky wildcats','CB','Jaden Smith','Out'],
-    ['miami hurricanes','CB','OJ Frederique Jr.','Doubtful']
+    ['miami hurricanes','CB','OJ Frederique Jr.','Doubtful'],
+    ['wake forest demon deacons','DB','Rushaun Tongue','Out'],
+    ['wake forest demon deacons','DL','Sydir Mitchell','Questionable'],
+    ['georgia bulldogs','WR','Landon Roldan','Questionable'],
+    ['memphis tigers','TE','Hunter Tipton','Questionable'],
+    ['lsu tigers','WR','Winston Watkins Jr.','Questionable'],
+    ['lsu tigers','S','Dashawn Spears','Questionable'],
+    ['lsu tigers','LB','Charles Ross II','Questionable'],
+    ['iowa state cyclones','WR','Cody Jackson','Out'],
+    ['iowa state cyclones','WR','Dominic Overby','Out'],
+    ['iowa state cyclones','QB','Connor Moberly','Questionable'],
+    ['ohio bobcats','QB','Nick Poulos','Questionable'],
+    ['ohio bobcats','LB','Michael Molnar','Questionable'],
+    ['north dakota state bison','DT','Alijah Wayne','Out'],
+    ['north dakota state bison','RB','DJ Scott','Questionable'],
+    ['north dakota state bison','CB','DJ Voltz','Questionable'],
+    ['north dakota state bison','S','Jaylin Crumby','Questionable'],
+    ['north dakota state bison','WR','Logan Conklin','Questionable'],
+    ['usc trojans','OL','Hayden Treter','Out'],
+    ['usc trojans','WR','Corey Simms','Out'],
+    ['usc trojans','WR','Terrell Anderson','Out'],
+    ['usc trojans','C','Kilian O\'Connor','Out'],
+    ['ole miss rebels','OL','Patrick Kutas','Questionable']
   ];
-  var CLEAR=['Dylan Riley','DeSean Bishop','Jacob Wallace','Luka Gilbert','JJ Sparks','Owen McCown','Caleb Hawkins','Jeremiah McClellan','LaNorris Sellers','Mitch Griffis','Matayo Uiagalelei','Bear Alexander','Jamari Johnson','Mark Fletcher Jr.','Javian Mallory','Malachi Toney','Daylyn Upshaw','Wayshawn Parker','Rocco Becht','Byrum Brown','Gavin Jenkins','De\'Marcus Riddick','Mi\'Quise Humphrey-Grace','Luke Reynolds','Noah Josey','Fisher Camac','Derek McDonald','Jordan Shipp','Noah Fifita','Jay\'Vion Cole','Will Black','Drayk Bowen','Jaden Greathouse','DJ McKinney','Kyngstonn Viliamu-Asa','Bryce Young','Drayk Bowen','DJ McKinney','Cooper Flanagan','Will Black','Jaden Greathouse','Josh Smith','Caleb Hawkins','Sammy Brown','Trent Pearman','Aaron Philo','Justin Evans','Luke Lindenmeyer','Jason Patterson','Ike Ezeogu','Ray James Jr.','Gage Schmidt','Jackson Williams','Deshaun Lee'];
+  var CLEAR=['Dylan Riley','DeSean Bishop','Jacob Wallace','Luka Gilbert','JJ Sparks','Owen McCown','Caleb Hawkins','Jeremiah McClellan','LaNorris Sellers','Mitch Griffis','Matayo Uiagalelei','Bear Alexander','Jamari Johnson','Mark Fletcher Jr.','Javian Mallory','Malachi Toney','Daylyn Upshaw','Wayshawn Parker','Rocco Becht','Byrum Brown','Gavin Jenkins','De\'Marcus Riddick','Mi\'Quise Humphrey-Grace','Luke Reynolds','Noah Josey','Fisher Camac','Derek McDonald','Jordan Shipp','Noah Fifita','Jay\'Vion Cole','Will Black','Drayk Bowen','Jaden Greathouse','DJ McKinney','Kyngstonn Viliamu-Asa','Bryce Young','Drayk Bowen','DJ McKinney','Cooper Flanagan','Will Black','Jaden Greathouse','Josh Smith','Caleb Hawkins','Sammy Brown','Trent Pearman','Aaron Philo','Justin Evans','Luke Lindenmeyer','Jason Patterson','Ike Ezeogu','Ray James Jr.','Gage Schmidt','Jackson Williams','Deshaun Lee','Joshua Moore','Devonte Tezino','Matt Vezza'];
   var nm=function(n){return String(n||'').toLowerCase()},drop={};
   OUT.forEach(function(o){drop[nm(o[2])]=1});CLEAR.forEach(function(n){drop[nm(n)]=1});
   CFBOUT=CFBOUT.filter(function(o){return !drop[nm(o.n)]});
