@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.67, Dec 30';
+var BUILD='2.68, Dec 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -22350,7 +22350,12 @@ function qb385(g){
         '<div class="plab385">Hitboard’s score</div>'+team('a')+team('h');
       /* best bet band */
       var best=sp&&Lm!=null?sp:(ml||tt);
-      if(best){
+      /* 2.68 (user: the card said MIA +1.5 and offered "Bet MIA +1.5 on DraftKings", but DraftKings had Miami at -1.5): the hourly pick was made at
+         another number. When DraftKings' number for the pick's side is not the one it was made at, the card says so and offers no bet. */
+      var mvB=null;try{if(best&&(best.t==='sp'||best.t==='tot'))mvB=mvG247(g,best)}catch(e){}
+      if(best&&mvB!=null){
+        h+='<div class="bb385"><div><div class="k">Best bet · '+esc(MKN256[best.t]||'')+'</div><div class="v">Line moved</div><div class="s">'+esc(best.pick)+' was picked at another number. DraftKings now has '+esc(best.t==='tot'?mvB:(String(best.side==='a'?g.a:g.h)+' '+mvB))+'. The new pick comes with the next update.</div></div></div>';
+      }else if(best){
         var sub='';
         if(sp&&Lm!=null){var gap=Math.abs(M-Lm);sub='Hitboard: '+nm(w)+' by '+f1(Math.abs(M))+' · line: '+(Lm===0?'pick’em':nm(Lm>0?'h':'a')+' by '+f1(Math.abs(Lm)))+(gap>=.5?' · '+f1(gap)+'-point gap':'')}
         else if(!sp||Lm==null)sub=wkS?'No spread pick: spread picks here are '+weakNote266(g.lg,'sp'):'No spread posted yet';
@@ -22367,7 +22372,7 @@ function qb385(g){
       h+='</div>';
       /* keep the old card's action buttons (DraftKings, + Add) */
       var ai=old.lastIndexOf('<div style="display:flex;justify-content:flex-end');
-      if(ai>=0){var act=old.slice(ai,old.lastIndexOf('</div>'));h+=act}
+      if(ai>=0&&mvB==null){var act=old.slice(ai,old.lastIndexOf('</div>'));h+=act}
       return h+'</div>';
     }catch(x){return old}
   };
