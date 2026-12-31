@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.68, Dec 30';
+var BUILD='2.69, Dec 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -28127,6 +28127,9 @@ function ghG247(g){
   if(!g||kind(g)!=='up'||!(g.start>Date.now())||!ghGs247())return null;
   var x=GD437.o.games[g.id];if(!x||!x.d||!x.d.mk||!x.d.mk.length)return null;
   if(/^(nfl|nba|nhl)$/.test(g.lg)&&Date.now()-RDY244.t0<25000&&!injIn247(g.lg))return null;
+  /* 2.69 (user: the lines are supposed to update before a pick shows): GitHub's breakdown is only used while DraftKings' spread and total are still
+     the numbers it was made at. If either has moved, the card waits for the phone's own picks, which use the line as it is now. */
+  try{if(x.d.mk.some(function(m){return (m.t==='sp'||m.t==='tot')&&mvG247(g,m.x||m)!=null}))return null}catch(e){}
   return x.d;
 }
 function ghL247(lg){return ghGs247()&&rdyUp244(lg).some(function(g){return !!ghG247(g)})}
