@@ -1,1 +1,49 @@
-{"at": "2026-12-28T13:20:00Z", "games": [], "outs": []}
+{"at":"2026-12-31T00:55:00Z","games":[
+{"lg":"nfl","sid":"401873156","game":"BAL @ CIN","start":"2027-01-01T01:15:00Z","sum":"Cincinnati wins the AFC North with a win, while Baltimore is already out of the playoff race.","items":[
+{"s":"h","k":"motivation","t":"Cincinnati clinches the AFC North with a win. Baltimore has been eliminated from playoff contention.","pts":0.5,"who":""},
+{"s":"h","k":"health","t":"Joe Burrow has been on the team's injury report for weeks with a rib problem and is expected to play through it. Joe Flacco is the backup if needed.","pts":0,"who":""}]},
+{"lg":"nfl","sid":"401873158","game":"KC @ LAC","start":"2027-01-03T01:00:00Z","sum":"Kansas City can lock up a playoff spot against a Chargers team that is already eliminated.","items":[
+{"s":"a","k":"motivation","t":"Kansas City clinches a playoff berth with a win or tie. The Chargers have been eliminated.","pts":0.5,"who":""}]},
+{"lg":"nfl","sid":"401873161","game":"BUF @ MIA","start":"2027-01-03T18:00:00Z","sum":"Buffalo can wrap up the AFC's top seed against an eliminated Miami team.","items":[
+{"s":"a","k":"motivation","t":"Buffalo, already AFC East champion, locks up the AFC's No. 1 seed with a win or tie. Miami has been eliminated.","pts":0.5,"who":""}]},
+{"lg":"nfl","sid":"401873166","game":"PIT @ TEN","start":"2027-01-03T18:00:00Z","sum":"Pittsburgh turns to a rookie quarterback in a game it needs for the wild-card race.","items":[
+{"s":"a","k":"lineup","t":"Rookie Drew Allar makes his first start after the coach benched Will Howard, who threw four interceptions in his first start. The coach said Allar gave the team a spark in relief.","pts":0,"who":""},
+{"s":"a","k":"motivation","t":"Pittsburgh holds a half-game lead in the wild-card race and can clinch with a win plus a Cleveland or New England loss. Tennessee has been eliminated.","pts":0.5,"who":""}]},
+{"lg":"nfl","sid":"401873163","game":"MIN @ NYJ","start":"2027-01-03T18:00:00Z","sum":"Minnesota can clinch a playoff spot against an eliminated Jets team that may be at backup quarterback.","items":[
+{"s":"a","k":"motivation","t":"Minnesota clinches a playoff spot with a win or tie. The Jets have been eliminated.","pts":0.5,"who":""},
+{"s":"h","k":"lineup","t":"The coach said Geno Smith starts if his knee allows, otherwise Cade Klubnik, who threw for 260 yards and two touchdowns in relief last week.","pts":0,"who":""}]},
+{"lg":"nfl","sid":"401873162","game":"IND @ CLE","start":"2027-01-03T18:00:00Z","sum":"Cleveland is still in the AFC wild-card race; Indianapolis is out.","items":[
+{"s":"h","k":"motivation","t":"Cleveland is half a game out of the last AFC wild-card spot. Indianapolis has been eliminated.","pts":0.5,"who":""}]},
+{"lg":"nfl","sid":"401873165","game":"NYG @ DAL","start":"2027-01-03T18:00:00Z","sum":"The Giants are protecting their NFC East lead against an eliminated Dallas team.","items":[
+{"s":"a","k":"motivation","t":"The Giants lead the NFC East with Washington chasing them. Dallas has been eliminated.","pts":0.5,"who":""}]},
+{"lg":"nfl","sid":"401873169","game":"DET @ CHI","start":"2027-01-03T21:25:00Z","sum":"Both teams are in the playoffs and the winner takes the NFC North.","items":[
+{"s":"","k":"motivation","t":"Both teams have clinched playoff spots, and the winner takes the NFC North. Chicago holds the head-to-head tiebreaker.","pts":0,"who":""}]},
+{"lg":"nfl","sid":"401873170","game":"PHI @ SF","start":"2027-01-03T21:25:00Z","sum":"An eliminated, injury-hit Eagles team on its third quarterback visits a 49ers team still chasing the top seed.","items":[
+{"s":"a","k":"lineup","t":"Tanner McKee starts at quarterback, and the coach said rookie Cole Payton could also get some plays. Philadelphia has lost four straight and is out of the race.","pts":0,"who":""},
+{"s":"h","k":"motivation","t":"San Francisco has won the NFC West and is still playing for the NFC's No. 1 seed and the bye that comes with it.","pts":0.5,"who":""}]},
+{"lg":"nfl","sid":"401873157","game":"DEN @ NE","start":"2027-01-04T01:20:00Z","sum":"Both teams have something big on the line.","items":[
+{"s":"","k":"motivation","t":"Denver is in the playoffs and can still win the AFC West. New England needs to win to stay in the wild-card race.","pts":0,"who":""}]},
+{"lg":"nfl","sid":"401873171","game":"HOU @ GB","start":"2027-01-05T01:15:00Z","sum":"Green Bay is fighting for a wild-card spot against an eliminated Houston team.","items":[
+{"s":"h","k":"motivation","t":"Green Bay needs this game to stay alive for a wild-card spot. Houston has been eliminated.","pts":0.5,"who":""}]},
+{"lg":"ncaafb","sid":"401874431","game":"BAY @ MIZ","start":"2027-01-01T00:30:00Z","sum":"Baylor has a stand-in play caller and a backup quarterback; Missouri also starts a backup.","items":[
+{"s":"a","k":"coach","t":"Baylor's offensive coordinator left for another job, and the new head coach handed play calling for the bowl to a staffer who has not called plays this season.","pts":-0.5,"who":""},
+{"s":"a","k":"lineup","t":"Nate Bennett is expected to start at quarterback. He played well in two earlier starts.","pts":0,"who":""},
+{"s":"h","k":"lineup","t":"Redshirt freshman Matt Zollers starts for Missouri after the starter left for the draft. He has started before, including a bowl game.","pts":0,"who":""}]},
+{"lg":"ncaafb","sid":"401874320","game":"IOWA @ ND","start":"2027-01-01T17:00:00Z","sum":"Notre Dame's defense gets two starters back, though several reserves are out.","items":[
+{"s":"a","k":"health","t":"Notre Dame linebacker Drayk Bowen and cornerback DJ McKinney are back after missing most of the late season, though the coach said they are not yet at full workload.","pts":-0.5,"who":""},
+{"s":"h","k":"health","t":"Notre Dame ruled out linebacker Madden Faraimo, tight end Ty Washington and offensive linemen Cam Herron and Owen Strebig for this game.","pts":0,"who":""},
+{"s":"a","k":"matchup","t":"Iowa allows about 12 points a game and its special teams set up its upset of Tennessee; the Notre Dame coach called them superior on special teams.","pts":0,"who":""}]},
+{"lg":"ncaafb","sid":"401874342","game":"BYU @ UGA","start":"2027-01-01T21:00:00Z","sum":"Both teams have one key player who is uncertain.","items":[
+{"s":"h","k":"health","t":"Georgia running back Nate Frazier, out with a high ankle sprain last game, is questionable but trending toward playing. The offense is better with him.","pts":0,"who":""},
+{"s":"a","k":"health","t":"BYU defensive lineman Bodie Schoonover, its best-graded defender, missed the first round and is day to day. Indiana broke some big runs without him, and Georgia runs the ball well.","pts":0,"who":""}]},
+{"lg":"ncaafb","sid":"401874321","game":"TEX @ WAKE","start":"2027-01-02T01:00:00Z","sum":"Wake Forest plays without the head coach who built its season, though its coordinators stay.","items":[
+{"s":"h","k":"coach","t":"Wake Forest's head coach left for Michigan and the school decided he would not coach the playoff. An assistant is interim coach, and both coordinators remain.","pts":-0.5,"who":""},
+{"s":"a","k":"health","t":"Texas defensive lineman Hero Kanu was not practicing and looks unlikely to play. Running back Hollywood Smothers is back at practice but not yet cleared.","pts":0,"who":""}]},
+{"lg":"ncaafb","sid":"401874430","game":"USC @ MISS","start":"2026-12-31T20:45:00Z","sum":"USC says it is taking the bowl seriously after missing the playoff; Ole Miss is reshaping its staff.","items":[
+{"s":"a","k":"lineup","t":"Jayden Maiava is expected to start his last college game for USC, and the coach hinted freshman Jonas Williams may get some snaps.","pts":0,"who":""},
+{"s":"h","k":"coach","t":"Ole Miss's head coach is still finalizing his staff and coordinators, and its starting running back is injured.","pts":0,"who":""}]},
+{"lg":"ncaafb","sid":"401874395","game":"ISU @ LSU","start":"2027-01-03T00:30:00Z","sum":"LSU plays with a patched-together staff after both coordinators left.","items":[
+{"s":"h","k":"coach","t":"LSU's offensive and defensive coordinators have both left for other schools, leaving a makeshift staff for the bowl.","pts":0,"who":""}]}
+],"outs":[
+{"t":"PHI","pos":"QB","n":"Jalen Hurts","st":"o","until":"2027-01-04T05:00:00Z"}
+]}
