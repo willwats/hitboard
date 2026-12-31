@@ -356,10 +356,25 @@ Object.values(pg.picks || {}).forEach(x => {
 });
 const weakStats = Object.fromEntries(Object.keys(WK).sort().map(k => [k, { n: WK[k].n, w: WK[k].w, days: WK[k].d.size }]));
 const weak = Object.keys(WK).filter(k => WK[k].d.size >= 3 && WK[k].n >= 40 && WK[k].w / WK[k].n < .484);
+// 2.72: what the football absences were worth, tracked only (nothing reads this to change a pick). Each football spread pick saves ab = [away own loss,
+// away defense effect on home, home own loss, home defense effect on away, away QB out, home QB out] in points, and rm, Hitboard's margin (home minus away).
+// adj = how many points the absences moved the home margin; miss = actual home margin minus rm. slope = miss per point of adj (about 0 means the weights
+// are about right, above 0 means absences cost more than counted); also the same for QB games on their own. Reported once 10+ games have finished.
+const absence = (() => {
+  const by = {};
+  Object.values(pg.picks || {}).forEach(x => { if (!x || x.t !== 'sp' || !x.ab || x.ab.length < 6 || x.rm == null || x.sa == null || x.sh == null) return;
+    const [ao, ap, ho, hp, aq, hq] = x.ab, adj = (-ho + ap) - (-ao + hp), miss = (x.sh - x.sa) - x.rm;
+    (by[x.lg] = by[x.lg] || []).push({ adj, miss, qb: aq || hq ? 1 : 0, big: Math.abs(adj) >= 3 ? 1 : 0 }); });
+  const R = v => Math.round(v * 100) / 100, fit = L => { const xx = L.reduce((t, q) => t + q.adj * q.adj, 0), xy = L.reduce((t, q) => t + q.adj * q.miss, 0); return xx > 0 ? R(xy / xx) : null; };
+  return Object.fromEntries(Object.keys(by).sort().map(k => { const L = by[k];
+    return [k, { n: L.length, slope: L.length >= 10 ? fit(L) : null, qbGames: L.filter(q => q.qb).length, qbSlope: L.filter(q => q.qb).length >= 10 ? fit(L.filter(q => q.qb)) : null, bigGames: L.filter(q => q.big).length,
+      avgAbsAdj: R(L.reduce((t, q) => t + Math.abs(q.adj), 0) / L.length) }]; }));
+})();
 const out = {
   at: new Date().toISOString(),
   lw,
   rsn,
+  absence,
   weakStats,
   news,
   scan: scan || undefined,

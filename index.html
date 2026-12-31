@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.71, Dec 30';
+var BUILD='2.72, Dec 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -15217,9 +15217,9 @@ function injList189(g,side){
 }
 function injAdj189(g){
   var W=INJW189[g.lg];if(!W)return null;
-  var res={a:0,h:0,notes:[],refl:[]};
+  var res={a:0,h:0,notes:[],refl:[],det:{}};
   ['a','h'].forEach(function(s){
-    var own=0,opp=0,who=[],refl=[];
+    var own=0,opp=0,who=[],refl=[],qbOut=0;
     injList189(g,s).forEach(function(x){
       var grp=posGrp189(x.pos);if(!grp)return;
       if(g.lg==='nfl'&&(grp==='DB'||grp==='FR'))return; /* NFL defense is handled by the secondary and front ratings */
@@ -15232,9 +15232,10 @@ function injAdj189(g){
       else if(pf){var f=1-pf.miss/pf.n;if(f<.5)refl.push(x.pos+' '+x.n);v*=f}
       if(Math.abs(v)<.03)return;
       if(grp==='DB'||grp==='FR')opp+=v;else own+=v;
+      if(grp==='QB'&&x.m>=.75&&!x.back)qbOut=1;
       who.push(x.pos+' '+x.n+(x.back?' (back)':x.m<1?' ('+String(x.st).toLowerCase()+')':''));
     });
-    own=Math.min(W.cap,own);opp=Math.min(3,opp);
+    own=Math.min(W.cap,own);opp=Math.min(3,opp);res.det[s]={own:own,opp:opp,qb:qbOut};
     res[s]-=own;res[s==='a'?'h':'a']+=opp;
     if(Math.abs(own+opp)>=.5)res.notes.push({s:s,pts:own+opp,who:who});
     if(refl.length)res.refl.push({s:s,who:refl});
@@ -28605,6 +28606,20 @@ function nwAdj261(g){
   var q0=rsnHtml259;
   rsnHtml259=function(){var h=q0.apply(this,arguments);try{var c=CAL444.o&&CAL444.o.news;if(h&&c){var t=c.n?'The news has moved '+c.n+' finished game'+(c.n>1?'s':'')+'. Hitboard missed the margin by '+c.on+' points with it and '+c.off+' without it'+(c.n<25?' (too few to judge)':'')+'. It now counts at '+Math.round(100*c.k)+'% strength.':'No game moved by the news has finished yet.';h=h.replace(/<\/div>$/,'<p class="src" style="margin:10px 0 0"><b>News:</b> '+t+'</p></div>')}}catch(e){}return h};
   var st=document.createElement('style');st.textContent='.nw261{margin:0 0 12px}.nw261 li b{white-space:nowrap}';document.head.appendChild(st);
+})();
+/* 2.72 (user: "just log the absence"): every football pick saves what the absences were worth when it was made, so the weights can be fitted
+   once there are enough graded games. ab = [away own loss, away defense effect on home, home own loss, home defense effect on away, away QB out, home QB out],
+   in points, as injAdj189 sized them (own loss capped at 10, defense effect at 3). Tracking only: nothing here changes a pick. */
+(function(){
+  var t0=stamp259;
+  stamp259=function(){
+    var r=t0.apply(this,arguments),ch=false,now=Date.now();
+    (S.log||[]).forEach(function(x){
+      if(!x||x.res||x.t!=='sp'&&x.t!=='ml'&&x.t!=='tot'||!x.gid||(x.lg!=='nfl'&&x.lg!=='ncaafb'))return;var g=null;try{g=find(x.gid)}catch(e){}if(!g||kind(g)!=='up'||!(g.start>now))return;
+      var v=null;try{var J=injAdj189(g),D=J&&J.det;if(D&&D.a&&D.h){var f=function(n){return Math.round(n*100)/100};v=[f(D.a.own),f(D.a.opp),f(D.h.own),f(D.h.opp),D.a.qb,D.h.qb]}}catch(e){v=null}
+      if(JSON.stringify(v)!==JSON.stringify(x.ab||null)){if(v)x.ab=v;else delete x.ab;ch=true}});
+    if(ch)try{saveLog()}catch(e){}return r||ch;
+  };
 })();
 function nwHtml261(g){
   var x=nwGame261(g),N=nwAdj261(g);if(!x||!N||(!N.L.length&&!x.sum))return '';
