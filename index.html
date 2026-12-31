@@ -1851,7 +1851,7 @@ function vAbout(){
     'Probabilities are estimates and can be wrong. For entertainment and research only, not betting advice.'])+
   '<h3>Data</h3>'+li(['Scores, schedules, rosters and injuries from ESPN. Betting lines as shown by ESPN. Play-by-play and team ratings rebuilt several times a day. Expert picks entered weekly.'])+foot();
 }
-var BUILD='2.69, Dec 30';
+var BUILD='2.70, Dec 30';
 function dispInfo(){
   try{
     var st=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -19553,7 +19553,9 @@ setTimeout(function(){
   window.addEventListener('pagehide',flush);
 })();
 /* ---- (4) the last scores, odds and lineups open instantly ---- */
-var FEED311={at:0};
+var FEED311={at:0},BOOT270=Date.now();
+/* true while the page shows the saved copy and is still waiting for the live feed (gives up after 12 s, so an offline phone still opens) */
+function liveWait270(){return !S.live&&!!S.feedAt&&Date.now()-BOOT270<12000}
 function feedSave311(){
   if(!IDB_OK311||!S.live||!S.feedAt||S.feedAt===FEED311.at)return;
   var o=null;try{o=JSON.parse(JSON.stringify({at:S.feedAt,feed:S.feed}))}catch(e){return}
@@ -19565,7 +19567,9 @@ setInterval(function(){try{feedSave311()}catch(e){}},20000);
   idbGet311('feed.last').then(function(o){
     if(!o||!o.feed||!o.at||S.live||o.at<=(S.feedAt||0)||Date.now()-o.at>36*36e5)return;
     var ok=true;LG.forEach(function(l){if(!Array.isArray(o.feed[l[0]]))ok=false});if(!ok)return;
-    LG.forEach(function(l){S.feed[l[0]]=o.feed[l[0]]});S.feedAt=o.at;FEED311.at=o.at;
+    /* 2.70 (user: the lines should be updated when I open the app; a slightly longer open is fine): the saved copy still opens scores and
+       lineups at once, but its odds are dropped, and picks wait (see liveWait270) until the live feed brings today's lines. */
+    LG.forEach(function(l){(o.feed[l[0]]||[]).forEach(function(x){if(x&&x.dk)x.dk=null});S.feed[l[0]]=o.feed[l[0]]});S.feedAt=o.at;FEED311.at=o.at;
     try{render()}catch(e){}
   });
 })();
@@ -28116,7 +28120,7 @@ function rdyNeed244(lg){
   }
   return '';
 }
-function rdyG244(g){return RDY244.off||!g||kind(g)!=='up'||!!RDY244.ok[g.lg]||!!ghG247(g)}
+function rdyG244(g){if(g&&kind(g)==='up'&&liveWait270())return false;return RDY244.off||!g||kind(g)!=='up'||!!RDY244.ok[g.lg]||!!ghG247(g)}
 /* 2.47 (user: "Yes send those to the app"): GitHub's hourly breakdown of a game (winner, spread, total, score, reasons) is the one shown while it
    is under 2 hours old, so nothing is swapped a minute later for the phone's own. It was worked out with everything loaded, so it only waits
    for the games, today's injuries and the grade checks. When DraftKings moves the line in between, the pick stays and the card says so. */
@@ -28124,7 +28128,7 @@ function ghGs247(){return !RDY244.off&&!!GD437.o&&!!GD437.o.games&&Date.now()-Da
 /* today's injuries are in (cheap: asked for every game on every draw) */
 function injIn247(lg){var k=ESPN[lg];return !!(S.inj&&S.inj[lg])&&NET244.done[k]>=RDY244.t0&&!NET244.busy[k]&&Date.now()-(NET244.last[k]||0)>1500}
 function ghG247(g){
-  if(!g||kind(g)!=='up'||!(g.start>Date.now())||!ghGs247())return null;
+  if(!g||kind(g)!=='up'||!(g.start>Date.now())||!ghGs247()||liveWait270())return null;
   var x=GD437.o.games[g.id];if(!x||!x.d||!x.d.mk||!x.d.mk.length)return null;
   if(/^(nfl|nba|nhl)$/.test(g.lg)&&Date.now()-RDY244.t0<25000&&!injIn247(g.lg))return null;
   /* 2.69 (user: the lines are supposed to update before a pick shows): GitHub's breakdown is only used while DraftKings' spread and total are still
